@@ -1,0 +1,82 @@
+'use strict';
+
+// Fitted-local per-mesh offsets. These are applied about each mesh's fitted
+// bounding-box center BEFORE its articulated joint chain and world transform.
+// The sagittal symmetry plane is X=0 (X right, Y up, Z forward).
+const SkeletonFitBones = (() => {
+  const STORAGE_KEY = 'skeleton-studio-scene-v1';
+  const zero = () => ({ translation: [0, 0, 0], rotation: [0, 0, 0] });
+  const counterpart = name => /_[LR]$/.test(name) ? name.slice(0, -1) + (name.endsWith('L') ? 'R' : 'L') : null;
+  const mirrored = value => ({
+    translation: [-value.translation[0], value.translation[1], value.translation[2]],
+    // Reflection R=diag(-1,1,1): axial rotation vector transforms by -R.
+    rotation: [value.rotation[0], -value.rotation[1], -value.rotation[2]]
+  });
+  const clean = (value, names, symmetry) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid bone transform.');
+    const result = {};
+    for (const kind of ['translation', 'rotation']) {
+      const v = value[kind];
+      if (!Array.isArray(v) || v.length !== 3 || v.some(n => typeof n !== 'number' || !Number.isFinite(n))) throw new Error(`Invalid bone ${kind}.`);
+      const limit = kind === 'translation' ? 1 : 180;
+      if (v.some(n => Math.abs(n) > limit)) throw new Error(`Bone ${kind} is outside the editor limits.`);
+      result[kind] = v.slice();
+    }
+    // Midline parts must remain on the sagittal plane in symmetry mode.
+    if (symmetry && !counterpart(names)) {
+      result.translation[0] = 0;
+      result.rotation[1] = 0;
+      result.rotation[2] = 0;
+    }
+    return result;
+  };
+  function setTransform(transforms, name, value, names, symmetry) {
+    if (!names.includes(name)) throw new Error(`Unknown bone: ${name}`);
+    const next = clean(value, name, symmetry);
+    transforms[name] = next;
+    const other = counterpart(name);
+    if (symmetry && other && names.includes(other)) transforms[other] = mirrored(next);
+  }
+  function enforceSymmetry(transforms, names, preferred) {
+    const visited = new Set();
+    for (const name of names) {
+      if (visited.has(name)) continue;
+      const other = counterpart(name);
+      if (other && names.includes(other)) {
+        const source = name === preferred || other !== preferred ? name : other;
+        setTransform(transforms, source, transforms[source] || zero(), names, true);
+        visited.add(name); visited.add(other);
+      } else {
+        setTransform(transforms, name, transforms[name] || zero(), names, true);
+        visited.add(name);
+      }
+    }
+  }
+  function validateScene(scene, namesBySex, jointNames) {
+    if (!scene || scene.version !== 1 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
+    return { version: 1, selectedIndex: scene.selectedIndex, bodies: scene.bodies.map(item => {
+      if (!item || !namesBySex[item.sex] || typeof item.height !== 'number' || item.height < .5 || item.height > 2.5) throw new Error('Invalid body profile or height.');
+      const world = item.world;
+      if (!world || ['x', 'z', 'yaw', 'tilt'].some((key, i) => typeof world[key] !== 'number' || !Number.isFinite(world[key]) || Math.abs(world[key]) > [10, 10, 180, 90][i])) throw new Error('Invalid world transform.');
+      if (typeof item.symmetry !== 'boolean' || !item.joints || typeof item.joints !== 'object' || !item.bones || typeof item.bones !== 'object' || Array.isArray(item.bones)) throw new Error('Invalid pose data.');
+      const joints = {};
+      for (const key of jointNames) {
+        const v = item.joints[key];
+        if (!Array.isArray(v) || v.length !== 3 || v.some(n => typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > 180)) throw new Error(`Invalid joint: ${key}`);
+        joints[key] = v.slice();
+      }
+      const names = namesBySex[item.sex];
+      const bones = {};
+      for (const [name, value] of Object.entries(item.bones)) {
+        if (!names.includes(name)) throw new Error(`Unknown bone in scene: ${name}`);
+        bones[name] = clean(value, name, item.symmetry);
+      }
+      // Saved mirrored pairs must not be able to violate the constraint.
+      if (item.symmetry) enforceSymmetry(bones, names);
+      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones };
+    }) };
+  }
+  return { STORAGE_KEY, zero, counterpart, mirrored, setTransform, enforceSymmetry, validateScene };
+})();
+if (typeof module !== 'undefined') module.exports = SkeletonFitBones;
