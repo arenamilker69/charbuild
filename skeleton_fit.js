@@ -166,7 +166,7 @@ async function loadSource(sex) {
   const [objResponse, jsonResponse] = await Promise.all([
     fetch(`standard_blue_${sex}.obj`), fetch(`standard_blue_${sex}.json`)
   ]);
-  if (!objResponse.ok || !jsonResponse.ok) throw new Error('Could not load the source OBJ and JSON. Open this page from the export folder through a local web server.');
+  if (!objResponse.ok || !jsonResponse.ok) throw new Error('Could not load the source OBJ and JSON. Open this page from the repository root through a local web server.');
   const [objText, meta] = await Promise.all([objResponse.text(), jsonResponse.json()]);
   const mesh = parseOBJ(objText);
   sourceCache[sex] = { mesh, meta };
@@ -174,7 +174,8 @@ async function loadSource(sex) {
 }
 
 function transformBonePoint(point, body, name) {
-  return SkeletonFitBones.transformPoint(point, body.partBounds.get(name).center, body.boneTransforms[name]);
+  const value = body.boneTransforms[name];
+  return value ? SkeletonFitBones.transformPoint(point, body.partBounds.get(name).center, value) : point;
 }
 function posedBonePoint(point, body, name) {
   return transformJointChain(transformBonePoint(point, body, name), body, boneChain(name));
@@ -543,6 +544,7 @@ function syncSelectedControls() {
     $('activeBodyLabel').textContent = 'No body selected';
     $('sceneLabel').textContent = 'No skeletons in view';
     $('sceneSub').textContent = 'Spawn a body to start a comparison';
+    $('boneSelect').replaceChildren();
     return;
   }
   $('activeBodyLabel').textContent = `${body.sex} · ${body.height.toFixed(2)} m`;

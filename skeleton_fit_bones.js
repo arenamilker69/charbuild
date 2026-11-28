@@ -53,7 +53,8 @@ const SkeletonFitBones = (() => {
       if (visited.has(name)) continue;
       const other = counterpart(name);
       if (other && names.includes(other)) {
-        const source = name === preferred || other !== preferred ? name : other;
+        const source = preferred === name || preferred === other ? preferred :
+          Object.hasOwn(transforms, name) ? name : other;
         setTransform(transforms, source, transforms[source] || zero(), names, true);
         visited.add(name); visited.add(other);
       } else {

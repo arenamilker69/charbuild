@@ -47,6 +47,8 @@ test('scene validation copies data, restores paired edits, rejects corrupt input
   const raw = valid();
   const result = bones.validateScene(raw, models, joints);
   assert.deepEqual(result.bodies[0].bones.Femur_R, bones.mirrored(offset));
+  const rightOnly = valid(); rightOnly.bodies[0].bones = { Femur_R: bones.mirrored(offset) };
+  assert.deepEqual(bones.validateScene(rightOnly, models, joints).bodies[0].bones.Femur_L, offset);
   result.bodies[0].joints.neck[0] = 55;
   assert.equal(raw.bodies[0].joints.neck[0], 0);
   assert.throws(() => bones.validateScene({ ...raw, version: 2 }, models, joints), /scene/);

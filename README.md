@@ -6,7 +6,7 @@ Open `skeleton_fit.html` through a local web server. The page reads the real
 `standard_blue_male.obj` or `standard_blue_female.obj` mesh and its matching
 JSON metadata from this folder. For example, from the repository root, run
 `python3 -m http.server 8000`, then visit
-`http://localhost:8000/export/skeleton_fit.html`. The preview renders the
+`http://localhost:8000/skeleton_fit.html`. The preview renders the
 original bone meshes—not a block model. Choose sex and height (0.50–2.50 m),
 and drag to rotate. Each body region follows its own formula fit, not one
 whole-body scale. The pelvis ring stays intact, so fitted torso and leg sizes
@@ -28,10 +28,29 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
+Edit any named mesh component in **Individual bones**: select its exact OBJ name and enter
+fitted-local translation (m) and rotation (degrees) about that bone's fitted
+bounding-box center. Offsets are applied before the joint pose, so they stay
+with the articulated bone. With **Mirror left and right edits** on (default),
+`_L` / `_R` partners receive reflected offsets: X translation reverses, Y/Z
+translation stays the same; X rotation stays the same, Y/Z rotations reverse.
+Midline components cannot translate in X or rotate about Y/Z while symmetry
+is on. Turning symmetry on again copies the currently selected side to its
+partner; turning it off permits independent edits. Reset selected bone respects
+the current symmetry setting. These constraints apply to *individual offsets*,
+not to the existing independent joint sliders or asymmetric pose presets.
+
+**Save in browser** stores the entire scene (up to four bodies, world transforms,
+joints, bone edits, and symmetry flags) in this browser's local storage. Use
+**Restore saved** after reloading the page. Download/Open scene JSON transfers
+that state between browsers; invalid imports leave the current scene intact.
+Saving is explicit, not automatic. These scenes are different from the
+single-body fit JSON.
+
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
 in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted
-measurements, fit parameters, joint pivots, joint angles, and world transform.
+measurements, fit parameters, joint pivots, joint angles, individual bone offsets, symmetry setting, and world transform.
 At either source model's default height, the HTML preview uses the existing OBJ
 vertices directly. Units are **m**; axes are **X right, Y up, Z forward**.
 
@@ -51,26 +70,10 @@ the axes. The ready-made OBJ is static. It has no animation rig.
 Do **not** make a bigger or smaller copy with one whole-body factor. That does
 not change human proportions.
 
-Use the fitter. From the repository root, run:
-
-```
-./export/rescale.sh male 1.80
-```
-
-Use `male` or `female`. Height is in metres. Minimum is 0.5 m. Example:
-
-```
-./export/rescale.sh female 1.65
-```
-
-The script builds the native fitter, then makes a new OBJ and JSON in `export/`.
-It starts from the registered source skeleton—not from the already-fitted OBJ.
-It runs the real body fit and T-pose step. It does not just multiply every
-vertex by one number. Keep `standard_blue.mtl` beside the new OBJ.
-
-This command needs the full repository, its source skeleton data, a C++20
-compiler, and Bash. The `export/` folder by itself is not enough to make a new
-fit. The ready-made OBJ files still work on their own.
+Use the browser fitter in `skeleton_fit.html`: choose a profile and height,
+then download the fitted OBJ and fit JSON. Keep `standard_blue.mtl` beside the
+OBJ. The native `rescale.sh` mentioned in older documentation is **not included
+in this checkout**, so there is no command-line rescale entry point here.
 
 ## The body-size formulas
 
@@ -119,7 +122,7 @@ import { comparisonTargetsM } from './scale.mjs';
 const targets = comparisonTargetsM('male', 1.80);
 ```
 
-`scale.mjs` gives target numbers. `rescale.sh` makes the matching mesh.
+`scale.mjs` gives target numbers. `skeleton_fit.html` makes the matching mesh in the browser.
 The output JSON has `target_measurements_m.requested` (formula targets) and
 `target_measurements_m.fitted` (sizes the mesh fit actually reached). Read
 those numbers. Do not assume every target can fit exactly.
@@ -140,7 +143,7 @@ values. Use `fitted` to describe the mesh that was actually made.
 
 ## What the fitter calculates
 
-The ready-made OBJ is already fitted. For a new height, `rescale.sh` loads the
+The ready-made OBJ is already fitted. For a new height, the browser fitter loads the
 source skeleton and runs these calculations again. All values below use m.
 `source_` means the saved source landmark. `target` means the formula result.
 
@@ -225,9 +228,8 @@ separate fit branches. C7/T1 and L5/Sacrum are mapped by the body fit; the
 vertebrae use local surface planes. This OBJ has no rig-joint records, so do
 not treat a mesh seam as an animation pivot.
 
-The exporter calls the native comparison fitter, then applies its T-pose
-matrices. It writes the resulting vertices. Do not apply the fit or pose a
-second time.
+The browser fitter starts from the registered OBJ skeleton and writes fitted,
+posed vertices. Do not apply the fit or pose a second time.
 
 ## Find a mesh piece
 
@@ -259,3 +261,9 @@ records its source landmarks and saved fit values. Bounds are the exact
 The OBJ has separate mesh pieces, but no skin weights, moving joints, joint
 pivots, or animation. It is a fitted static body. For motion, add a rig in a
 separate tool.
+
+## Verify the editor
+
+Run `node --test skeleton_fit_bones.test.js skeleton_fit_integration.test.js`
+(Node.js 18+). The tests cover mirrored transformations, midline constraints,
+scene validation, and a headless smoke test using the real OBJ meshes.
