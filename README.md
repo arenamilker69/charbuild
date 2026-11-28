@@ -28,15 +28,23 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
-Use **Select a bone** above the viewer to jump to the **Individual bones** panel (second in the sidebar). Edit any named mesh component there: select its exact OBJ name and enter
-fitted-local translation (m) and rotation (degrees) about that bone's fitted
-bounding-box center. Offsets are applied before the joint pose, so they stay
-with the articulated bone. With **Mirror left and right edits** on (default),
+Click a bone mesh in the 3D view to select it (the nearest visible triangle
+wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer
+to switch left-drag from orbit to rectangular selection of projected bone
+centers; Shift-drag in that mode adds to the group. Right-drag still orbits,
+middle-drag pans. Selected meshes are highlighted in orange. The **Individual
+bones** panel (second in the sidebar) shows the selected names; its name
+picker is an optional fallback. For one bone, enter absolute fitted-local
+translation (m) and rotation (degrees) about its fitted bounding-box center.
+For a group, fields start at zero and apply relative changes: translation
+moves all selected meshes and rotation turns them around their shared center
+(while also rotating each mesh). Offsets are applied before the joint pose,
+so they stay with the articulated bones. With **Mirror left and right edits** on (default),
 `_L` / `_R` partners receive reflected offsets: X translation reverses, Y/Z
 translation stays the same; X rotation stays the same, Y/Z rotations reverse.
 Midline components cannot translate in X or rotate about Y/Z while symmetry
 is on. Turning symmetry on again copies the currently selected side to its
-partner; turning it off permits independent edits. Reset selected bone respects
+partner; turning it off permits independent edits. Reset selected bones respects
 the current symmetry setting. These constraints apply to *individual offsets*,
 not to the existing independent joint sliders or asymmetric pose presets.
 
@@ -49,8 +57,9 @@ single-body fit JSON.
 
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
-in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted
-measurements, fit parameters, joint pivots, joint angles, individual bone offsets, symmetry setting, and world transform.
+in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted measurements, fit
+parameters, joint pivots, joint angles, bone offsets, symmetry setting, and world
+transform.
 At either source model's default height, the HTML preview uses the existing OBJ
 vertices directly. Units are **m**; axes are **X right, Y up, Z forward**.
 
@@ -247,8 +256,10 @@ Use the TSV to find the exact object.
 | `arm` | humeri, radius meshes, hand pieces |
 | `leg` | femurs, patellae, tibia meshes, foot pieces |
 
-`Radius_L/R` each show Radius plus Ulna. `Tibia_L/R` each show Tibia plus
-Fibula. Those pairs are fused in the OBJ. TSV lists every exact object name.
+`Radius_L` and `Radius_R` each represent **radius + ulna** in one fused mesh;
+`Tibia_L` and `Tibia_R` each represent **tibia + fibula** in one fused mesh.
+They are present for both sexes in `obj-groups.tsv` and in each OBJ. There are
+no separate `Ulna_*` or `Fibula_*` mesh objects to select or manipulate.
 
 ## Units and JSON
 

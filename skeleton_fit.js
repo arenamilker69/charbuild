@@ -20,7 +20,7 @@ const COLORS = {
 const canvas = $('view');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 let program = null, attribs = null, uniform = null, gridBuffers = null;
-let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {};
+let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false;
 const camera = { yaw: 0.16, pitch: 0.10, distance: 4.1, target: [0, 0.86, 0], start: [0.16, 0.10, 4.1, 0, 0.86, 0] };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 function rotatePoint(point, pivot, degrees) {
@@ -148,7 +148,7 @@ function createFitBody(sex, height) {
   const meshes = transformToFit(source.mesh, makeBaseFit(source.meta), fit);
   const body = {
     id: idCounter++, sex, height, meta: source.meta, sourceMesh: source.mesh,
-    fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: true, selectedBone: 'Head', worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
+    fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: true, selectedBone: 'Head', selectedBones: new Set(['Head']), pickMeshes: [], worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
     buffers: null, markerBuffers: null, drawCount: 0, markerCount: 0, partBounds: null, pivots: null, meshBounds: null
   };
   buildPivots(body);
@@ -187,10 +187,15 @@ function packGeometry(body) {
   const normals = new Float32Array(vertexCount * 3);
   const colors = new Float32Array(vertexCount * 3);
   let cursor = 0;
+  body.pickMeshes = [];
   for (const obj of body.meshes) {
-    const color = COLORS[obj.category] || [.80, .77, .68];
+    const selected = body.selectedBones.has(obj.name);
+    const color = selected ? [1, .52, .12] : (COLORS[obj.category] || [.80, .77, .68]);
+    // One posed vertex per OBJ vertex is shared by picking, box selection and rendering.
+    const vertices = obj.vertices.map(point => posedBonePoint(point, body, obj.name));
+    body.pickMeshes.push({ name: obj.name, vertices, faces: obj.faces, box: bounds(vertices) });
     for (const face of obj.faces) {
-      const q = face.map(index => posedBonePoint(obj.vertices[index], body, obj.name));
+      const q = face.map(index => vertices[index]);
       const a = q[0], b = q[1], c = q[2];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
       const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -424,6 +429,84 @@ function selectMarkerAt(clientX, clientY) {
   return true;
 }
 
+function cameraRay(x, y) {
+  const rect = canvas.getBoundingClientRect();
+  const cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch);
+  const eye = camera.target.map((n, i) => n + camera.distance * [cp * Math.sin(camera.yaw), sp, cp * Math.cos(camera.yaw)][i]);
+  const forward = camera.target.map((n, i) => (n - eye[i]) / camera.distance);
+  const right = [Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)];
+  const up = [right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]];
+  const nx = (2 * (x - rect.left) / rect.width - 1) * Math.tan(.67 / 2) * rect.width / rect.height;
+  const ny = (1 - 2 * (y - rect.top) / rect.height) * Math.tan(.67 / 2);
+  const dir = forward.map((n, i) => n + nx * right[i] + ny * up[i]);
+  const length = Math.hypot(...dir);
+  return { eye, dir: dir.map(n => n / length) };
+}
+function localRay(body, ray) {
+  const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
+  return { eye: undo(ray.eye.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i])), dir: undo(ray.dir) };
+}
+function rayBox(ray, box, maximum) {
+  let near = 0, far = maximum;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(ray.dir[i]) < 1e-10) {
+      if (ray.eye[i] < box.min[i] || ray.eye[i] > box.max[i]) return false;
+      continue;
+    }
+    let a = (box.min[i] - ray.eye[i]) / ray.dir[i], b = (box.max[i] - ray.eye[i]) / ray.dir[i];
+    if (a > b) [a, b] = [b, a];
+    near = Math.max(near, a); far = Math.min(far, b);
+    if (far < near) return false;
+  }
+  return true;
+}
+function rayTriangle(ray, a, b, c) {
+  const edge1 = b.map((n, i) => n - a[i]), edge2 = c.map((n, i) => n - a[i]);
+  const cross = [ray.dir[1] * edge2[2] - ray.dir[2] * edge2[1], ray.dir[2] * edge2[0] - ray.dir[0] * edge2[2], ray.dir[0] * edge2[1] - ray.dir[1] * edge2[0]];
+  const det = edge1.reduce((sum, n, i) => sum + n * cross[i], 0);
+  if (Math.abs(det) < 1e-12) return Infinity;
+  const tvec = a.map((n, i) => ray.eye[i] - n);
+  const u = tvec.reduce((sum, n, i) => sum + n * cross[i], 0) / det;
+  if (u < 0 || u > 1) return Infinity;
+  const q = [tvec[1] * edge1[2] - tvec[2] * edge1[1], tvec[2] * edge1[0] - tvec[0] * edge1[2], tvec[0] * edge1[1] - tvec[1] * edge1[0]];
+  const v = ray.dir.reduce((sum, n, i) => sum + n * q[i], 0) / det;
+  if (v < 0 || u + v > 1) return Infinity;
+  const t = edge2.reduce((sum, n, i) => sum + n * q[i], 0) / det;
+  return t > 1e-6 ? t : Infinity;
+}
+function hitBone(x, y) {
+  const worldRay = cameraRay(x, y);
+  let best = null, nearest = Infinity;
+  for (const body of bodies) {
+    const ray = localRay(body, worldRay);
+    for (const mesh of body.pickMeshes) {
+      if (!rayBox(ray, mesh.box, nearest)) continue;
+      for (const [a, b, c] of mesh.faces) {
+        const t = rayTriangle(ray, mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]);
+        if (t < nearest) { nearest = t; best = { body, name: mesh.name }; }
+      }
+    }
+  }
+  return best;
+}
+function selectBonesInBox(x1, y1, x2, y2, additive) {
+  const rect = canvas.getBoundingClientRect();
+  const left = Math.min(x1, x2), right = Math.max(x1, x2), top = Math.min(y1, y2), bottom = Math.max(y1, y2);
+  const groups = bodies.map(body => ({ body, names: body.pickMeshes.filter(mesh => {
+    const p = projectWorldPoint(transformLocalToWorld(body, mesh.box.center), rect);
+    return p && p[0] >= left && p[0] <= right && p[1] >= top && p[1] <= bottom;
+  }).map(mesh => mesh.name) }));
+  const match = groups.find(group => group.body.id === selectedId && group.names.length) || groups.reduce((best, group) => group.names.length > (best?.names.length || 0) ? group : best, null);
+  if (match?.names.length) setBoneSelection(match.body, match.names, additive);
+}
+function drawSelectionBox(x1, y1, x2, y2) {
+  const box = $('selectionBox'), rect = canvas.getBoundingClientRect();
+  box.hidden = false;
+  box.style.left = `${Math.min(x1, x2) - rect.left}px`;
+  box.style.top = `${Math.min(y1, y2) - rect.top}px`;
+  box.style.width = `${Math.abs(x2 - x1)}px`;
+  box.style.height = `${Math.abs(y2 - y1)}px`;
+}
 function disposeBody(body) {
   if (!gl || !body.buffers) return;
   gl.deleteBuffer(body.buffers.position); gl.deleteBuffer(body.buffers.normal); gl.deleteBuffer(body.buffers.color);
@@ -527,11 +610,12 @@ async function changeBodySex(body, sex) {
     const replacement = createFitBody(sex, body.height);
     disposeBody(body);
     const old = { id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt,
-      joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry, selectedBone: body.selectedBone };
+      joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry, selectedBone: body.selectedBone, selectedBones: body.selectedBones };
     Object.assign(body, replacement, old);
     const names = body.meshes.map(mesh => mesh.name);
     body.boneTransforms = Object.fromEntries(Object.entries(old.boneTransforms).filter(([name]) => names.includes(name)));
     if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
+    body.selectedBones = new Set([...old.selectedBones].filter(name => names.includes(name)));
     uploadBody(body);
     renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
   } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; }
@@ -545,6 +629,8 @@ function syncSelectedControls() {
     $('sceneLabel').textContent = 'No skeletons in view';
     $('sceneSub').textContent = 'Spawn a body to start a comparison';
     $('boneSelect').replaceChildren();
+    $('boneSelectionCount').textContent = 'Spawn a body to select bones.';
+    $('selectedBones').textContent = '';
     return;
   }
   $('activeBodyLabel').textContent = `${body.sex} · ${body.height.toFixed(2)} m`;
@@ -585,6 +671,11 @@ function updateJointFromUI() {
   for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}Val`).textContent = `${$(`joint${axis}`).value}°`;
   uploadBody(body); draw();
 }
+function boneLabel(name) {
+  if (/^Radius_[LR]$/.test(name)) return `${name} — radius + ulna (fused)`;
+  if (/^Tibia_[LR]$/.test(name)) return `${name} — tibia + fibula (fused)`;
+  return name;
+}
 function syncBoneControls() {
   const body = selectedBody();
   const select = $('boneSelect');
@@ -592,22 +683,67 @@ function syncBoneControls() {
   const names = body.meshes.map(mesh => mesh.name);
   if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
   if (select.options.length !== names.length || select.options[0]?.value !== names[0]) {
-    select.replaceChildren(...names.map(name => new Option(name, name)));
+    select.replaceChildren(...names.map(name => new Option(boneLabel(name), name)));
   }
   select.value = body.selectedBone;
   $('boneSymmetry').checked = body.symmetry;
-  const value = body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero();
+  const count = body.selectedBones.size;
+  $('boneSelectionCount').textContent = count ? `${count} mesh${count === 1 ? '' : 'es'} selected · ${count === 1 ? 'absolute offsets' : 'relative group edits'}` : 'Click a bone in the 3D view to select it.';
+  const labels = [...body.selectedBones].map(boneLabel);
+  $('selectedBones').textContent = labels.slice(0, 5).join(' · ') + (labels.length > 5 ? ` · +${labels.length - 5} more` : '');
+  const value = count === 1 ? body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero() : SkeletonFitBones.zero();
   [...value.translation, ...value.rotation].forEach((number, i) => { $(`bone${BONE_FIELDS[i]}`).value = number; });
-  const midline = body.symmetry && !SkeletonFitBones.counterpart(body.selectedBone);
-  for (const key of ['TX', 'RY', 'RZ']) $(`bone${key}`).disabled = midline;
+  const midline = body.symmetry && count === 1 && !SkeletonFitBones.counterpart(body.selectedBone);
+  for (const key of BONE_FIELDS) $(`bone${key}`).disabled = !count || (midline && ['TX', 'RY', 'RZ'].includes(key));
+  $('resetBone').disabled = !count;
 }
-function editBone() {
-  const body = selectedBody(); if (!body) return;
-  const numbers = BONE_FIELDS.map(key => Number($(`bone${key}`).value));
-  if (numbers.some(n => !Number.isFinite(n))) { syncBoneControls(); return; }
-  const value = { translation: numbers.slice(0, 3).map(n => clamp(n, -1, 1)), rotation: numbers.slice(3).map(n => clamp(n, -180, 180)) };
-  SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, value, body.meshes.map(mesh => mesh.name), body.symmetry);
+function editBone(event) {
+  const body = selectedBody(); if (!body || !body.selectedBones.size) return;
+  const names = body.meshes.map(mesh => mesh.name);
+  if (body.selectedBones.size === 1) {
+    const numbers = BONE_FIELDS.map(key => Number($(`bone${key}`).value));
+    if (numbers.some(n => !Number.isFinite(n))) { syncBoneControls(); return; }
+    const value = { translation: numbers.slice(0, 3).map(n => clamp(n, -1, 1)), rotation: numbers.slice(3).map(n => clamp(n, -180, 180)) };
+    SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, value, names, body.symmetry);
+  } else {
+    // Group fields are deltas: retain each bone's existing independent offset.
+    const key = event.target.id.slice(-2), axis = 'XYZ'.indexOf(key[1]);
+    const delta = Number(event.target.value);
+    if (!Number.isFinite(delta) || delta === 0) { syncBoneControls(); return; }
+    const chosen = [body.selectedBone, ...body.selectedBones].filter((name, i, all) => body.selectedBones.has(name) && all.indexOf(name) === i);
+    const seen = new Set(), sources = chosen.filter(name => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      if (body.symmetry) seen.add(SkeletonFitBones.counterpart(name));
+      return true;
+    });
+    const pivot = [0, 1, 2].map(i => sources.reduce((sum, name) => sum + body.partBounds.get(name).center[i] + (body.boneTransforms[name]?.translation[i] || 0), 0) / sources.length);
+    for (const name of sources) {
+      const old = body.boneTransforms[name] || SkeletonFitBones.zero();
+      const next = { translation: old.translation.slice(), rotation: old.rotation.slice() };
+      if (key[0] === 'T') next.translation[axis] = clamp(next.translation[axis] + delta, -1, 1);
+      else {
+        const angles = [0, 0, 0]; angles[axis] = delta;
+        const center = body.partBounds.get(name).center;
+        const moved = rotatePoint(center.map((n, i) => n + next.translation[i]), pivot, angles);
+        next.translation = moved.map((n, i) => clamp(n - center[i], -1, 1));
+        next.rotation[axis] = clamp(next.rotation[axis] + delta, -180, 180);
+      }
+      SkeletonFitBones.setTransform(body.boneTransforms, name, next, names, body.symmetry);
+    }
+  }
   syncBoneControls(); uploadBody(body); draw();
+}
+function setBoneSelection(body, names, additive = false, toggle = false) {
+  if (!body) return;
+  if (!additive) body.selectedBones.clear();
+  for (const name of names) {
+    if (toggle && body.selectedBones.has(name)) body.selectedBones.delete(name);
+    else body.selectedBones.add(name);
+  }
+  if (names.length && body.selectedBones.size) body.selectedBone = body.selectedBones.has(names[0]) ? names[0] : [...body.selectedBones][0];
+  selectedId = body.id;
+  renderBodyList(); syncSelectedControls(); draw();
 }
 function resetPose(body) { body.joints = createJointState(); }
 function applyPose(body, preset) {
@@ -845,13 +981,12 @@ function bindUI() {
   $('resetPose').addEventListener('click', () => { const body = selectedBody(); if (!body) return; resetPose(body); uploadBody(body); syncJointSliders(); });
   $('applyPose').addEventListener('click', () => { const body = selectedBody(); if (body) applyPose(body, $('posePreset').value); });
   $('editBone').addEventListener('click', () => {
-    const panel = $('bonePanel');
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    panel.classList.add('highlight');
-    setTimeout(() => panel.classList.remove('highlight'), 1800);
-    if (selectedBody()) $('boneSelect').focus({ preventScroll: true });
+    selectionMode = !selectionMode;
+    $('editBone').setAttribute('aria-pressed', String(selectionMode));
+    $('viewHelp').textContent = selectionMode ? 'Click: select · Drag: box select · Shift: add/remove · Right drag: orbit · Middle drag: pan' : 'Click mesh: select · Shift-click: add · Drag: orbit · Shift-drag: pan · Wheel: zoom';
+    canvas.style.cursor = selectionMode ? 'crosshair' : 'grab';
   });
-  $('boneSelect').addEventListener('change', () => { const body = selectedBody(); if (!body) return; body.selectedBone = $('boneSelect').value; syncBoneControls(); });
+  $('boneSelect').addEventListener('change', () => { const body = selectedBody(); if (body) setBoneSelection(body, [$('boneSelect').value]); });
   for (const key of BONE_FIELDS) $(`bone${key}`).addEventListener('change', editBone);
   $('boneSymmetry').addEventListener('change', () => {
     const body = selectedBody(); if (!body) return;
@@ -861,7 +996,7 @@ function bindUI() {
   });
   $('resetBone').addEventListener('click', () => {
     const body = selectedBody(); if (!body) return;
-    SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, SkeletonFitBones.zero(), body.meshes.map(mesh => mesh.name), body.symmetry);
+    for (const name of body.selectedBones) SkeletonFitBones.setTransform(body.boneTransforms, name, SkeletonFitBones.zero(), body.meshes.map(mesh => mesh.name), body.symmetry);
     syncBoneControls(); uploadBody(body); draw();
   });
   $('saveScene').addEventListener('click', saveScene);
@@ -888,13 +1023,16 @@ function bindUI() {
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button, mode: event.shiftKey || event.button === 1 ? 'pan' : 'orbit' };
+    const mode = event.button === 1 || (!selectionMode && event.shiftKey && event.button === 0) ? 'pan' : selectionMode && event.button === 0 ? 'select' : 'orbit';
+    drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button, mode, additive: event.shiftKey, moved: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
     if (!drag) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     drag.x = event.clientX; drag.y = event.clientY;
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
+    if (drag.mode === 'select') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
     if (drag.mode === 'orbit') {
       camera.yaw -= dx * .008;
       camera.pitch = clamp(camera.pitch + dy * .006, -1.35, 1.35);
@@ -907,10 +1045,18 @@ function bindUI() {
     draw();
   });
   canvas.addEventListener('pointerup', event => {
-    if (drag && drag.button === 0 && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) selectMarkerAt(event.clientX, event.clientY);
+    if (!drag) return;
+    $('selectionBox').hidden = true;
+    if (drag.button === 0) {
+      if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
+      else if (!drag.moved && !selectMarkerAt(event.clientX, event.clientY)) {
+        const hit = hitBone(event.clientX, event.clientY);
+        if (hit) setBoneSelection(hit.body, [hit.name], drag.additive, drag.additive);
+      }
+    }
     drag = null;
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => { $('selectionBox').hidden = true; drag = null; });
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     camera.distance = clamp(camera.distance * Math.exp(event.deltaY * .001), 1.5, 12);
@@ -940,7 +1086,7 @@ async function start() {
     $('zoomRange').value = camera.distance; updateZoomText(); draw();
     $('bodyHeightRange').value = 1.722;
     $('sceneLabel').textContent = 'Real bone meshes loaded';
-    $('sceneSub').textContent = 'Right-drag or left-drag to orbit; scroll or use zoom controls';
+    $('sceneSub').textContent = 'Click a mesh to select it; use Select / box to select groups';
   } catch (error) {
     $('headerStatus').textContent = 'Viewer initialization failed';
     $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message;
