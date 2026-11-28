@@ -7,10 +7,11 @@ const SkeletonFitBones = (() => {
   const STORAGE_KEY = 'skeleton-studio-scene-v1';
   const zero = () => ({ translation: [0, 0, 0], rotation: [0, 0, 0] });
   const counterpart = name => /_[LR]$/.test(name) ? name.slice(0, -1) + (name.endsWith('L') ? 'R' : 'L') : null;
+  const negate = n => n === 0 ? 0 : -n;
   const mirrored = value => ({
-    translation: [-value.translation[0], value.translation[1], value.translation[2]],
+    translation: [negate(value.translation[0]), value.translation[1], value.translation[2]],
     // Reflection R=diag(-1,1,1): axial rotation vector transforms by -R.
-    rotation: [value.rotation[0], -value.rotation[1], -value.rotation[2]]
+    rotation: [value.rotation[0], negate(value.rotation[1]), negate(value.rotation[2])]
   });
   const clean = (value, names, symmetry) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid bone transform.');
@@ -30,6 +31,15 @@ const SkeletonFitBones = (() => {
     }
     return result;
   };
+  function transformPoint(point, center, value) {
+    if (!value) return point;
+    let [x, y, z] = point.map((n, i) => n - center[i]);
+    const [rx, ry, rz] = value.rotation.map(n => n * Math.PI / 180);
+    let c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+    c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+    c = Math.cos(rz); s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+    return [x + center[0] + value.translation[0], y + center[1] + value.translation[1], z + center[2] + value.translation[2]];
+  }
   function setTransform(transforms, name, value, names, symmetry) {
     if (!names.includes(name)) throw new Error(`Unknown bone: ${name}`);
     const next = clean(value, name, symmetry);
@@ -77,6 +87,6 @@ const SkeletonFitBones = (() => {
       return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones };
     }) };
   }
-  return { STORAGE_KEY, zero, counterpart, mirrored, setTransform, enforceSymmetry, validateScene };
+  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, setTransform, enforceSymmetry, validateScene };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitBones;

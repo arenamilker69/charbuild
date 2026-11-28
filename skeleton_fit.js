@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const { TARGET_NAMES, formulaTargets, parseOBJ, fitVertical, makeBaseFit, transformToFit } = window.SkeletonFitGeometry;
 const JOINT_NAMES = ['neck', 'girdleL', 'shoulderL', 'elbowL', 'wristL', 'girdleR', 'shoulderR', 'elbowR', 'wristR', 'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR'];
 const MAX_BODIES = 4;
+const BONE_FIELDS = ['TX', 'TY', 'TZ', 'RX', 'RY', 'RZ'];
 const JOINT_MARKERS = [
   ['neck', 'neck', []],
   ['girdleL', 'girdleL', []], ['shoulderL', 'shoulderL', ['girdleL']], ['elbowL', 'elbowL', ['girdleL', 'shoulderL']], ['wristL', 'wristL', ['girdleL', 'shoulderL', 'elbowL']],
@@ -147,7 +148,7 @@ function createFitBody(sex, height) {
   const meshes = transformToFit(source.mesh, makeBaseFit(source.meta), fit);
   const body = {
     id: idCounter++, sex, height, meta: source.meta, sourceMesh: source.mesh,
-    fit, meshes, joints: createJointState(), worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
+    fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: true, selectedBone: 'Head', worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
     buffers: null, markerBuffers: null, drawCount: 0, markerCount: 0, partBounds: null, pivots: null, meshBounds: null
   };
   buildPivots(body);
@@ -172,6 +173,12 @@ async function loadSource(sex) {
   return sourceCache[sex];
 }
 
+function transformBonePoint(point, body, name) {
+  return SkeletonFitBones.transformPoint(point, body.partBounds.get(name).center, body.boneTransforms[name]);
+}
+function posedBonePoint(point, body, name) {
+  return transformJointChain(transformBonePoint(point, body, name), body, boneChain(name));
+}
 function packGeometry(body) {
   let vertexCount = 0;
   for (const obj of body.meshes) vertexCount += obj.faces.length * 3;
@@ -181,9 +188,8 @@ function packGeometry(body) {
   let cursor = 0;
   for (const obj of body.meshes) {
     const color = COLORS[obj.category] || [.80, .77, .68];
-    const chain = boneChain(obj.name);
     for (const face of obj.faces) {
-      const q = face.map(index => transformJointChain(obj.vertices[index], body, chain));
+      const q = face.map(index => posedBonePoint(obj.vertices[index], body, obj.name));
       const a = q[0], b = q[1], c = q[2];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
       const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -223,6 +229,14 @@ function uploadBody(body) {
     gl.bindBuffer(gl.ARRAY_BUFFER, body.buffers[name]);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   }
+  // Include individual offsets and joint poses in grounding and Fit all bounds.
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < packed.positions.length; i += 3) for (let axis = 0; axis < 3; axis++) {
+    min[axis] = Math.min(min[axis], packed.positions[i + axis]);
+    max[axis] = Math.max(max[axis], packed.positions[i + axis]);
+  }
+  body.meshBounds = { min, max };
+  updateGroundHeight(body);
   body.drawCount = packed.vertexCount;
   const marker = jointMarkerPoints(body);
   if (!body.markerBuffers) body.markerBuffers = { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() };
@@ -511,15 +525,20 @@ async function changeBodySex(body, sex) {
     await loadSource(sex);
     const replacement = createFitBody(sex, body.height);
     disposeBody(body);
-    Object.assign(body, replacement, { id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt });
-    updateGroundHeight(body);
+    const old = { id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt,
+      joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry, selectedBone: body.selectedBone };
+    Object.assign(body, replacement, old);
+    const names = body.meshes.map(mesh => mesh.name);
+    body.boneTransforms = Object.fromEntries(Object.entries(old.boneTransforms).filter(([name]) => names.includes(name)));
+    if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
+    uploadBody(body);
     renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
   } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; }
 }
 function syncSelectedControls() {
   const body = selectedBody();
   const disabled = !body;
-  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'jointSelect', 'jointX', 'jointY', 'jointZ', 'posePreset', 'applyPose', 'resetJoint', 'resetPose']) $(id).disabled = disabled;
+  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'jointSelect', 'jointX', 'jointY', 'jointZ', 'posePreset', 'applyPose', 'resetJoint', 'resetPose', 'boneSelect', 'boneSymmetry', 'resetBone', ...BONE_FIELDS.map(key => `bone${key}`)]) $(id).disabled = disabled;
   if (!body) {
     $('activeBodyLabel').textContent = 'No body selected';
     $('sceneLabel').textContent = 'No skeletons in view';
@@ -531,7 +550,7 @@ function syncSelectedControls() {
   $('bodySex').value = body.sex;
   $('worldX').value = body.worldX.toFixed(2); $('worldZ').value = body.worldZ.toFixed(2);
   $('worldYaw').value = body.yaw.toFixed(0); $('worldTilt').value = body.tilt.toFixed(0);
-  syncJointSliders(); updateSceneLabel();
+  syncJointSliders(); syncBoneControls(); updateSceneLabel();
 }
 function updateSceneLabel() {
   $('sceneLabel').textContent = `${bodies.length} ${bodies.length === 1 ? 'skeleton' : 'skeletons'} · ${bodies.reduce((n, b) => n + b.meshes.length, 0)} bone meshes`;
@@ -563,6 +582,30 @@ function updateJointFromUI() {
   body.joints[$('jointSelect').value] = ['X', 'Y', 'Z'].map(axis => Number($(`joint${axis}`).value));
   for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}Val`).textContent = `${$(`joint${axis}`).value}°`;
   uploadBody(body); draw();
+}
+function syncBoneControls() {
+  const body = selectedBody();
+  const select = $('boneSelect');
+  if (!body) { select.replaceChildren(); return; }
+  const names = body.meshes.map(mesh => mesh.name);
+  if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
+  if (select.options.length !== names.length || select.options[0]?.value !== names[0]) {
+    select.replaceChildren(...names.map(name => new Option(name, name)));
+  }
+  select.value = body.selectedBone;
+  $('boneSymmetry').checked = body.symmetry;
+  const value = body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero();
+  [...value.translation, ...value.rotation].forEach((number, i) => { $(`bone${BONE_FIELDS[i]}`).value = number; });
+  const midline = body.symmetry && !SkeletonFitBones.counterpart(body.selectedBone);
+  for (const key of ['TX', 'RY', 'RZ']) $(`bone${key}`).disabled = midline;
+}
+function editBone() {
+  const body = selectedBody(); if (!body) return;
+  const numbers = BONE_FIELDS.map(key => Number($(`bone${key}`).value));
+  if (numbers.some(n => !Number.isFinite(n))) { syncBoneControls(); return; }
+  const value = { translation: numbers.slice(0, 3).map(n => clamp(n, -1, 1)), rotation: numbers.slice(3).map(n => clamp(n, -180, 180)) };
+  SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, value, body.meshes.map(mesh => mesh.name), body.symmetry);
+  syncBoneControls(); uploadBody(body); draw();
 }
 function resetPose(body) { body.joints = createJointState(); }
 function applyPose(body, preset) {
@@ -622,14 +665,14 @@ function targetLocalPoint(body, target) {
   const pivot = id => body.pivots[id];
   const joint = (name, chain = []) => transformJointChain(pivot(name), body, chain);
   switch (target) {
-    case 'head': return transformJointChain(boneCenter(body, name => name === 'Head'), body, ['neck']);
+    case 'head': return posedBonePoint(body.partBounds.get('Head').center, body, 'Head');
     case 'neck': return pivot('neck');
     case 'chest': return boneCenter(body, name => /^T\d+$|^Rib|^Sternum$/.test(name));
     case 'pelvis': return boneCenter(body, name => /^Pelvis_|^Sacrum$/.test(name));
     case 'shoulderL': return joint('shoulderL', ['girdleL']); case 'shoulderR': return joint('shoulderR', ['girdleR']);
     case 'elbowL': return joint('elbowL', ['girdleL', 'shoulderL']); case 'elbowR': return joint('elbowR', ['girdleR', 'shoulderR']);
-    case 'handL': return transformJointChain(body.partBounds.get('HandDistP3_L').center, body, ['girdleL', 'shoulderL', 'elbowL', 'wristL']);
-    case 'handR': return transformJointChain(body.partBounds.get('HandDistP3_R').center, body, ['girdleR', 'shoulderR', 'elbowR', 'wristR']);
+    case 'handL': return posedBonePoint(body.partBounds.get('HandDistP3_L').center, body, 'HandDistP3_L');
+    case 'handR': return posedBonePoint(body.partBounds.get('HandDistP3_R').center, body, 'HandDistP3_R');
     case 'hipL': return pivot('hipL'); case 'hipR': return pivot('hipR');
     case 'kneeL': return joint('kneeL', ['hipL']); case 'kneeR': return joint('kneeR', ['hipR']);
     case 'footL': return transformJointChain(footTip(body, 'L'), body, ['hipL', 'kneeL', 'ankleL']);
@@ -646,7 +689,7 @@ function limbReach(body, limb) {
     const elbow = transformJointChain(body.pivots[elbowId], body, [girdle, shoulderId]);
     const wrist = transformJointChain(body.pivots[wristId], body, [girdle, shoulderId, elbowId]);
     const tip = body.partBounds.get(`HandDistP3_${side}`).center;
-    const endpoint = transformJointChain(tip, body, [girdle, shoulderId, elbowId, wristId]);
+    const endpoint = posedBonePoint(tip, body, `HandDistP3_${side}`);
     return { base: shoulder, endpoint, maximum: distance3(shoulder, elbow) + distance3(elbow, wrist) + distance3(wrist, endpoint) };
   }
   const hip = body.pivots[`hip${side}`];
@@ -697,9 +740,8 @@ function serializeOBJ(meshes, body) {
   const output = ['# Fitted Blue skeleton; units m; axes X right, Y up, Z forward.', 'mtllib standard_blue.mtl', 'usemtl standard_blue'];
   let index = 1;
   for (const obj of meshes) {
-    const chain = boneChain(obj.name);
     output.push('', `o ${obj.name}`, `g ${obj.name}`);
-    for (const v of obj.vertices) { const p = transformJointChain(v, body, chain); output.push(`v ${p[0].toFixed(10)} ${p[1].toFixed(10)} ${p[2].toFixed(10)}`); }
+    for (const v of obj.vertices) { const p = posedBonePoint(v, body, obj.name); output.push(`v ${p[0].toFixed(10)} ${p[1].toFixed(10)} ${p[2].toFixed(10)}`); }
     for (const face of obj.faces) output.push(`f ${face.map(i => i + index).join(' ')}`);
     index += obj.vertices.length;
   }
@@ -724,12 +766,60 @@ function downloadJson() {
     mesh_bounds_m: body.meshBounds, target_measurements_m: { names: TARGET_NAMES, requested: body.fit.requestedArray, fitted: body.fit.fittedArray },
     vertical_map_source_y_m: body.fit.sourceY, vertical_map_target_y_m: body.fit.targetY,
     transform_parameters: { height_scale: body.fit.heightScale, head_scale: body.fit.headScale, hip_scale: body.fit.hipScale, shoulder_scale: body.fit.shoulderScale, arm_scale: body.fit.armScale },
-    joint_pivots_m: jointPoints, joint_angles_degrees: body.joints,
+    joint_pivots_m: jointPoints, joint_angles_degrees: body.joints, bone_transforms: body.boneTransforms, bilateral_symmetry: body.symmetry,
     world_transform: { x_m: body.worldX, y_m: body.worldY, z_m: body.worldZ, yaw_degrees: body.yaw, tilt_degrees: body.tilt }
   };
   saveText(`${data.name}.json`, JSON.stringify(data, null, 2) + '\n', 'application/json');
 }
 
+function sceneData() {
+  return { version: 1, selectedIndex: bodies.findIndex(body => body.id === selectedId), bodies: bodies.map(body => ({
+    sex: body.sex, height: body.height,
+    world: { x: body.worldX, z: body.worldZ, yaw: body.yaw, tilt: body.tilt },
+    joints: body.joints, bones: body.boneTransforms, symmetry: body.symmetry
+  })) };
+}
+function storageMessage(message, good) {
+  $('storageStatus').className = `status ${good ? 'good' : 'error'}`;
+  $('storageStatus').textContent = message;
+}
+function saveScene() {
+  try {
+    localStorage.setItem(SkeletonFitBones.STORAGE_KEY, JSON.stringify(sceneData()));
+    storageMessage('Scene saved in this browser.', true);
+  } catch (error) { storageMessage(`Could not save scene: ${error.message}`, false); }
+}
+async function restoreSavedScene() {
+  try {
+    const saved = localStorage.getItem(SkeletonFitBones.STORAGE_KEY);
+    if (!saved) throw new Error('No saved scene in this browser yet.');
+    await loadScene(JSON.parse(saved));
+    storageMessage('Saved scene restored.', true);
+  } catch (error) { storageMessage(`Could not restore scene: ${error.message}`, false); }
+}
+async function loadScene(raw) {
+  // Validate first; a failed import must leave the current scene intact.
+  const namesBySex = {};
+  for (const sex of ['male', 'female']) {
+    await loadSource(sex);
+    namesBySex[sex] = sourceCache[sex].mesh.objects.map(obj => obj.name);
+  }
+  const scene = SkeletonFitBones.validateScene(raw, namesBySex, JOINT_NAMES);
+  const incoming = [];
+  try {
+    for (const item of scene.bodies) {
+      const body = createFitBody(item.sex, item.height);
+      body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt;
+      body.joints = item.joints; body.boneTransforms = item.bones; body.symmetry = item.symmetry;
+      uploadBody(body);
+      incoming.push(body);
+    }
+  } catch (error) { incoming.forEach(disposeBody); throw error; }
+  bodies.forEach(disposeBody);
+  bodies = incoming;
+  selectedId = incoming[scene.selectedIndex]?.id ?? null;
+  renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
+}
 function setWorld(field, prop, lo, hi) {
   const body = selectedBody(); if (!body) return;
   body[prop] = clamp(Number($(field).value) || 0, lo, hi);
@@ -752,6 +842,29 @@ function bindUI() {
   $('resetJoint').addEventListener('click', () => { const body = selectedBody(); if (!body) return; body.joints[$('jointSelect').value] = [0, 0, 0]; syncJointSliders(); });
   $('resetPose').addEventListener('click', () => { const body = selectedBody(); if (!body) return; resetPose(body); uploadBody(body); syncJointSliders(); });
   $('applyPose').addEventListener('click', () => { const body = selectedBody(); if (body) applyPose(body, $('posePreset').value); });
+  $('boneSelect').addEventListener('change', () => { const body = selectedBody(); if (!body) return; body.selectedBone = $('boneSelect').value; syncBoneControls(); });
+  for (const key of BONE_FIELDS) $(`bone${key}`).addEventListener('change', editBone);
+  $('boneSymmetry').addEventListener('change', () => {
+    const body = selectedBody(); if (!body) return;
+    body.symmetry = $('boneSymmetry').checked;
+    if (body.symmetry) SkeletonFitBones.enforceSymmetry(body.boneTransforms, body.meshes.map(mesh => mesh.name), body.selectedBone);
+    syncBoneControls(); uploadBody(body); draw();
+  });
+  $('resetBone').addEventListener('click', () => {
+    const body = selectedBody(); if (!body) return;
+    SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, SkeletonFitBones.zero(), body.meshes.map(mesh => mesh.name), body.symmetry);
+    syncBoneControls(); uploadBody(body); draw();
+  });
+  $('saveScene').addEventListener('click', saveScene);
+  $('restoreScene').addEventListener('click', restoreSavedScene);
+  $('exportScene').addEventListener('click', () => saveText('skeleton_studio_scene.json', JSON.stringify(sceneData(), null, 2) + '\n', 'application/json'));
+  $('importScene').addEventListener('click', () => $('sceneFile').click());
+  $('sceneFile').addEventListener('change', async event => {
+    const file = event.target.files[0]; if (!file) return;
+    try { await loadScene(JSON.parse(await file.text())); storageMessage('Scene loaded from JSON. Save in browser to keep it here.', true); }
+    catch (error) { storageMessage(error.message, false); }
+    event.target.value = '';
+  });
   $('showJoints').addEventListener('change', draw);
   $('reachTolerance').addEventListener('input', () => { $('toleranceValue').textContent = `${Number($('reachTolerance').value).toFixed(2)} m`; });
   $('checkReach').addEventListener('click', checkReach);
