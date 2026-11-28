@@ -844,6 +844,13 @@ function bindUI() {
   $('resetJoint').addEventListener('click', () => { const body = selectedBody(); if (!body) return; body.joints[$('jointSelect').value] = [0, 0, 0]; syncJointSliders(); });
   $('resetPose').addEventListener('click', () => { const body = selectedBody(); if (!body) return; resetPose(body); uploadBody(body); syncJointSliders(); });
   $('applyPose').addEventListener('click', () => { const body = selectedBody(); if (body) applyPose(body, $('posePreset').value); });
+  $('editBone').addEventListener('click', () => {
+    const panel = $('bonePanel');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    panel.classList.add('highlight');
+    setTimeout(() => panel.classList.remove('highlight'), 1800);
+    if (selectedBody()) $('boneSelect').focus({ preventScroll: true });
+  });
   $('boneSelect').addEventListener('change', () => { const body = selectedBody(); if (!body) return; body.selectedBone = $('boneSelect').value; syncBoneControls(); });
   for (const key of BONE_FIELDS) $(`bone${key}`).addEventListener('change', editBone);
   $('boneSymmetry').addEventListener('change', () => {

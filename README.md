@@ -28,7 +28,7 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
-Edit any named mesh component in **Individual bones**: select its exact OBJ name and enter
+Use **Select a bone** above the viewer to jump to the **Individual bones** panel (second in the sidebar). Edit any named mesh component there: select its exact OBJ name and enter
 fitted-local translation (m) and rotation (degrees) about that bone's fitted
 bounding-box center. Offsets are applied before the joint pose, so they stay
 with the articulated bone. With **Mirror left and right edits** on (default),
@@ -261,9 +261,3 @@ records its source landmarks and saved fit values. Bounds are the exact
 The OBJ has separate mesh pieces, but no skin weights, moving joints, joint
 pivots, or animation. It is a fitted static body. For motion, add a rig in a
 separate tool.
-
-## Verify the editor
-
-Run `node --test skeleton_fit_bones.test.js skeleton_fit_integration.test.js`
-(Node.js 18+). The tests cover mirrored transformations, midline constraints,
-scene validation, and a headless smoke test using the real OBJ meshes.
