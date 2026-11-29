@@ -50,10 +50,10 @@ function boneChain(name) {
   const side = name.endsWith('_L') ? 'L' : 'R';
   if (name.startsWith('Scapula_') || name.startsWith('Clavicula_')) return [`girdle${side}`];
   if (name.startsWith('Humerus_')) return [`girdle${side}`, `shoulder${side}`];
-  if (name.startsWith('Radius_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
+  if (name.startsWith('Radius_') || name.startsWith('Ulna_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
   if (name.startsWith('Hand')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`, `wrist${side}`];
   if (name.startsWith('Femur_')) return [`hip${side}`];
-  if (name.startsWith('Patella_') || name.startsWith('Tibia_')) return [`hip${side}`, `knee${side}`];
+  if (name.startsWith('Patella_') || name.startsWith('Tibia_') || name.startsWith('Fibula_')) return [`hip${side}`, `knee${side}`];
   if (isFootBone(name)) return [`hip${side}`, `knee${side}`, `ankle${side}`];
   return [];
 }
@@ -671,11 +671,6 @@ function updateJointFromUI() {
   for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}Val`).textContent = `${$(`joint${axis}`).value}°`;
   uploadBody(body); draw();
 }
-function boneLabel(name) {
-  if (/^Radius_[LR]$/.test(name)) return `${name} — radius + ulna (fused)`;
-  if (/^Tibia_[LR]$/.test(name)) return `${name} — tibia + fibula (fused)`;
-  return name;
-}
 function syncBoneControls() {
   const body = selectedBody();
   const select = $('boneSelect');
@@ -683,13 +678,13 @@ function syncBoneControls() {
   const names = body.meshes.map(mesh => mesh.name);
   if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
   if (select.options.length !== names.length || select.options[0]?.value !== names[0]) {
-    select.replaceChildren(...names.map(name => new Option(boneLabel(name), name)));
+    select.replaceChildren(...names.map(name => new Option(name, name)));
   }
   select.value = body.selectedBone;
   $('boneSymmetry').checked = body.symmetry;
   const count = body.selectedBones.size;
   $('boneSelectionCount').textContent = count ? `${count} mesh${count === 1 ? '' : 'es'} selected · ${count === 1 ? 'absolute offsets' : 'relative group edits'}` : 'Click a bone in the 3D view to select it.';
-  const labels = [...body.selectedBones].map(boneLabel);
+  const labels = [...body.selectedBones];
   $('selectedBones').textContent = labels.slice(0, 5).join(' · ') + (labels.length > 5 ? ` · +${labels.length - 5} more` : '');
   const value = count === 1 ? body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero() : SkeletonFitBones.zero();
   [...value.translation, ...value.rotation].forEach((number, i) => { $(`bone${BONE_FIELDS[i]}`).value = number; });

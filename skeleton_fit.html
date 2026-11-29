@@ -37,7 +37,7 @@ input[type=number],select{width:100%;min-width:0;padding:7px 8px;border:1px soli
 <div id="selectedBones" class="small" style="margin-top:5px"></div>
 <label class="checkline"><input id="boneSymmetry" type="checkbox" checked> Mirror left and right edits</label>
 <p class="hint">Click a mesh to select it. Shift-click adds/removes meshes. Use Select / box above the view to drag a rectangle around bone centers. With multiple bones selected, Move / Turn values apply relative changes to the group.</p>
-<p class="hint">Radius_L/R include the fused radius + ulna; Tibia_L/R include the fused tibia + fibula. These are one mesh each, not four independent bones.</p>
+<p class="hint">Radius_L/R and Ulna_L/R are separate forearm meshes; Tibia_L/R and Fibula_L/R are separate shin meshes. Select each by name or click it in the view.</p>
 <p class="hint">Offsets are in fitted-local metres and degrees, applied before joint posing. X is right, Y up, Z forward. Paired bones mirror X translation and Y/Z rotation; midline bones stay on the symmetry plane.</p>
 <div class="bone-axes" style="margin-top:12px"><span></span><span class="axis-head">X</span><span class="axis-head">Y</span><span class="axis-head">Z</span>
 <label>Move (m)</label><input id="boneTX" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation X"><input id="boneTY" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation Y"><input id="boneTZ" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation Z">
