@@ -40,7 +40,7 @@ input[type=number],select{width:100%;min-width:0;padding:7px 8px;border:1px soli
 <p class="hint">Radius_L/R and Ulna_L/R are separate forearm meshes; Tibia_L/R and Fibula_L/R are separate shin meshes. Select each by name or click it in the view.</p>
 <p class="hint">Offsets are in fitted-local metres and degrees, applied before joint posing. X is right, Y up, Z forward. Paired bones mirror X translation and Y/Z rotation; midline bones stay on the symmetry plane.</p>
 <div class="bone-axes" style="margin-top:12px"><span></span><span class="axis-head">X</span><span class="axis-head">Y</span><span class="axis-head">Z</span>
-<label>Move (m)</label><input id="boneTX" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation X"><input id="boneTY" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation Y"><input id="boneTZ" type="number" min="-1" max="1" step="0.005" aria-label="Bone translation Z">
+<label>Move (m)</label><input id="boneTX" type="number" min="-1" max="1" step="0.001" aria-label="Bone translation X"><input id="boneTY" type="number" min="-1" max="1" step="0.001" aria-label="Bone translation Y"><input id="boneTZ" type="number" min="-1" max="1" step="0.001" aria-label="Bone translation Z">
 <label>Turn (°)</label><input id="boneRX" type="number" min="-180" max="180" step="1" aria-label="Bone rotation X"><input id="boneRY" type="number" min="-180" max="180" step="1" aria-label="Bone rotation Y"><input id="boneRZ" type="number" min="-180" max="180" step="1" aria-label="Bone rotation Z"></div>
 <button id="resetBone" style="margin-top:10px;width:100%">Reset selected bones</button>
 </section>
