@@ -415,8 +415,8 @@ function bindUI() {
   $('downloadJson').addEventListener('click', () => downloadJson(selectedBody(), TARGET_NAMES));
   $('fitView').addEventListener('click', () => { canvas.focus({ preventScroll: true }); fitAllBodies(); });
   $('resetView').addEventListener('click', () => { canvas.focus({ preventScroll: true }); resetCamera(); });
-  $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.84); });
-  $('zoomOut').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(1.19); });
+  $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.9); });
+  $('zoomOut').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(1.11); });
   $('zoomRange').addEventListener('input', () => { camera.distance = Number($('zoomRange').value); updateCameraUI(); draw(); });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('pointerdown', event => {

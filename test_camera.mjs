@@ -91,8 +91,11 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
 }
 
 {
+  assert.ok(Cam.BASE_SPEED <= 0.85);
+  assert.ok(Cam.SCROLL_STEP <= 0.25);
+  assert.ok(Cam.FAST_MULT >= 3);
   const cam = Cam.createCamera();
-  Cam.wheelMove(cam, -5000, 0, false);
+  Cam.wheelMove(cam, -8000, 0, false);
   approx(cam.distance, Cam.MIN_DISTANCE);
   assert.ok(cam.distance < 0.5);
 
@@ -103,7 +106,7 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
   approx(cam.position[2], startZ - Cam.SCROLL_STEP);
   Cam.wheelMove(cam, 100, 0, true);
   approx(cam.position[2], startZ - Cam.SCROLL_STEP + Cam.SCROLL_STEP * Cam.FAST_MULT);
-  for (let i = 0; i < 40; i++) Cam.wheelMove(cam, -100, 0, false);
+  for (let i = 0; i < 100; i++) Cam.wheelMove(cam, -100, 0, false);
   assert.ok(cam.position[2] < -10);
 }
 

@@ -6,9 +6,9 @@ const SkeletonFitCamera = (() => {
   const FOV = 0.67;
   const NEAR = 0.03;
   const FAR = 100;
-  const BASE_SPEED = 2.4;
-  const FAST_MULT = 3;
-  const SCROLL_STEP = 0.45;
+  const BASE_SPEED = 0.75;
+  const FAST_MULT = 4;
+  const SCROLL_STEP = 0.18;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
   function identity() {
@@ -189,12 +189,14 @@ const SkeletonFitCamera = (() => {
       stepForward(cam, clamp(-pixels / 100, -2.5, 2.5), shiftKey);
       return;
     }
-    cam.distance = clamp(cam.distance * Math.exp(pixels * 0.001), MIN_DISTANCE, MAX_DISTANCE);
+    cam.distance = clamp(cam.distance * Math.exp(pixels * 0.0007), MIN_DISTANCE, MAX_DISTANCE);
   }
   function dragRotate(cam, dx, dy) {
     const maxPitch = cam.freecam ? 1.54 : 1.45;
-    cam.yaw -= dx * 0.008;
-    cam.pitch = clamp(cam.pitch + dy * 0.006, -maxPitch, maxPitch);
+    const yawRate = cam.freecam ? 0.0045 : 0.0065;
+    const pitchRate = cam.freecam ? 0.0038 : 0.005;
+    cam.yaw -= dx * yawRate;
+    cam.pitch = clamp(cam.pitch + dy * pitchRate, -maxPitch, maxPitch);
   }
   function dragPan(cam, dx, dy, viewportHeight) {
     const { right, up } = basis(cam);
