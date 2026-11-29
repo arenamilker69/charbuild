@@ -6,7 +6,7 @@ Open `skeleton_fit.html` through a local web server. The page reads the real
 `standard_blue_male.obj` or `standard_blue_female.obj` mesh and its matching
 JSON metadata from this folder. For example, from the repository root, run
 `python3 -m http.server 8000`, then visit
-`http://localhost:8000/export/skeleton_fit.html`. The preview renders the
+`http://localhost:8000/skeleton_fit.html`. The preview renders the
 original bone meshes—not a block model. Choose sex and height (0.50–2.50 m),
 and drag to rotate. Each body region follows its own formula fit, not one
 whole-body scale. The pelvis ring stays intact, so fitted torso and leg sizes
@@ -28,10 +28,38 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
+Click a bone mesh in the 3D view to select it (the nearest visible triangle
+wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer
+to switch left-drag from orbit to rectangular selection of projected bone
+centers; Shift-drag in that mode adds to the group. Right-drag still orbits,
+middle-drag pans. Selected meshes are highlighted in orange. The **Individual
+bones** panel (second in the sidebar) shows the selected names; its name
+picker is an optional fallback. For one bone, enter absolute fitted-local
+translation (m) and rotation (degrees) about its fitted bounding-box center.
+For a group, fields start at zero and apply relative changes: translation
+moves all selected meshes and rotation turns them around their shared center
+(while also rotating each mesh). Offsets are applied before the joint pose,
+so they stay with the articulated bones. With **Mirror left and right edits** on (default),
+`_L` / `_R` partners receive reflected offsets: X translation reverses, Y/Z
+translation stays the same; X rotation stays the same, Y/Z rotations reverse.
+Midline components cannot translate in X or rotate about Y/Z while symmetry
+is on. Turning symmetry on again copies the currently selected side to its
+partner; turning it off permits independent edits. Reset selected bones respects
+the current symmetry setting. These constraints apply to *individual offsets*,
+not to the existing independent joint sliders or asymmetric pose presets.
+
+**Save in browser** stores the entire scene (up to four bodies, world transforms,
+joints, bone edits, and symmetry flags) in this browser's local storage. Use
+**Restore saved** after reloading the page. Download/Open scene JSON transfers
+that state between browsers; invalid imports leave the current scene intact.
+Saving is explicit, not automatic. These scenes are different from the
+single-body fit JSON.
+
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
-in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted
-measurements, fit parameters, joint pivots, joint angles, and world transform.
+in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted measurements, fit
+parameters, joint pivots, joint angles, bone offsets, symmetry setting, and world
+transform.
 At either source model's default height, the HTML preview uses the existing OBJ
 vertices directly. Units are **m**; axes are **X right, Y up, Z forward**.
 
@@ -51,26 +79,10 @@ the axes. The ready-made OBJ is static. It has no animation rig.
 Do **not** make a bigger or smaller copy with one whole-body factor. That does
 not change human proportions.
 
-Use the fitter. From the repository root, run:
-
-```
-./export/rescale.sh male 1.80
-```
-
-Use `male` or `female`. Height is in metres. Minimum is 0.5 m. Example:
-
-```
-./export/rescale.sh female 1.65
-```
-
-The script builds the native fitter, then makes a new OBJ and JSON in `export/`.
-It starts from the registered source skeleton—not from the already-fitted OBJ.
-It runs the real body fit and T-pose step. It does not just multiply every
-vertex by one number. Keep `standard_blue.mtl` beside the new OBJ.
-
-This command needs the full repository, its source skeleton data, a C++20
-compiler, and Bash. The `export/` folder by itself is not enough to make a new
-fit. The ready-made OBJ files still work on their own.
+Use the browser fitter in `skeleton_fit.html`: choose a profile and height,
+then download the fitted OBJ and fit JSON. Keep `standard_blue.mtl` beside the
+OBJ. The native `rescale.sh` mentioned in older documentation is **not included
+in this checkout**, so there is no command-line rescale entry point here.
 
 ## The body-size formulas
 
@@ -119,7 +131,7 @@ import { comparisonTargetsM } from './scale.mjs';
 const targets = comparisonTargetsM('male', 1.80);
 ```
 
-`scale.mjs` gives target numbers. `rescale.sh` makes the matching mesh.
+`scale.mjs` gives target numbers. `skeleton_fit.html` makes the matching mesh in the browser.
 The output JSON has `target_measurements_m.requested` (formula targets) and
 `target_measurements_m.fitted` (sizes the mesh fit actually reached). Read
 those numbers. Do not assume every target can fit exactly.
@@ -140,7 +152,7 @@ values. Use `fitted` to describe the mesh that was actually made.
 
 ## What the fitter calculates
 
-The ready-made OBJ is already fitted. For a new height, `rescale.sh` loads the
+The ready-made OBJ is already fitted. For a new height, the browser fitter loads the
 source skeleton and runs these calculations again. All values below use m.
 `source_` means the saved source landmark. `target` means the formula result.
 
@@ -215,19 +227,18 @@ The exact object names are in `obj-groups.tsv`. These are the fit branches:
 - `Pelvis_L`, `Pelvis_R`, `Sacrum`: one pelvis-ring fit; the ring is not bent.
 - `Scapula_L/R`, `Clavicula_L/R`: shared shoulder frame.
 - `Humerus_L/R`: shoulder frame, then upper-arm span branch.
-- `Radius_L/R` and all hand pieces: arm branch around the elbow frame.
-  `Radius_L/R` each include the fused Ulna shape.
+- `Radius_L/R`, `Ulna_L/R`, and all hand pieces: arm branch around the elbow
+  frame. Radius and ulna are separate mesh objects.
 - Leg and foot pieces: body map plus special shin/foot-height fit.
-  `Tibia_L/R` each include the fused Fibula shape.
+  `Tibia_L/R` and `Fibula_L/R` are separate mesh objects.
 
 The head-side C1 join and neck-side C2 use their matching source landmarks and
 separate fit branches. C7/T1 and L5/Sacrum are mapped by the body fit; the
 vertebrae use local surface planes. This OBJ has no rig-joint records, so do
 not treat a mesh seam as an animation pivot.
 
-The exporter calls the native comparison fitter, then applies its T-pose
-matrices. It writes the resulting vertices. Do not apply the fit or pose a
-second time.
+The browser fitter starts from the registered OBJ skeleton and writes fitted,
+posed vertices. Do not apply the fit or pose a second time.
 
 ## Find a mesh piece
 
@@ -242,11 +253,12 @@ Use the TSV to find the exact object.
 | `torso` | `T1` through `T12`, `L1` through `L5`, ribs, `Sternum` |
 | `hip` | `Pelvis_L`, `Pelvis_R`, `Sacrum` |
 | `shoulder` | scapulae and clavicles |
-| `arm` | humeri, radius meshes, hand pieces |
-| `leg` | femurs, patellae, tibia meshes, foot pieces |
+| `arm` | humeri, radius and ulna meshes, hand pieces |
+| `leg` | femurs, patellae, tibia and fibula meshes, foot pieces |
 
-`Radius_L/R` each show Radius plus Ulna. `Tibia_L/R` each show Tibia plus
-Fibula. Those pairs are fused in the OBJ. TSV lists every exact object name.
+`Radius_L/R` and `Ulna_L/R` are four independently selectable forearm meshes;
+`Tibia_L/R` and `Fibula_L/R` are four independently selectable shin meshes.
+All eight objects are present for both sexes in `obj-groups.tsv` and the OBJs.
 
 ## Units and JSON
 

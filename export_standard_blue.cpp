@@ -17,9 +17,6 @@ static Vec3 transform(const std::array<double,16>& m, Vec3 p) {
             m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13],
             m[2]*p.x+m[6]*p.y+m[10]*p.z+m[14]};
 }
-static bool secondaryMergedBone(const std::string& name) {
-    return name=="Ulna_L" || name=="Ulna_R" || name=="Fibula_L" || name=="Fibula_R";
-}
 static std::string category(const std::string& n) {
     if(n=="Head"||n=="Jaw"||n=="C1")return "head";
     if(n.size()==2&&n[0]=='C'&&n[1]>='2'&&n[1]<='7')return "neck";
@@ -28,7 +25,7 @@ static std::string category(const std::string& n) {
     if(n=="Sternum"||n.rfind("Rib",0)==0)return "torso";
     if(n.rfind("Pelvis_",0)==0||n=="Sacrum")return "hip";
     if(n.rfind("Scapula_",0)==0||n.rfind("Clavicula_",0)==0)return "shoulder";
-    if(n.rfind("Humerus_",0)==0||n.rfind("Radius_",0)==0||n.rfind("Hand",0)==0)return "arm";
+    if(n.rfind("Humerus_",0)==0||n.rfind("Radius_",0)==0||n.rfind("Ulna_",0)==0||n.rfind("Hand",0)==0)return "arm";
     return "leg";
 }
 static void vecJson(std::ostream& o,Vec3 p) {o<<'['<<p.x<<','<<p.y<<','<<p.z<<']';}
@@ -57,7 +54,7 @@ static bool exportOne(SkeletonRoom& room,bool male,double heightM,const std::str
     Vec3 low{1e30,1e30,1e30},high{-1e30,-1e30,-1e30};
     for(std::size_t i=0;i<parts.size();++i){
         const auto& part=parts[i];
-        if(secondaryMergedBone(part.name)||part.points.empty()||part.faces.empty())continue;
+        if(part.points.empty()||part.faces.empty())continue;
         out<<"\no "<<part.name<<"\ng "<<part.name<<"\n";
         for(Vec3 p:part.points){
             p=transform(pose[i],comparison.mapPart(p,part));

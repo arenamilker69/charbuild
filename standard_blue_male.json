@@ -6,10 +6,9 @@
   "up_axis": "Y",
   "forward_axis": "Z",
   "format": "OBJ + MTL",
-  "objects": 178,
-  "vertices": 87603,
-  "triangles": 174816,
-  "merged_display_pairs": [["Radius","Ulna"],["Tibia","Fibula"]],
+  "objects": 182,
+  "vertices": 94047,
+  "triangles": 187688,
   "mesh_bounds_m": {"min":[-0.94056333585,-5.56547491729e-16,-0.0723029521147],"max":[0.94056333585,1.722,0.22857551488]},
   "target_measurements_m": {
     "names":["head","neck","torso","arm","leg","hip","shoulder"],

@@ -26,7 +26,7 @@ function boneCategory(name) {
   if (/^T\d+$|^L\d+$|^Rib|^Sternum$/.test(name)) return 'torso';
   if (/^Pelvis_|^Sacrum$/.test(name)) return 'hip';
   if (/^Scapula_|^Clavicula_/.test(name)) return 'shoulder';
-  if (/^Humerus_|^Radius_|^Hand/.test(name)) return 'arm';
+  if (/^Humerus_|^Radius_|^Ulna_|^Hand/.test(name)) return 'arm';
   return 'leg';
 }
 function parseOBJ(text) {
@@ -248,7 +248,7 @@ function inverseBaseVertex(name, p, base, fit) {
     const z = source.neck_contact_z + (p[2] - source.neck_contact_z * base.heightScale) / base.heightScale;
     return mapPoint([x, y, z], 'girdle', 0, false, fit);
   }
-  if (name.startsWith('Humerus_') || name.startsWith('Radius_') || name.startsWith('Hand')) {
+  if (name.startsWith('Humerus_') || name.startsWith('Radius_') || name.startsWith('Ulna_') || name.startsWith('Hand')) {
     const label = side > 0 ? 'left' : 'right';
     const shoulder = points[`${label}_shoulder`];
     const elbow = points[`${label}_elbow`];
