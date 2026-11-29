@@ -23,7 +23,11 @@ scapula–humerus seam. The complete foot group—including cuboid, navicular,
 and cuneiform meshes—follows the ankle chain. Joint markers are optional (off
 initially) and appear only on the selected body. Right-drag or left-drag to orbit,
 Shift-drag to pan, and use the wheel or the visible zoom
-controls to change camera distance. Resizing a skeleton does not auto-zoom the
+controls to change camera distance. Press `F` (or click **Freecam (F)**) to
+toggle free-moving camera navigation: drag to look around, use `W`/`A`/`S`/`D`
+to move forward/left/backward/right, `Space` to move up vertically, `Ctrl` to
+move down vertically, `Shift` for faster movement, and the scroll wheel to step
+forward/backward along the look direction. Resizing a skeleton does not auto-zoom the
 camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
