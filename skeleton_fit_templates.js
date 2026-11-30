@@ -189,6 +189,7 @@ const SkeletonFitTemplates = (() => {
     return applyTemplateToSource(sourceEntry, {}, true);
   }
   function serializeBaselineOBJ(objects, sex) {
+    const fmt = n => Math.abs(n) === 0 ? '0' : Number(n.toPrecision(12)).toString();
     const lines = [
       `# Standard blue ${sex} comparison skeleton.`,
       '# Units: m. Axes: X right, Y up, Z forward.',
@@ -198,7 +199,7 @@ const SkeletonFitTemplates = (() => {
     let index = 1;
     for (const obj of objects) {
       lines.push('', `o ${obj.name}`, `g ${obj.name}`);
-      for (const v of obj.vertices) lines.push(`v ${v[0].toFixed(12).replace(/\.?0+$/, '')} ${v[1].toFixed(12).replace(/\.?0+$/, '')} ${v[2].toFixed(12).replace(/\.?0+$/, '')}`);
+      for (const v of obj.vertices) lines.push(`v ${fmt(v[0])} ${fmt(v[1])} ${fmt(v[2])}`);
       for (const face of obj.faces) lines.push(`f ${face[0] + index} ${face[1] + index} ${face[2] + index}`);
       index += obj.vertices.length;
     }
