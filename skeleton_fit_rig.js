@@ -315,9 +315,9 @@ const SkeletonFitRig = (() => {
     }
     return output.join('\n') + '\n';
   }
-  function buildFitJson(body, targetNames) {
+  function buildFitJson(body, targetNames, sourceEntry) {
     const jointPoints = Object.fromEntries(Object.entries(body.pivots).map(([key, point]) => [key, point]));
-    return {
+    const out = {
       name: `standard_blue_${body.sex}_${body.height.toFixed(2)}m`, sex: body.sex, license: 'CC BY 4.0', units: 'm',
       axes: { x: 'right', y: 'up', z: 'forward' }, profile_height_m: body.height,
       mesh_objects: body.meshes.length, mesh_vertices: body.sourceMesh.vertexCount,
@@ -330,6 +330,16 @@ const SkeletonFitRig = (() => {
       joint_pivots_m: jointPoints, joint_angles_degrees: body.joints, bone_transforms: body.boneTransforms, bilateral_symmetry: body.symmetry,
       world_transform: { x_m: body.worldX, y_m: body.worldY, z_m: body.worldZ, yaw_degrees: body.yaw, tilt_degrees: body.tilt }
     };
+    if (sourceEntry?.templateOffsets) {
+      out.skeleton_template = {
+        version: 1,
+        sex: body.sex,
+        default_height_m: sourceEntry.rawMeta.default_height_m,
+        symmetry: sourceEntry.templateSymmetry,
+        bone_transforms: SkeletonFitTemplates.cloneOffsets(sourceEntry.templateOffsets)
+      };
+    }
+    return out;
   }
 
   function localRay(body, ray) {

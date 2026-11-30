@@ -64,9 +64,29 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || scene.version !== 1 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || (scene.version !== 1 && scene.version !== 2) || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
-    return { version: 1, selectedIndex: scene.selectedIndex, bodies: scene.bodies.map(item => {
+    const templates = {};
+    if (scene.templates !== undefined) {
+      if (!scene.templates || typeof scene.templates !== 'object' || Array.isArray(scene.templates)) throw new Error('Invalid skeleton templates in scene.');
+      for (const sex of Object.keys(namesBySex)) {
+        const entry = scene.templates[sex];
+        if (!entry) continue;
+        if (typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`Invalid ${sex} skeleton template.`);
+        const sym = typeof entry.symmetry === 'boolean' ? entry.symmetry : true;
+        const map = entry.bone_transforms || entry.bones || {};
+        if (typeof map !== 'object' || Array.isArray(map)) throw new Error(`Invalid ${sex} template bones.`);
+        const names = namesBySex[sex];
+        const out = {};
+        for (const [name, value] of Object.entries(map)) {
+          if (!names.includes(name)) throw new Error(`Unknown bone in ${sex} template: ${name}`);
+          out[name] = clean(value, name, sym);
+        }
+        if (sym) enforceSymmetry(out, names);
+        templates[sex] = { symmetry: sym, bone_transforms: out };
+      }
+    }
+    return { version: scene.version, selectedIndex: scene.selectedIndex, templates: scene.templates !== undefined ? templates : null, bodies: scene.bodies.map(item => {
       if (!item || !namesBySex[item.sex] || typeof item.height !== 'number' || item.height < .5 || item.height > 2.5) throw new Error('Invalid body profile or height.');
       const world = item.world;
       if (!world || ['x', 'z', 'yaw', 'tilt'].some((key, i) => typeof world[key] !== 'number' || !Number.isFinite(world[key]) || Math.abs(world[key]) > [10, 10, 180, 90][i])) throw new Error('Invalid world transform.');
@@ -78,14 +98,15 @@ const SkeletonFitBones = (() => {
         joints[key] = v.slice();
       }
       const names = namesBySex[item.sex];
-      const bones = {};
-      for (const [name, value] of Object.entries(item.bones)) {
-        if (!names.includes(name)) throw new Error(`Unknown bone in scene: ${name}`);
-        bones[name] = clean(value, name, item.symmetry);
+      const offsets = {};
+      if (item.bones && typeof item.bones === 'object' && !Array.isArray(item.bones)) {
+        for (const [name, value] of Object.entries(item.bones)) {
+          if (!names.includes(name)) throw new Error(`Unknown bone in scene: ${name}`);
+          offsets[name] = clean(value, name, item.symmetry);
+        }
       }
-      // Saved mirrored pairs must not be able to violate the constraint.
-      if (item.symmetry) enforceSymmetry(bones, names);
-      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones };
+      if (item.symmetry) enforceSymmetry(offsets, names);
+      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones: offsets };
     }) };
   }
   return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, setTransform, enforceSymmetry, validateScene };
