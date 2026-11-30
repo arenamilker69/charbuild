@@ -22,25 +22,68 @@ const SkeletonFitScene = (() => {
     const key = eventTargetId.slice(-2), axis = 'XYZ'.indexOf(key[1]), delta = Number(readField(eventTargetId));
     if (!Number.isFinite(delta) || delta === 0) { onInvalid(); return false; }
     const chosen = [body.selectedBone, ...body.selectedBones].filter((name, i, all) => body.selectedBones.has(name) && all.indexOf(name) === i);
-    const seen = new Set(), sources = chosen.filter(name => {
-      if (seen.has(name)) return false;
-      seen.add(name);
-      if (body.symmetry) seen.add(SkeletonFitBones.counterpart(name));
-      return true;
-    });
-    const pivot = [0, 1, 2].map(i => sources.reduce((sum, name) => sum + body.partBounds.get(name).center[i] + (body.boneTransforms[name]?.translation[i] || 0), 0) / sources.length);
-    for (const name of sources) {
+    const boneCurrentCenter = name => body.partBounds.get(name).center.map((n, i) => n + (body.boneTransforms[name]?.translation[i] || 0));
+    const applyGroupDelta = (name, pivot, dTrans, dRot) => {
       const old = body.boneTransforms[name] || SkeletonFitBones.zero();
-      const next = { translation: old.translation.slice(), rotation: old.rotation.slice() };
-      if (key[0] === 'T') next.translation[axis] = clamp(next.translation[axis] + delta, -1, 1);
-      else {
-        const angles = [0, 0, 0]; angles[axis] = delta;
-        const center = body.partBounds.get(name).center;
-        const moved = rotatePoint(center.map((n, i) => n + next.translation[i]), pivot, angles);
-        next.translation = moved.map((n, i) => clamp(n - center[i], -1, 1));
-        next.rotation[axis] = clamp(next.rotation[axis] + delta, -180, 180);
+      const center = body.partBounds.get(name).center;
+      let translation = old.translation.slice();
+      let rotation = old.rotation.slice();
+      if (dTrans) {
+        translation = translation.map((v, i) => clamp(v + dTrans[i], -1, 1));
+      } else {
+        const moved = rotatePoint(center.map((n, i) => n + translation[i]), pivot, dRot);
+        translation = moved.map((n, i) => clamp(n - center[i], -1, 1));
+        rotation = SkeletonFitBones.composeRotation(rotation, dRot);
       }
-      SkeletonFitBones.setTransform(body.boneTransforms, name, next, names, body.symmetry);
+      SkeletonFitBones.setTransform(body.boneTransforms, name, { translation, rotation }, names, body.symmetry);
+    };
+    if (!body.symmetry) {
+      const pivot = [0, 1, 2].map(i => chosen.reduce((sum, name) => sum + boneCurrentCenter(name)[i], 0) / chosen.length);
+      const dTrans = key[0] === 'T' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
+      const dRot = key[0] === 'R' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
+      for (const name of chosen) applyGroupDelta(name, pivot, dTrans, dRot);
+      return true;
+    }
+    const primary = body.selectedBone?.endsWith('_R') ? 'R' : 'L';
+    const seen = new Set(), sources = [];
+    for (const name of chosen) {
+      const other = SkeletonFitBones.counterpart(name);
+      if (!other) {
+        if (!seen.has(name)) { seen.add(name); sources.push(name); }
+        continue;
+      }
+      if (seen.has(name) || seen.has(other)) continue;
+      seen.add(name); seen.add(other);
+      const bothSelected = body.selectedBones.has(name) && body.selectedBones.has(other);
+      sources.push(bothSelected ? (name.endsWith(`_${primary}`) ? name : other) : name);
+    }
+    const sideSign = name => name.endsWith('_L') ? 1 : name.endsWith('_R') ? -1 : 0;
+    const primarySign = primary === 'L' ? 1 : -1;
+    const canonicalCenter = name => {
+      const c = boneCurrentCenter(name);
+      const s = sideSign(name);
+      return s && s !== primarySign ? [-c[0], c[1], c[2]] : c;
+    };
+    const hasPaired = sources.some(name => Boolean(SkeletonFitBones.counterpart(name)));
+    const canonicalPivot = [0, 1, 2].map(i => sources.reduce((sum, name) => sum + canonicalCenter(name)[i], 0) / sources.length);
+    if (!hasPaired) canonicalPivot[0] = 0;
+    const baseTrans = key[0] === 'T' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
+    const baseRot = key[0] === 'R' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
+    for (const name of sources) {
+      const s = sideSign(name);
+      if (s === 0) {
+        const midTrans = baseTrans ? [0, baseTrans[1], baseTrans[2]] : null;
+        const midRot = baseRot ? [baseRot[0], 0, 0] : null;
+        if ((midTrans && midTrans.every(v => v === 0)) || (midRot && midRot.every(v => v === 0))) continue;
+        applyGroupDelta(name, [0, canonicalPivot[1], canonicalPivot[2]], midTrans, midRot);
+      } else if (s === primarySign) {
+        applyGroupDelta(name, canonicalPivot, baseTrans, baseRot);
+      } else {
+        const reflPivot = [-canonicalPivot[0], canonicalPivot[1], canonicalPivot[2]];
+        const reflTrans = baseTrans ? [-baseTrans[0], baseTrans[1], baseTrans[2]] : null;
+        const reflRot = baseRot ? [baseRot[0], -baseRot[1], -baseRot[2]] : null;
+        applyGroupDelta(name, reflPivot, reflTrans, reflRot);
+      }
     }
     return true;
   }

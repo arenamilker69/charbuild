@@ -311,8 +311,8 @@ function syncBoneControls() {
   $('selectedBones').textContent = labels.slice(0, 5).join(' · ') + (labels.length > 5 ? ` · +${labels.length - 5} more` : '');
   const value = count === 1 ? body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero() : SkeletonFitBones.zero();
   [...value.translation, ...value.rotation].forEach((number, i) => { $(`bone${BONE_FIELDS[i]}`).value = number; });
-  const midline = body.symmetry && count === 1 && !SkeletonFitBones.counterpart(body.selectedBone);
-  for (const key of BONE_FIELDS) $(`bone${key}`).disabled = !count || (midline && ['TX', 'RY', 'RZ'].includes(key));
+  const allMidline = body.symmetry && count > 0 && [...body.selectedBones].every(name => !SkeletonFitBones.counterpart(name));
+  for (const key of BONE_FIELDS) $(`bone${key}`).disabled = !count || (allMidline && ['TX', 'RY', 'RZ'].includes(key));
   $('resetBone').disabled = !count;
 }
 function editBone(event) {
@@ -392,7 +392,7 @@ function bindUI() {
   $('boneSymmetry').addEventListener('change', () => {
     const body = selectedBody(); if (!body) return;
     body.symmetry = $('boneSymmetry').checked;
-    if (body.symmetry) SkeletonFitBones.enforceSymmetry(body.boneTransforms, body.meshes.map(mesh => mesh.name), body.selectedBone);
+    if (body.symmetry) SkeletonFitBones.enforceSymmetry(body.boneTransforms, body.meshes.map(mesh => mesh.name), body.selectedBones);
     syncBoneControls(); uploadBody(body); draw();
   });
   $('resetBone').addEventListener('click', () => {

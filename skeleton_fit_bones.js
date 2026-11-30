@@ -47,14 +47,39 @@ const SkeletonFitBones = (() => {
     const other = counterpart(name);
     if (symmetry && other && names.includes(other)) transforms[other] = mirrored(next);
   }
+  function rotMatrix(degrees) {
+    const [rx, ry, rz] = degrees.map(n => n * Math.PI / 180);
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    return [
+      [cy * cz, cz * sx * sy - cx * sz, cx * cz * sy + sx * sz],
+      [cy * sz, cx * cz + sx * sy * sz, cx * sy * sz - cz * sx],
+      [-sy, cy * sx, cx * cy]
+    ];
+  }
+  function composeRotation(firstDegrees, deltaDegrees) {
+    const a = rotMatrix(firstDegrees), b = rotMatrix(deltaDegrees);
+    const m = b.map(row => [0, 1, 2].map(col => row[0] * a[0][col] + row[1] * a[1][col] + row[2] * a[2][col]));
+    const sy = Math.max(-1, Math.min(1, -m[2][0]));
+    const ry = Math.asin(sy);
+    const cy = Math.cos(ry);
+    const rx = Math.abs(cy) > 1e-7 ? Math.atan2(m[2][1], m[2][2]) : Math.atan2(-m[1][2], m[1][1]);
+    const rz = Math.abs(cy) > 1e-7 ? Math.atan2(m[1][0], m[0][0]) : 0;
+    return [rx, ry, rz].map(rad => {
+      const deg = rad * 180 / Math.PI;
+      return Math.abs(deg) < 1e-12 ? 0 : Math.max(-180, Math.min(180, Number(deg.toFixed(6))));
+    });
+  }
   function enforceSymmetry(transforms, names, preferred) {
+    const preferredSet = preferred instanceof Set ? preferred : preferred ? new Set([preferred]) : new Set();
     const visited = new Set();
     for (const name of names) {
       if (visited.has(name)) continue;
       const other = counterpart(name);
       if (other && names.includes(other)) {
-        const source = preferred === name || preferred === other ? preferred :
-          Object.hasOwn(transforms, name) ? name : other;
+        const source = preferredSet.has(name) && !preferredSet.has(other) ? name
+          : preferredSet.has(other) && !preferredSet.has(name) ? other
+          : preferredSet.has(name) ? name
+          : Object.hasOwn(transforms, name) ? name : other;
         setTransform(transforms, source, transforms[source] || zero(), names, true);
         visited.add(name); visited.add(other);
       } else {
@@ -109,6 +134,6 @@ const SkeletonFitBones = (() => {
       return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones: offsets };
     }) };
   }
-  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, setTransform, enforceSymmetry, validateScene };
+  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, composeRotation, setTransform, enforceSymmetry, validateScene };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitBones;

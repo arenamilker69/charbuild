@@ -348,4 +348,142 @@ const femaleMeta = JSON.parse(fs.readFileSync('standard_blue_female.json', 'utf8
   }
 }
 
+{
+  const { SkeletonFitGeometry: G, SkeletonFitBones: B, SkeletonFitTemplates: T, SkeletonFitRig: R, SkeletonFitScene: S } = loadModules();
+  const makeTestBody = () => {
+    const entry = T.createSourceEntry('male', maleObj, maleMeta);
+    const fit = G.fitVertical(entry.meta, 1.722, G.formulaTargets('male', 1.722));
+    const meshes = G.transformToFit(entry.mesh, G.makeBaseFit(entry.meta), fit);
+    const b = {
+      id: 1, sex: 'male', height: 1.722, meta: entry.meta, sourceMesh: entry.mesh,
+      fit, meshes, joints: R.createJointState(), boneTransforms: {}, symmetry: true,
+      selectedBone: 'Humerus_L', selectedBones: new Set(['Humerus_L']), pickMeshes: [],
+      worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0
+    };
+    R.buildPivots(b);
+    return b;
+  };
+  const assertBodySymmetric = body => {
+    for (const obj of body.meshes) {
+      const other = B.counterpart(obj.name);
+      const val = body.boneTransforms[obj.name] || B.zero();
+      if (other) {
+        const oval = body.boneTransforms[other] || B.zero();
+        const m = B.mirrored(val);
+        approxVec(oval.translation, m.translation, 1e-6);
+        approxVec(oval.rotation, m.rotation, 1e-6);
+      } else {
+        approx(val.translation[0], 0, 1e-8);
+        approx(val.rotation[1], 0, 1e-8);
+        approx(val.rotation[2], 0, 1e-8);
+      }
+    }
+  };
+  const runField = (body, fieldId, val) => {
+    const map = { [fieldId]: String(val) };
+    assert.equal(S.applyBoneEdit(body, fieldId, id => map[id] ?? '0', () => {}), true);
+  };
+
+  {
+    const b = makeTestBody();
+    b.selectedBone = 'Humerus_L';
+    b.selectedBones = new Set(['Humerus_L', 'Radius_R']);
+    runField(b, 'boneTX', 0.05);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Humerus_L.translation[0], 0.05);
+    approx(b.boneTransforms.Humerus_R.translation[0], -0.05);
+    approx(b.boneTransforms.Radius_L.translation[0], 0.05);
+    approx(b.boneTransforms.Radius_R.translation[0], -0.05);
+
+    runField(b, 'boneRZ', 20);
+    assertBodySymmetric(b);
+    runField(b, 'boneRY', -15);
+    assertBodySymmetric(b);
+    runField(b, 'boneRX', 12);
+    assertBodySymmetric(b);
+
+    const hCenterL = R.transformBonePoint(b.partBounds.get('Humerus_L').center, b, 'Humerus_L');
+    const hCenterR = R.transformBonePoint(b.partBounds.get('Humerus_R').center, b, 'Humerus_R');
+    const rCenterL = R.transformBonePoint(b.partBounds.get('Radius_L').center, b, 'Radius_L');
+    const rCenterR = R.transformBonePoint(b.partBounds.get('Radius_R').center, b, 'Radius_R');
+    const distL = Math.hypot(hCenterL[0] - rCenterL[0], hCenterL[1] - rCenterL[1], hCenterL[2] - rCenterL[2]);
+    const distR = Math.hypot(hCenterR[0] - rCenterR[0], hCenterR[1] - rCenterR[1], hCenterR[2] - rCenterR[2]);
+    const origDistL = Math.hypot(
+      b.partBounds.get('Humerus_L').center[0] - b.partBounds.get('Radius_L').center[0],
+      b.partBounds.get('Humerus_L').center[1] - b.partBounds.get('Radius_L').center[1],
+      b.partBounds.get('Humerus_L').center[2] - b.partBounds.get('Radius_L').center[2]
+    );
+    approx(distL, origDistL, 1e-5);
+    approx(distR, origDistL, 1e-5);
+    approx(hCenterL[0], -hCenterR[0], 1e-5);
+    approx(hCenterL[1], hCenterR[1], 1e-5);
+    approx(hCenterL[2], hCenterR[2], 1e-5);
+    approx(rCenterL[0], -rCenterR[0], 1e-5);
+    approx(rCenterL[1], rCenterR[1], 1e-5);
+    approx(rCenterL[2], rCenterR[2], 1e-5);
+  }
+
+  {
+    const b = makeTestBody();
+    b.selectedBone = 'Humerus_R';
+    b.selectedBones = new Set(['Humerus_L', 'Humerus_R', 'Radius_L', 'Radius_R']);
+    runField(b, 'boneTX', 0.04);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Humerus_R.translation[0], 0.04);
+    approx(b.boneTransforms.Humerus_L.translation[0], -0.04);
+    approx(b.boneTransforms.Radius_R.translation[0], 0.04);
+    approx(b.boneTransforms.Radius_L.translation[0], -0.04);
+  }
+
+  {
+    const b = makeTestBody();
+    b.selectedBone = 'Head';
+    b.selectedBones = new Set(['Head', 'Jaw', 'C1']);
+    runField(b, 'boneTX', 0.05);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Head?.translation[0] || 0, 0);
+    runField(b, 'boneRY', 25);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Head?.rotation[1] || 0, 0);
+    runField(b, 'boneRX', 18);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Head.rotation[0], 18);
+    approx(b.boneTransforms.Jaw.rotation[0], 18);
+    approx(b.boneTransforms.C1.rotation[0], 18);
+  }
+
+  {
+    const b = makeTestBody();
+    b.selectedBone = 'Rib1_L';
+    b.selectedBones = new Set(['Sternum', 'Rib1_L', 'Rib1_R']);
+    runField(b, 'boneTX', 0.02);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Rib1_L.translation[0], 0.02);
+    approx(b.boneTransforms.Rib1_R.translation[0], -0.02);
+    approx(b.boneTransforms.Sternum?.translation[0] || 0, 0);
+    runField(b, 'boneTY', 0.03);
+    assertBodySymmetric(b);
+    approx(b.boneTransforms.Sternum.translation[1], 0.03);
+    approx(b.boneTransforms.Rib1_L.translation[1], 0.03);
+    approx(b.boneTransforms.Rib1_R.translation[1], 0.03);
+    runField(b, 'boneRZ', 15);
+    assertBodySymmetric(b);
+  }
+
+  {
+    const b = makeTestBody();
+    b.symmetry = false;
+    const names = b.meshes.map(m => m.name);
+    B.setTransform(b.boneTransforms, 'Humerus_R', { translation: [0.06, 0.01, -0.02], rotation: [5, 10, -8] }, names, false);
+    B.setTransform(b.boneTransforms, 'Radius_R', { translation: [0.04, -0.02, 0.01], rotation: [-3, 7, 12] }, names, false);
+    b.symmetry = true;
+    B.enforceSymmetry(b.boneTransforms, names, new Set(['Humerus_R', 'Radius_R']));
+    assertBodySymmetric(b);
+    approxVec(b.boneTransforms.Humerus_R.translation, [0.06, 0.01, -0.02]);
+    approxVec(b.boneTransforms.Humerus_L.translation, [-0.06, 0.01, -0.02]);
+    approxVec(b.boneTransforms.Radius_R.translation, [0.04, -0.02, 0.01]);
+    approxVec(b.boneTransforms.Radius_L.translation, [-0.04, -0.02, 0.01]);
+  }
+}
+
 console.log('All permanent skeleton template & file export/import tests passed!');

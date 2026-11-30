@@ -130,7 +130,7 @@ const SkeletonFitTemplates = (() => {
       next[name] = composeAroundRawCenter(byName.get(name).vertices, next[name], scaledDelta);
       if (isZeroOffset(next[name])) delete next[name];
     }
-    if (body.symmetry) SkeletonFitBones.enforceSymmetry(next, names, body.selectedBone);
+    if (body.symmetry) SkeletonFitBones.enforceSymmetry(next, names, body.selectedBones || body.selectedBone);
     for (const [name, value] of Object.entries(next)) if (isZeroOffset(value)) delete next[name];
     return next;
   }
