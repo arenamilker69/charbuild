@@ -47,14 +47,39 @@ const SkeletonFitBones = (() => {
     const other = counterpart(name);
     if (symmetry && other && names.includes(other)) transforms[other] = mirrored(next);
   }
+  function rotMatrix(degrees) {
+    const [rx, ry, rz] = degrees.map(n => n * Math.PI / 180);
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    return [
+      [cy * cz, cz * sx * sy - cx * sz, cx * cz * sy + sx * sz],
+      [cy * sz, cx * cz + sx * sy * sz, cx * sy * sz - cz * sx],
+      [-sy, cy * sx, cx * cy]
+    ];
+  }
+  function composeRotation(firstDegrees, deltaDegrees) {
+    const a = rotMatrix(firstDegrees), b = rotMatrix(deltaDegrees);
+    const m = b.map(row => [0, 1, 2].map(col => row[0] * a[0][col] + row[1] * a[1][col] + row[2] * a[2][col]));
+    const sy = Math.max(-1, Math.min(1, -m[2][0]));
+    const ry = Math.asin(sy);
+    const cy = Math.cos(ry);
+    const rx = Math.abs(cy) > 1e-7 ? Math.atan2(m[2][1], m[2][2]) : Math.atan2(-m[1][2], m[1][1]);
+    const rz = Math.abs(cy) > 1e-7 ? Math.atan2(m[1][0], m[0][0]) : 0;
+    return [rx, ry, rz].map(rad => {
+      const deg = rad * 180 / Math.PI;
+      return Math.abs(deg) < 1e-12 ? 0 : Math.max(-180, Math.min(180, Number(deg.toFixed(6))));
+    });
+  }
   function enforceSymmetry(transforms, names, preferred) {
+    const preferredSet = preferred instanceof Set ? preferred : preferred ? new Set([preferred]) : new Set();
     const visited = new Set();
     for (const name of names) {
       if (visited.has(name)) continue;
       const other = counterpart(name);
       if (other && names.includes(other)) {
-        const source = preferred === name || preferred === other ? preferred :
-          Object.hasOwn(transforms, name) ? name : other;
+        const source = preferredSet.has(name) && !preferredSet.has(other) ? name
+          : preferredSet.has(other) && !preferredSet.has(name) ? other
+          : preferredSet.has(name) ? name
+          : Object.hasOwn(transforms, name) ? name : other;
         setTransform(transforms, source, transforms[source] || zero(), names, true);
         visited.add(name); visited.add(other);
       } else {
@@ -64,9 +89,29 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || scene.version !== 1 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || (scene.version !== 1 && scene.version !== 2) || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
-    return { version: 1, selectedIndex: scene.selectedIndex, bodies: scene.bodies.map(item => {
+    const templates = {};
+    if (scene.templates !== undefined) {
+      if (!scene.templates || typeof scene.templates !== 'object' || Array.isArray(scene.templates)) throw new Error('Invalid skeleton templates in scene.');
+      for (const sex of Object.keys(namesBySex)) {
+        const entry = scene.templates[sex];
+        if (!entry) continue;
+        if (typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`Invalid ${sex} skeleton template.`);
+        const sym = typeof entry.symmetry === 'boolean' ? entry.symmetry : true;
+        const map = entry.bone_transforms || entry.bones || {};
+        if (typeof map !== 'object' || Array.isArray(map)) throw new Error(`Invalid ${sex} template bones.`);
+        const names = namesBySex[sex];
+        const out = {};
+        for (const [name, value] of Object.entries(map)) {
+          if (!names.includes(name)) throw new Error(`Unknown bone in ${sex} template: ${name}`);
+          out[name] = clean(value, name, sym);
+        }
+        if (sym) enforceSymmetry(out, names);
+        templates[sex] = { symmetry: sym, bone_transforms: out };
+      }
+    }
+    return { version: scene.version, selectedIndex: scene.selectedIndex, templates: scene.templates !== undefined ? templates : null, bodies: scene.bodies.map(item => {
       if (!item || !namesBySex[item.sex] || typeof item.height !== 'number' || item.height < .5 || item.height > 2.5) throw new Error('Invalid body profile or height.');
       const world = item.world;
       if (!world || ['x', 'z', 'yaw', 'tilt'].some((key, i) => typeof world[key] !== 'number' || !Number.isFinite(world[key]) || Math.abs(world[key]) > [10, 10, 180, 90][i])) throw new Error('Invalid world transform.');
@@ -78,16 +123,17 @@ const SkeletonFitBones = (() => {
         joints[key] = v.slice();
       }
       const names = namesBySex[item.sex];
-      const bones = {};
-      for (const [name, value] of Object.entries(item.bones)) {
-        if (!names.includes(name)) throw new Error(`Unknown bone in scene: ${name}`);
-        bones[name] = clean(value, name, item.symmetry);
+      const offsets = {};
+      if (item.bones && typeof item.bones === 'object' && !Array.isArray(item.bones)) {
+        for (const [name, value] of Object.entries(item.bones)) {
+          if (!names.includes(name)) throw new Error(`Unknown bone in scene: ${name}`);
+          offsets[name] = clean(value, name, item.symmetry);
+        }
       }
-      // Saved mirrored pairs must not be able to violate the constraint.
-      if (item.symmetry) enforceSymmetry(bones, names);
-      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones };
+      if (item.symmetry) enforceSymmetry(offsets, names);
+      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones: offsets };
     }) };
   }
-  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, setTransform, enforceSymmetry, validateScene };
+  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, composeRotation, setTransform, enforceSymmetry, validateScene };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitBones;

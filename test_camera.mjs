@@ -213,6 +213,7 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
   assert.deepEqual(scriptSrcs, [
     'skeleton_fit_geometry.js',
     'skeleton_fit_bones.js',
+    'skeleton_fit_templates.js',
     'skeleton_fit_camera.js',
     'skeleton_fit_rig.js',
     'skeleton_fit_gl.js',
@@ -281,11 +282,14 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
     requestAnimationFrame: cb => { const id = nextRaf++; rafQueue.set(id, cb); return id; },
     cancelAnimationFrame: id => { rafQueue.delete(id); },
     setTimeout,
-    fetch: async url => ({
-      ok: true,
-      text: async () => fs.readFileSync(url, 'utf8'),
-      json: async () => JSON.parse(fs.readFileSync(url, 'utf8'))
-    }),
+    fetch: async url => {
+      if (url === 'api/skeleton-files') return { ok: true, json: async () => ({ writable: true }) };
+      return {
+        ok: true,
+        text: async () => fs.readFileSync(url, 'utf8'),
+        json: async () => JSON.parse(fs.readFileSync(url, 'utf8'))
+      };
+    },
     document: {
       hidden: false,
       getElementById: id => elements.get(id) || null,

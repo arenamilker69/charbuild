@@ -44,6 +44,14 @@ input[type=number],select{width:100%;min-width:0;padding:7px 8px;border:1px soli
 <label>Turn (°)</label><input id="boneRX" type="number" min="-180" max="180" step="1" aria-label="Bone rotation X"><input id="boneRY" type="number" min="-180" max="180" step="1" aria-label="Bone rotation Y"><input id="boneRZ" type="number" min="-180" max="180" step="1" aria-label="Bone rotation Z"></div>
 <button id="resetBone" style="margin-top:10px;width:100%">Reset selected bones</button>
 </section>
+<section id="templatePanel" class="panel"><h2 class="panel-title"><span class="title-left"><span class="step">★</span>Permanent skeleton templates</span><span id="templateSummary" class="small">Male: 0 · Female: 0</span></h2>
+<button id="bakeTemplate" class="primary" style="width:100%">Save bone edits to profile template</button>
+<div class="row-buttons" style="margin-top:7px"><button id="saveMaleFiles" class="soft">Export male OBJ+JSON</button><button id="saveFemaleFiles" class="soft">Export female OBJ+JSON</button></div>
+<div class="row-buttons" style="margin-top:7px"><button id="writeRepoFiles" hidden>Write files to project</button><button id="loadSkeletonFiles">Load skeleton files</button><button id="resetTemplate" class="danger">Reset profile</button></div>
+<div class="row-buttons" style="margin-top:7px"><button id="exportTemplates">Download templates JSON</button></div>
+<input id="skeletonFilesInput" type="file" accept=".obj,.json,application/json,text/plain" multiple hidden aria-label="Skeleton OBJ or JSON files">
+<div id="templateStatus" class="status" role="status" style="margin-top:8px">Bake relative bone changes permanently into the Male or Female baseline skeleton and export OBJ + JSON files for external programs.</div>
+</section>
 <section class="panel"><h2 class="panel-title"><span class="title-left"><span class="step">3</span>Pose & joints</span><span id="activeBodyLabel" class="small">No body selected</span></h2>
 <div class="field"><label for="posePreset">Pose preset</label><div class="inline"><select id="posePreset"><option value="standing">Standing / T-pose</option><option value="sitting">Sitting</option><option value="squatting">Squatting</option><option value="kneeling">Kneeling</option><option value="allfours">Hands and knees</option><option value="elbowsKnees">Elbows and knees</option><option value="onBelly">On belly</option><option value="onBack">On back</option><option value="armsRaised">Arms raised</option></select><button id="applyPose" class="soft">Apply pose</button></div></div>
 <div class="field"><label for="jointSelect">Joint to edit</label><select id="jointSelect"><option value="neck">Neck</option><option value="girdleL">Left collarbone / girdle</option><option value="shoulderL">Left shoulder joint</option><option value="elbowL">Left elbow</option><option value="wristL">Left wrist</option><option value="girdleR">Right collarbone / girdle</option><option value="shoulderR">Right shoulder joint</option><option value="elbowR">Right elbow</option><option value="wristR">Right wrist</option><option value="hipL">Left hip</option><option value="kneeL">Left knee</option><option value="ankleL">Left ankle</option><option value="hipR">Right hip</option><option value="kneeR">Right knee</option><option value="ankleR">Right ankle</option></select></div>
@@ -76,6 +84,7 @@ input[type=number],select{width:100%;min-width:0;padding:7px 8px;border:1px soli
 </div>
 <script src="skeleton_fit_geometry.js"></script>
 <script src="skeleton_fit_bones.js"></script>
+<script src="skeleton_fit_templates.js"></script>
 <script src="skeleton_fit_camera.js"></script>
 <script src="skeleton_fit_rig.js"></script>
 <script src="skeleton_fit_gl.js"></script>

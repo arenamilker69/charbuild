@@ -1,19 +1,22 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const { TARGET_NAMES, formulaTargets, parseOBJ, fitVertical, makeBaseFit, transformToFit } = window.SkeletonFitGeometry;
+const { TARGET_NAMES, formulaTargets, fitVertical, makeBaseFit, transformToFit } = window.SkeletonFitGeometry;
 const {
   JOINT_MARKERS, updateGroundHeight, worldBounds, createJointState,
   buildPivots, resetPose, applyPosePreset, transformLocalToWorld, hitRay
 } = SkeletonFitRig;
 const { MIN_DISTANCE, MAX_DISTANCE } = SkeletonFitCamera;
-const { BONE_FIELDS, applyBoneEdit, saveText, downloadObj, downloadJson, sceneData, reachHtml, parseScenePayload } = SkeletonFitScene;
+const {
+  BONE_FIELDS, applyBoneEdit, downloadObj, downloadJson,
+  reachHtml, parseScenePayload, createTemplateUI, createStorageUI
+} = SkeletonFitScene;
 
 const MAX_BODIES = 4;
 const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
-let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false;
+let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false, serverWritable = false;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 const draw = () => renderer.draw(bodies, selectedId, $('showJoints').checked, camera);
@@ -31,7 +34,7 @@ function createFitBody(sex, height) {
   const meshes = transformToFit(source.mesh, makeBaseFit(source.meta), fit);
   const body = {
     id: idCounter++, sex, height, meta: source.meta, sourceMesh: source.mesh,
-    fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: true,
+    fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: source.templateSymmetry ?? true,
     selectedBone: 'Head', selectedBones: new Set(['Head']), pickMeshes: [],
     worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
     buffers: null, markerBuffers: null, drawCount: 0, markerCount: 0,
@@ -51,16 +54,26 @@ async function loadSource(sex) {
     throw new Error('Could not load the source OBJ and JSON. Open this page from the repository root through a local web server.');
   }
   const [objText, meta] = await Promise.all([objResponse.text(), jsonResponse.json()]);
-  sourceCache[sex] = { mesh: parseOBJ(objText), meta };
+  sourceCache[sex] = SkeletonFitTemplates.createSourceEntry(sex, objText, meta);
   return sourceCache[sex];
 }
 function refreshBodyGeometry(body) {
+  const source = sourceCache[body.sex];
+  if (source) { body.meta = source.meta; body.sourceMesh = source.mesh; }
   body.fit = fitVertical(body.meta, body.height, formulaTargets(body.sex, body.height));
   body.meshes = transformToFit(body.sourceMesh, makeBaseFit(body.meta), body.fit);
   buildPivots(body);
   updateGroundHeight(body);
   uploadBody(body);
 }
+function refreshBodiesForSexes(sexes) {
+  for (const body of bodies) if (sexes.includes(body.sex)) refreshBodyGeometry(body);
+  templateUI.syncTemplateControls(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
+}
+const templateUI = createTemplateUI({
+  $, selectedBody: () => selectedBody(), sourceCache, loadSource,
+  refreshBodiesForSexes, getWritable: () => serverWritable
+});
 function selectMarkerAt(clientX, clientY) {
   if (!$('showJoints').checked) return false;
   const rect = canvas.getBoundingClientRect();
@@ -236,6 +249,7 @@ async function changeBodySex(body, sex) {
 function syncSelectedControls() {
   const body = selectedBody(), disabled = !body;
   for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'jointSelect', 'jointX', 'jointY', 'jointZ', 'posePreset', 'applyPose', 'resetJoint', 'resetPose', 'boneSelect', 'boneSymmetry', 'resetBone', ...BONE_FIELDS.map(key => `bone${key}`)]) $(id).disabled = disabled;
+  templateUI.syncTemplateControls();
   if (!body) {
     $('activeBodyLabel').textContent = 'No body selected';
     $('sceneLabel').textContent = 'No skeletons in view';
@@ -297,8 +311,8 @@ function syncBoneControls() {
   $('selectedBones').textContent = labels.slice(0, 5).join(' · ') + (labels.length > 5 ? ` · +${labels.length - 5} more` : '');
   const value = count === 1 ? body.boneTransforms[body.selectedBone] || SkeletonFitBones.zero() : SkeletonFitBones.zero();
   [...value.translation, ...value.rotation].forEach((number, i) => { $(`bone${BONE_FIELDS[i]}`).value = number; });
-  const midline = body.symmetry && count === 1 && !SkeletonFitBones.counterpart(body.selectedBone);
-  for (const key of BONE_FIELDS) $(`bone${key}`).disabled = !count || (midline && ['TX', 'RY', 'RZ'].includes(key));
+  const allMidline = body.symmetry && count > 0 && [...body.selectedBones].every(name => !SkeletonFitBones.counterpart(name));
+  for (const key of BONE_FIELDS) $(`bone${key}`).disabled = !count || (allMidline && ['TX', 'RY', 'RZ'].includes(key));
   $('resetBone').disabled = !count;
 }
 function editBone(event) {
@@ -332,29 +346,17 @@ function checkReach() {
   result.className = `status ${out.good ? 'good' : 'error'}`;
   result.innerHTML = out.html;
 }
-function storageMessage(message, good) {
-  $('storageStatus').className = `status ${good ? 'good' : 'error'}`;
-  $('storageStatus').textContent = message;
-}
-function saveScene() {
-  try { localStorage.setItem(SkeletonFitBones.STORAGE_KEY, JSON.stringify(sceneData(bodies, selectedId))); storageMessage('Scene saved in this browser.', true); }
-  catch (error) { storageMessage(`Could not save scene: ${error.message}`, false); }
-}
-async function restoreSavedScene() {
-  try {
-    const saved = localStorage.getItem(SkeletonFitBones.STORAGE_KEY);
-    if (!saved) throw new Error('No saved scene in this browser yet.');
-    await loadScene(JSON.parse(saved));
-    storageMessage('Saved scene restored.', true);
-  } catch (error) { storageMessage(`Could not restore scene: ${error.message}`, false); }
-}
 async function loadScene(raw) {
   const next = await parseScenePayload(raw, loadSource, sourceCache, createFitBody, uploadBody, disposeBody);
+  if (next.updatedTemplates) SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
   bodies.forEach(disposeBody);
   bodies = next.bodies;
   selectedId = next.selectedId;
-  renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
+  templateUI.syncTemplateControls(); renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary(); draw();
 }
+const storageUI = createStorageUI({
+  $, getBodies: () => bodies, getSelectedId: () => selectedId, sourceCache, loadSceneFn: loadScene
+});
 function setWorld(field, prop, lo, hi) {
   const body = selectedBody(); if (!body) return;
   body[prop] = clamp(Number($(field).value) || 0, lo, hi);
@@ -390,7 +392,7 @@ function bindUI() {
   $('boneSymmetry').addEventListener('change', () => {
     const body = selectedBody(); if (!body) return;
     body.symmetry = $('boneSymmetry').checked;
-    if (body.symmetry) SkeletonFitBones.enforceSymmetry(body.boneTransforms, body.meshes.map(mesh => mesh.name), body.selectedBone);
+    if (body.symmetry) SkeletonFitBones.enforceSymmetry(body.boneTransforms, body.meshes.map(mesh => mesh.name), body.selectedBones);
     syncBoneControls(); uploadBody(body); draw();
   });
   $('resetBone').addEventListener('click', () => {
@@ -398,21 +400,13 @@ function bindUI() {
     for (const name of body.selectedBones) SkeletonFitBones.setTransform(body.boneTransforms, name, SkeletonFitBones.zero(), body.meshes.map(mesh => mesh.name), body.symmetry);
     syncBoneControls(); uploadBody(body); draw();
   });
-  $('saveScene').addEventListener('click', saveScene);
-  $('restoreScene').addEventListener('click', restoreSavedScene);
-  $('exportScene').addEventListener('click', () => saveText('skeleton_studio_scene.json', JSON.stringify(sceneData(bodies, selectedId), null, 2) + '\n', 'application/json'));
-  $('importScene').addEventListener('click', () => $('sceneFile').click());
-  $('sceneFile').addEventListener('change', async event => {
-    const file = event.target.files[0]; if (!file) return;
-    try { await loadScene(JSON.parse(await file.text())); storageMessage('Scene loaded from JSON. Save in browser to keep it here.', true); }
-    catch (error) { storageMessage(error.message, false); }
-    event.target.value = '';
-  });
+  templateUI.bind();
+  storageUI.bind();
   $('showJoints').addEventListener('change', draw);
   $('reachTolerance').addEventListener('input', () => { $('toleranceValue').textContent = `${Number($('reachTolerance').value).toFixed(2)} m`; });
   $('checkReach').addEventListener('click', checkReach);
   $('downloadObj').addEventListener('click', () => downloadObj(selectedBody()));
-  $('downloadJson').addEventListener('click', () => downloadJson(selectedBody(), TARGET_NAMES));
+  $('downloadJson').addEventListener('click', () => downloadJson(selectedBody(), TARGET_NAMES, selectedBody() ? sourceCache[selectedBody().sex] : null));
   $('fitView').addEventListener('click', () => { canvas.focus({ preventScroll: true }); fitAllBodies(); });
   $('resetView').addEventListener('click', () => { canvas.focus({ preventScroll: true }); resetCamera(); });
   $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.9); });
@@ -478,11 +472,18 @@ async function start() {
   try {
     renderer.init();
     await Promise.all([loadSource('male'), loadSource('female')]);
+    try {
+      const stored = SkeletonFitTemplates.loadTemplatesFromStorage(localStorage, sourceCache);
+      if (stored) for (const [sex, spec] of Object.entries(stored)) SkeletonFitTemplates.applyTemplateToSource(sourceCache[sex], spec.offsets, spec.symmetry);
+    } catch (_) {}
+    fetch('api/skeleton-files').then(r => r.ok ? r.json() : null).then(info => {
+      if (info?.writable) { serverWritable = true; templateUI.syncTemplateControls(); }
+    }).catch(() => {});
     $('headerStatus').textContent = 'Both source skeletons ready';
     await addBody('male', 1.722, false);
     camera.start = [camera.yaw, camera.pitch, camera.distance, camera.target[0], camera.target[1], camera.target[2]];
     camera.position = SkeletonFitCamera.orbitEye(camera);
-    updateCameraUI(); draw();
+    templateUI.syncTemplateControls(); updateCameraUI(); draw();
     $('bodyHeightRange').value = 1.722;
     $('sceneLabel').textContent = 'Real bone meshes loaded';
     $('sceneSub').textContent = 'Click a mesh to select it; use Select / box to select groups';

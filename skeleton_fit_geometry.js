@@ -236,37 +236,42 @@ function inverseBaseVertex(name, p, base, fit) {
   const points = base.points;
   const side = name.endsWith('_L') ? 1 : -1;
   if (['Head', 'Jaw', 'C1'].includes(name)) {
-    const x = base.centerX + p[0] / base.headScale;
-    const y = source.head_top_y - (base.height - p[1]) / base.headScale;
-    const z = source.neck_contact_z + (p[2] - source.neck_contact_z * base.heightScale) / base.headScale;
-    return mapPoint([x, y, z], 'head', 0, false, fit);
+    const x = p[0] * (fit.headScale / base.headScale);
+    const y = fit.height - (base.height - p[1]) * (fit.headScale / base.headScale);
+    const z = source.neck_contact_z * fit.heightScale + (p[2] - source.neck_contact_z * base.heightScale) * (fit.headScale / base.headScale);
+    return [x, y, z];
   }
   if (name.startsWith('Scapula_') || name.startsWith('Clavicula_')) {
-    const shoulderY = (points.left_shoulder[1] + points.right_shoulder[1]) * .5;
-    const x = base.centerX + p[0] / base.shoulderScale;
-    const y = shoulderY + (p[1] - base.shoulderYTarget) / base.shoulderVertical;
-    const z = source.neck_contact_z + (p[2] - source.neck_contact_z * base.heightScale) / base.heightScale;
-    return mapPoint([x, y, z], 'girdle', 0, false, fit);
+    const x = p[0] * (fit.shoulderScale / base.shoulderScale);
+    const y = fit.shoulderYTarget + (p[1] - base.shoulderYTarget) * (fit.shoulderVertical / base.shoulderVertical);
+    const z = p[2] * (fit.heightScale / base.heightScale);
+    return [x, y, z];
   }
   if (name.startsWith('Humerus_') || name.startsWith('Radius_') || name.startsWith('Ulna_') || name.startsWith('Hand')) {
-    const label = side > 0 ? 'left' : 'right';
-    const shoulder = points[`${label}_shoulder`];
-    const elbow = points[`${label}_elbow`];
-    const start = points[`${label}_start`];
-    const boundary = shoulder[0] + side * Math.abs(start[0] - shoulder[0]);
-    const upperOld = u => (boundary - base.centerX) * base.shoulderScale + (u - boundary) * base.upperArmScale;
-    let x;
+    const shoulderOffset = (points.left_shoulder[0] - points.right_shoulder[0]) * 0.5;
+    const elbowOffset = (points.left_elbow[0] - points.right_elbow[0]) * 0.5;
+    const startOffset = (Math.abs(points.left_start[0] - points.left_shoulder[0]) + Math.abs(points.right_start[0] - points.right_shoulder[0])) * 0.5;
+    const boundaryDist = shoulderOffset + startOffset;
+    const seamOld = boundaryDist * base.shoulderScale;
+    const seamNew = boundaryDist * fit.shoulderScale;
+    const absX = Math.abs(p[0]);
+    let newAbsX;
     if (name.startsWith('Humerus_')) {
-      const seam = (boundary - base.centerX) * base.shoulderScale;
-      x = side * (p[0] - seam) > 0 ? boundary + (p[0] - seam) / base.upperArmScale : base.centerX + p[0] / base.shoulderScale;
-    } else x = elbow[0] + (p[0] - upperOld(elbow[0])) / base.armScale;
-    const shoulderY = (points.left_shoulder[1] + points.right_shoulder[1]) * .5;
-    const y = shoulderY + (p[1] - base.shoulderYTarget) / base.shoulderVertical;
-    const z = source.neck_contact_z + (p[2] - source.neck_contact_z * base.heightScale) / base.heightScale;
-    return mapPoint([x, y, z], 'arm', side, name.startsWith('Humerus_'), fit);
+      newAbsX = absX > seamOld
+        ? seamNew + (absX - seamOld) * (fit.upperArmScale / base.upperArmScale)
+        : absX * (fit.shoulderScale / base.shoulderScale);
+    } else {
+      const elbowOld = seamOld + (elbowOffset - boundaryDist) * base.upperArmScale;
+      const elbowNew = seamNew + (elbowOffset - boundaryDist) * fit.upperArmScale;
+      newAbsX = elbowNew + (absX - elbowOld) * (fit.armScale / base.armScale);
+    }
+    const x = Math.sign(p[0]) * newAbsX;
+    const y = fit.shoulderYTarget + (p[1] - base.shoulderYTarget) * (fit.shoulderVertical / base.shoulderVertical);
+    const z = p[2] * (fit.heightScale / base.heightScale);
+    return [x, y, z];
   }
   const sourceY = inverseInterpolate(base.targetY, base.sourceY, p[1]);
-  const x = p[0] * (scaleXAt(sourceY, fit) / scaleXAt(sourceY, base));
+  const x = p[0] === 0 ? 0 : p[0] * (scaleXAt(sourceY, fit) / scaleXAt(sourceY, base));
   const y = interpolate(base.targetY, fit.targetY, p[1]);
   const z = source.neck_contact_z * fit.heightScale + (p[2] - source.neck_contact_z * base.heightScale) * (scaleZAt(sourceY, fit) / scaleZAt(sourceY, base));
   return [x, y, z];

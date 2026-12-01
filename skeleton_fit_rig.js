@@ -124,7 +124,8 @@ const SkeletonFitRig = (() => {
       };
     };
     body.partBounds = partBounds;
-    body.pivots = { neck: closestSurfaceMidpoint(bone('C7').vertices, bone('T1').vertices), ...sidePivots('L'), ...sidePivots('R') };
+    const neckSeam = closestSurfaceMidpoint(bone('C7').vertices, bone('T1').vertices);
+    body.pivots = { neck: [0, neckSeam[1], neckSeam[2]], ...sidePivots('L'), ...sidePivots('R') };
     body.meshBounds = mergedBounds(meshes, () => true);
     body.namedObjects = byName;
   }
@@ -302,22 +303,23 @@ const SkeletonFitRig = (() => {
     };
   }
   function serializeOBJ(meshes, body) {
+    const fmt = n => Math.abs(n) < 5e-11 ? '0.0000000000' : n.toFixed(10);
     const output = ['# Fitted Blue skeleton; units m; axes X right, Y up, Z forward.', 'mtllib standard_blue.mtl', 'usemtl standard_blue'];
     let index = 1;
     for (const obj of meshes) {
       output.push('', `o ${obj.name}`, `g ${obj.name}`);
       for (const v of obj.vertices) {
         const p = posedBonePoint(v, body, obj.name);
-        output.push(`v ${p[0].toFixed(10)} ${p[1].toFixed(10)} ${p[2].toFixed(10)}`);
+        output.push(`v ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])}`);
       }
       for (const face of obj.faces) output.push(`f ${face.map(i => i + index).join(' ')}`);
       index += obj.vertices.length;
     }
     return output.join('\n') + '\n';
   }
-  function buildFitJson(body, targetNames) {
+  function buildFitJson(body, targetNames, sourceEntry) {
     const jointPoints = Object.fromEntries(Object.entries(body.pivots).map(([key, point]) => [key, point]));
-    return {
+    const out = {
       name: `standard_blue_${body.sex}_${body.height.toFixed(2)}m`, sex: body.sex, license: 'CC BY 4.0', units: 'm',
       axes: { x: 'right', y: 'up', z: 'forward' }, profile_height_m: body.height,
       mesh_objects: body.meshes.length, mesh_vertices: body.sourceMesh.vertexCount,
@@ -330,6 +332,16 @@ const SkeletonFitRig = (() => {
       joint_pivots_m: jointPoints, joint_angles_degrees: body.joints, bone_transforms: body.boneTransforms, bilateral_symmetry: body.symmetry,
       world_transform: { x_m: body.worldX, y_m: body.worldY, z_m: body.worldZ, yaw_degrees: body.yaw, tilt_degrees: body.tilt }
     };
+    if (sourceEntry?.templateOffsets) {
+      out.skeleton_template = {
+        version: 1,
+        sex: body.sex,
+        default_height_m: sourceEntry.rawMeta.default_height_m,
+        symmetry: sourceEntry.templateSymmetry,
+        bone_transforms: SkeletonFitTemplates.cloneOffsets(sourceEntry.templateOffsets)
+      };
+    }
+    return out;
   }
 
   function localRay(body, ray) {

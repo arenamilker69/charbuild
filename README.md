@@ -4,8 +4,8 @@
 
 Open `skeleton_fit.html` through a local web server. The page reads the real
 `standard_blue_male.obj` or `standard_blue_female.obj` mesh and its matching
-JSON metadata from this folder. For example, from the repository root, run
-`python3 -m http.server 8000`, then visit
+JSON metadata from this folder. Run `python3 serve_skeleton_studio.py 8000` (or
+`python3 -m http.server 8000` for read-only hosting), then visit
 `http://localhost:8000/skeleton_fit.html`. The preview renders the
 original bone meshes—not a block model. Choose sex and height (0.50–2.50 m),
 and drag to rotate. Each body region follows its own formula fit, not one
@@ -52,8 +52,26 @@ partner; turning it off permits independent edits. Reset selected bones respects
 the current symmetry setting. These constraints apply to *individual offsets*,
 not to the existing independent joint sliders or asymmetric pose presets.
 
+The **Permanent skeleton templates** panel permanently modifies how bones are
+positioned and oriented relative to each other inside the baseline Male and
+Female skeletons independently:
+
+- **Save bone edits to Male/Female template** bakes the selected body's bone
+  offsets into that sex's baseline template (persisted in browser storage and
+  applied to all current and newly spawned bodies of that sex at any height).
+- **Export male OBJ+JSON** / **Export female OBJ+JSON** downloads updated
+  `standard_blue_male.obj` + `.json` or `standard_blue_female.obj` + `.json`
+  files with the modified relative bone geometry baked directly into the OBJ
+  vertices and recorded in `skeleton_template`, so external programs or other
+  skeleton viewers can load the modified files directly.
+- **Write files to project** (available when served via `serve_skeleton_studio.py`)
+  writes the modified `standard_blue_<sex>.obj` and `.json` directly to disk.
+- **Load skeleton files** imports modified `.obj`/`.json` skeleton pairs or a
+  `skeleton_templates.json` file to apply external changes back into Male and/or
+  Female templates; **Reset Male/Female** restores factory bone relationships.
+
 **Save in browser** stores the entire scene (up to four bodies, world transforms,
-joints, bone edits, and symmetry flags) in this browser's local storage. Use
+joints, bone edits, symmetry flags, and permanent male/female templates) in this browser's local storage. Use
 **Restore saved** after reloading the page. Download/Open scene JSON transfers
 that state between browsers; invalid imports leave the current scene intact.
 Saving is explicit, not automatic. These scenes are different from the
