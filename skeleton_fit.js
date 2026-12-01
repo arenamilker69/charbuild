@@ -17,11 +17,42 @@ const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
 let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false, serverWritable = false;
+let statues = [], selectedStatueId = null, statueIndex = [];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const STATUE_TINT = [0.88, 0.86, 0.84];
+const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 
-const draw = () => renderer.draw(bodies, selectedId, $('showJoints').checked, camera);
+const draw = () => renderer.draw(bodies, statues, selectedId, selectedStatueId, $('showJoints').checked, camera);
 const uploadBody = body => renderer.uploadBody(body, $('jointSelect').value);
+const uploadStatue = statue => renderer.uploadStatue(statue);
 const disposeBody = body => renderer.disposeBody(body);
+const disposeStatue = statue => renderer.disposeStatue(statue);
+
+function boundsOf(vertices) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const p of vertices) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
+  return { min, max };
+}
+
+function createStatue(spec, objText) {
+  const parsed = SkeletonFitGeometry.parseOBJ(objText);
+  if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
+  const mesh = parsed.objects[0];
+  mesh.category = 'statue';
+  mesh.box = boundsOf(mesh.vertices);
+  return {
+    id: idCounter++, key: spec.key, label: spec.label, culture: spec.culture, era: spec.era,
+    gender: spec.gender, source: spec.source, sourceUrl: spec.sourceUrl, height_m: spec.height_m,
+    file: spec.file, spawnScale: spec.spawnScale,
+    meshes: [mesh],
+    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, scale: spec.spawnScale,
+    buffers: null, drawCount: 0, meshBounds: null,
+    pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
+  };
+}
+
+function statueById(id) { return statues.find(statue => statue.id === id) || null; }
+function selectedStatue() { return statueById(selectedStatueId) || null; }
 const keyController = SkeletonFitCamera.createKeyController(camera, {
   onToggle: () => toggleFreecamMode(),
   onDraw: draw
@@ -160,8 +191,9 @@ function toggleFreecamMode() {
   draw();
 }
 function fitAllBodies() {
-  if (!bodies.length) return;
-  SkeletonFitCamera.fitBounds(camera, bodies.map(worldBounds), canvas.clientWidth / Math.max(1, canvas.clientHeight));
+  if (!bodies.length && !statues.length) return;
+  const boxes = [...bodies.map(worldBounds), ...statues.map(worldBounds)];
+  SkeletonFitCamera.fitBounds(camera, boxes, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   updateCameraUI();
   draw();
 }
@@ -196,6 +228,7 @@ function renderBodyList() {
   $('downloadJson').disabled = !bodies.length;
   $('spawnBody').disabled = bodies.length >= MAX_BODIES;
   $('reachTargetBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
+  $('cmpBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
   if (bodies.length && !bodies.some(body => String(body.id) === $('reachTargetBody').value)) $('reachTargetBody').value = String(bodies[0].id);
 }
 function selectBody(id) { selectedId = id; renderBodyList(); syncSelectedControls(); draw(); }
@@ -208,6 +241,111 @@ function removeBody(id) {
   if (selectedId === id) selectedId = bodies[0]?.id ?? null;
   renderBodyList(); syncSelectedControls(); updateTargets(); draw();
 }
+async function loadStatueIndex() {
+  if (statuesLoaded) return statueIndex;
+  const response = await fetch('statues/statues.json');
+  if (!response.ok) throw new Error('Could not load the statue index.');
+  statueIndex = await response.json();
+  statuesLoaded = true;
+  const select = $('statuePick');
+  select.replaceChildren(...statueIndex.map(spec => new Option(`${spec.label} (${spec.culture}, ${spec.era})`, spec.key)));
+  return statueIndex;
+}
+
+async function addStatue(key) {
+  const spec = statueIndex.find(spec => spec.key === key);
+  if (!spec) return;
+  $('headerStatus').textContent = `Loading ${spec.label} scan…`;
+  try {
+    const response = await fetch(`statues/${spec.file}`);
+    if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
+    const objText = await response.text();
+    const statue = createStatue(spec, objText);
+    statue.worldZ = -(statues.length + 1) * 1.6;
+    uploadStatue(statue);
+    statues.push(statue);
+    selectedStatueId = statue.id;
+    renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+    $('headerStatus').textContent = `${statues.length} statue${statues.length === 1 ? '' : 's'} in scene`;
+  } catch (error) {
+    $('headerStatus').textContent = 'Could not load the statue scan';
+    $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message;
+  }
+}
+
+function selectStatue(id) {
+  selectedStatueId = id;
+  renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+}
+
+function removeStatue(id) {
+  const statue = statueById(id);
+  if (!statue) return;
+  disposeStatue(statue);
+  statues = statues.filter(item => item.id !== id);
+  if (selectedStatueId === id) selectedStatueId = statues[0]?.id ?? null;
+  renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+}
+
+function renderStatueList() {
+  $('statueCount').textContent = statues.length;
+  $('statueList').innerHTML = '';
+  for (const statue of statues) {
+    const card = document.createElement('div');
+    card.className = `body-card${statue.id === selectedStatueId ? ' selected' : ''}`;
+    const pick = document.createElement('button');
+    pick.className = 'body-pick';
+    pick.innerHTML = `<strong>${statue.label}</strong><small>${statue.culture} · ${statue.era} · ${statue.gender} · scan height ${(statue.height_m || 0).toFixed(2)} m</small>`;
+    pick.addEventListener('click', () => selectStatue(statue.id));
+    const remove = document.createElement('button');
+    remove.className = 'body-x'; remove.title = 'Remove this statue'; remove.textContent = '×';
+    remove.addEventListener('click', () => removeStatue(statue.id));
+    card.append(pick, remove); $('statueList').append(card);
+  }
+  $('removeStatue').disabled = !statues.length;
+  const select = $('cmpStatue');
+  select.replaceChildren(...statues.map(statue => new Option(`${statue.label} (statue ${statues.indexOf(statue) + 1})`, String(statue.id))));
+  if (statues.length && !statues.some(statue => String(statue.id) === $('cmpStatue').value)) $('cmpStatue').value = String(statues[0].id);
+}
+
+function syncStatueControls() {
+  const statue = selectedStatue(), disabled = !statue;
+  for (const id of ['statueWorldX', 'statueWorldZ', 'statueYaw', 'statueTilt', 'statueScale', 'removeStatue']) $(id).disabled = disabled;
+  if (!statue) return;
+  $('statueWorldX').value = statue.worldX.toFixed(2);
+  $('statueWorldZ').value = statue.worldZ.toFixed(2);
+  $('statueYaw').value = statue.yaw.toFixed(0);
+  $('statueTilt').value = statue.tilt.toFixed(0);
+  $('statueScale').value = statue.scale.toFixed(2);
+}
+
+function setStatue(field, prop, lo, hi) {
+  const statue = selectedStatue(); if (!statue) return;
+  statue[prop] = clamp(Number($(field).value) || 0, lo, hi);
+  updateGroundHeight(statue);
+  uploadStatue(statue);
+  renderStatueList(); updateSceneLabel(); draw();
+}
+
+async function measureGap() {
+  const body = selectedBody();
+  const statue = selectedStatue();
+  if (!body || !statue) { $('cmpResult').textContent = 'Select a skeleton and a statue first.'; return; }
+  $('cmpResult').textContent = 'Measuring surface gap…';
+  try {
+    const gap = await Promise.resolve(SkeletonFitRig.surfaceGapBetween(body, statue));
+    const bodyHeight = body.meshBounds ? body.meshBounds.max[1] - body.meshBounds.min[1] : 0;
+    const statueHeight = statue.meshBounds ? (statue.meshBounds.max[1] - statue.meshBounds.min[1]) * statue.scale : 0;
+    const result = $('cmpResult');
+    result.className = 'status';
+    result.innerHTML = `<strong>Nearest surface gap: ${gap.toFixed(3)} m</strong><br>` +
+      `Skeleton height: ${bodyHeight.toFixed(2)} m · statue height: ${statueHeight.toFixed(2)} m · ` +
+      `gap is ${(gap / Math.max(bodyHeight, 0.001) * 100).toFixed(1)}% of skeleton height`;
+  } catch (error) {
+    $('cmpResult').className = 'status error'; $('cmpResult').textContent = error.message;
+  }
+}
+
 async function addBody(sex, height, arranged = true) {
   if (bodies.length >= MAX_BODIES) return;
   $('headerStatus').textContent = `Loading ${sex} source mesh…`;
@@ -267,8 +405,15 @@ function syncSelectedControls() {
   syncJointSliders(); syncBoneControls(); updateSceneLabel();
 }
 function updateSceneLabel() {
-  $('sceneLabel').textContent = `${bodies.length} ${bodies.length === 1 ? 'skeleton' : 'skeletons'} · ${bodies.reduce((n, b) => n + b.meshes.length, 0)} bone meshes`;
-  $('sceneSub').textContent = selectedBody() ? `Selected: ${selectedBody().sex} · ${selectedBody().height.toFixed(2)} m · actual source geometry` : 'Spawn a body to start a comparison';
+  const bits = [];
+  if (bodies.length) bits.push(`${bodies.length} ${bodies.length === 1 ? 'skeleton' : 'skeletons'}`);
+  if (statues.length) bits.push(`${statues.length} ${statues.length === 1 ? 'statue' : 'statues'}`);
+  $('sceneLabel').textContent = `${bits.join(' · ')} · ${bodies.reduce((n, b) => n + b.meshes.length, 0) + statues.reduce((n, s) => n + s.meshes.length, 0)} meshes`;
+  const sel = selectedBody() || selectedStatue();
+  if (sel) {
+    const kind = sel.key ? 'statue' : 'skeleton';
+    $('sceneSub').textContent = `Selected: ${sel.label || sel.sex} · ${kind} · ${(sel.height_m || sel.height).toFixed(2)} m`;
+  } else $('sceneSub').textContent = bodies.length || statues.length ? 'Click a mesh or list entry to select' : 'Spawn a body or statue to start a comparison';
 }
 function updateFitSummary() {
   const body = selectedBody();
@@ -365,6 +510,17 @@ function setWorld(field, prop, lo, hi) {
 }
 function bindUI() {
   $('spawnBody').addEventListener('click', () => addBody($('spawnSex').value, Number($('spawnHeight').value)));
+  $('spawnStatue').addEventListener('click', async () => {
+    try { await loadStatueIndex(); await addStatue($('statuePick').value); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; }
+  });
+  $('statuePick').addEventListener('dblclick', async () => { try { await loadStatueIndex(); await addStatue($('statuePick').value); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; } });
+  $('statueWorldX').addEventListener('change', () => setStatue('statueWorldX', 'worldX', -10, 10));
+  $('statueWorldZ').addEventListener('change', () => setStatue('statueWorldZ', 'worldZ', -10, 10));
+  $('statueYaw').addEventListener('change', () => setStatue('statueYaw', 'yaw', -180, 180));
+  $('statueTilt').addEventListener('change', () => setStatue('statueTilt', 'tilt', -90, 90));
+  $('statueScale').addEventListener('change', () => setStatue('statueScale', 'scale', 0.01, 20));
+  $('removeStatue').addEventListener('click', () => { if (selectedStatue()) removeStatue(selectedStatueId); });
+  $('measureGap').addEventListener('click', measureGap);
   $('removeBody').addEventListener('click', () => { if (selectedBody()) removeBody(selectedId); });
   $('arrangeBodies').addEventListener('click', arrangeBodies);
   $('bodyHeight').addEventListener('change', () => changeHeight(Number($('bodyHeight').value)));
@@ -440,6 +596,10 @@ function bindUI() {
       else if (!drag.moved && !selectMarkerAt(event.clientX, event.clientY)) {
         const hit = hitBone(event.clientX, event.clientY);
         if (hit) setBoneSelection(hit.body, [hit.name], drag.additive, drag.additive);
+        else if (!drag.additive) {
+          const statueHit = hitRay(statues, SkeletonFitCamera.screenRay(event.clientX, event.clientY, canvas.getBoundingClientRect()));
+          if (statueHit) selectStatue(statueHit.body.id);
+        }
       }
     }
     drag = null;
@@ -480,6 +640,7 @@ async function start() {
       if (info?.writable) { serverWritable = true; templateUI.syncTemplateControls(); }
     }).catch(() => {});
     $('headerStatus').textContent = 'Both source skeletons ready';
+    try { await loadStatueIndex(); renderStatueList(); syncStatueControls(); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = 'Could not load statue index: ' + error.message; }
     await addBody('male', 1.722, false);
     camera.start = [camera.yaw, camera.pitch, camera.distance, camera.target[0], camera.target[1], camera.target[2]];
     camera.position = SkeletonFitCamera.orbitEye(camera);

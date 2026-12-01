@@ -390,6 +390,33 @@ const SkeletonFitRig = (() => {
     }
     return best;
   }
+  function surfaceGapBetween(a, b) {
+    // Nearest vertex-to-vertex distance between two meshes' pickable pieces,
+    // using a spatial bucket so it stays fast for high-poly scans.
+    const cellSize = 0.05;
+    const buckets = new Map();
+    const bucket = (p) => {
+      const k = `${Math.floor(p[0] / cellSize)},${Math.floor(p[1] / cellSize)},${Math.floor(p[2] / cellSize)}`;
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(p);
+    };
+    for (const mesh of b.pickMeshes) for (const p of mesh.vertices) bucket(p);
+    let best = Infinity;
+    const check = (p) => {
+      const cx = Math.floor(p[0] / cellSize), cy = Math.floor(p[1] / cellSize), cz = Math.floor(p[2] / cellSize);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const candidates = buckets.get(`${cx + dx},${cy + dy},${cz + dz}`);
+        if (!candidates) continue;
+        for (const q of candidates) {
+          const x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
+          const d = Math.sqrt(x * x + y * y + z * z);
+          if (d < best) best = d;
+        }
+      }
+    };
+    for (const mesh of a.pickMeshes) for (const p of mesh.vertices) check(p);
+    return best;
+  }
 
   return {
     JOINT_NAMES, JOINT_MARKERS, COLORS,
@@ -398,6 +425,6 @@ const SkeletonFitRig = (() => {
     closestSurfaceMidpoint, buildPivots, transformBonePoint, posedBonePoint,
     packGeometry, jointMarkerPoints, resetPose, applyPosePreset,
     transformLocalToWorld, targetLocalPoint, limbReach, targetRadius,
-    evaluateReach, serializeOBJ, buildFitJson, hitRay
+    evaluateReach, serializeOBJ, buildFitJson, hitRay, surfaceGapBetween
   };
 })();

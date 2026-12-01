@@ -146,6 +146,27 @@ hip      = 0.067179 * exp(0.89*H)
 shoulder = 0.1087 * exp(0.75*H)
 ```
 
+## Statues in the scene
+
+The `statues/` folder holds decimated photogrammetry scans of famous
+Greek/Roman/Renaissance figures, male and female (sources: British Museum
+digital-humanities repos; `statues/_conversion_report.json` records the
+decimation). In `skeleton_fit.html` use the **Statues in scene** panel to
+spawn a scan beside the skeletons, then move (world X/Z), rotate (yaw/tilt)
+and resize (scale) it independently. Click a scan in the view or its list
+entry to select it; **Fit all bodies** frames skeletons and statues
+together. The **Skeleton vs statue** panel measures the nearest surface gap
+between a selected skeleton and a selected statue, so you can compare statue
+and skeleton proportions directly. Every statue spawns at 1.7 m tall so it
+stands next to a skeleton at natural comparison size — resize freely.
+
+Statue list: Charioteer of Delphi (Greek male), Chrysippos (Greek/Roman
+male), Perikles (Greek male), Antinous (Roman male), Asclepius (Greek/Roman
+male), Spinario (Roman male), Kouros head (Greek male fragment), Colossal
+Roman foot (fragment), Livia Drusilla (Roman female), Leda and the Swan
+(Greek/Roman female), Virgin and Child (English alabaster, late
+medieval/early Renaissance, female with child).
+
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
 ```js

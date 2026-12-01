@@ -3,6 +3,8 @@
 const SkeletonFitGL = (() => {
   const { identity, multiply, translate, rotateX, rotateY, projectionMatrix, viewMatrix } = SkeletonFitCamera;
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
+  const STATUE_TINT = [0.88, 0.86, 0.84];
+  const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -102,7 +104,50 @@ const SkeletonFitGL = (() => {
         gl.deleteBuffer(body.markerBuffers.position); gl.deleteBuffer(body.markerBuffers.normal); gl.deleteBuffer(body.markerBuffers.color);
       }
     }
-    function draw(bodies, selectedId, showJoints, camera) {
+    function uploadStatue(statue) {
+      const s = statue.scale;
+      let vertexCount = 0;
+      for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
+      const positions = new Float32Array(vertexCount * 3);
+      const normals = new Float32Array(vertexCount * 3);
+      const colors = new Float32Array(vertexCount * 3);
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      let cursor = 0;
+      for (const obj of statue.meshes) {
+        const vertices = obj.vertices.map(p => [p[0] * s, p[1] * s, p[2] * s]);
+        for (const face of obj.faces) {
+          const q = face.map(index => vertices[index]);
+          const a = q[0], b = q[1], c = q[2];
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+          const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const length = Math.hypot(nx, ny, nz) || 1;
+          nx /= length; ny /= length; nz /= length;
+          for (const p of q) {
+            positions[cursor] = p[0]; normals[cursor] = nx; colors[cursor++] = 1;
+            positions[cursor] = p[1]; normals[cursor] = ny; colors[cursor++] = 1;
+            positions[cursor] = p[2]; normals[cursor] = nz; colors[cursor++] = 1;
+            for (let axis = 0; axis < 3; axis++) {
+              min[axis] = Math.min(min[axis], p[axis]); max[axis] = Math.max(max[axis], p[axis]);
+            }
+          }
+        }
+      }
+      if (!statue.buffers) statue.buffers = { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() };
+      for (const [name, data] of [['position', positions], ['normal', normals], ['color', colors]]) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, statue.buffers[name]);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      }
+      statue.meshBounds = { min, max };
+      updateGroundHeight(statue);
+      statue.drawCount = vertexCount;
+    }
+    function disposeStatue(statue) {
+      if (!gl || !statue.buffers) return;
+      gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
+      statue.buffers = null;
+    }
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -136,9 +181,20 @@ const SkeletonFitGL = (() => {
           gl.drawArrays(gl.POINTS, 0, body.markerCount);
         }
       }
+      for (const statue of statues) {
+        if (!statue.drawCount) continue;
+        const model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), multiply(rotateY(statue.yaw * Math.PI / 180), multiply(rotateX(statue.tilt * Math.PI / 180), scaleMatrix(statue.scale))));
+        gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
+        gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
+        gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(statue.buffers.position, statue.buffers.normal, statue.buffers.color);
+        gl.drawArrays(gl.TRIANGLES, 0, statue.drawCount);
+      }
     }
 
-    return { init, uploadBody, disposeBody, draw };
+    return { init, uploadBody, uploadStatue, disposeBody, disposeStatue, draw };
   }
 
   return { createRenderer };
