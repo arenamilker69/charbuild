@@ -254,23 +254,28 @@ async function loadStatueIndex() {
 
 async function addStatue(key) {
   const spec = statueIndex.find(spec => spec.key === key);
-  if (!spec) return;
+  if (!spec) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = 'Unknown statue.'; return; }
   $('headerStatus').textContent = `Loading ${spec.label} scan…`;
   try {
     const response = await fetch(`statues/${spec.file}`);
     if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
     const objText = await response.text();
     const statue = createStatue(spec, objText);
-    statue.worldX = 1.8 + statues.length * 2.0;
+    // Spawn beside the skeleton, not behind it: camera looks toward -Z, so place
+    // the statue to the side in X where it is guaranteed inside the view frustum.
+    statue.worldX = 0.6 + statues.length * 1.6;
     statue.worldZ = 0;
     uploadStatue(statue);
     statues.push(statue);
     selectedStatueId = statue.id;
     renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+    // Frame both skeleton and statue so the new scan is immediately visible.
+    if (bodies.length || statues.length) fitAllBodies();
     $('headerStatus').textContent = `${statues.length} statue${statues.length === 1 ? '' : 's'} in scene`;
   } catch (error) {
-    $('headerStatus').textContent = 'Could not load the statue scan';
+    $('headerStatus').textContent = `Statue load failed: ${error.message}`;
     $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message;
+    console.error('addStatue failed:', error);
   }
 }
 

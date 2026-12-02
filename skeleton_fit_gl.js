@@ -4,7 +4,7 @@ const SkeletonFitGL = (() => {
   const { identity, multiply, translate, rotateX, rotateY, projectionMatrix, viewMatrix } = SkeletonFitCamera;
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
   const STATUE_TINT = [0.95, 0.92, 0.88];
-  const STATUE_COLOR = [0.72, 0.68, 0.63];
+  const STATUE_COLOR = [0.84, 0.60, 0.42];
   const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
