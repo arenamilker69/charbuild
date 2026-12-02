@@ -45,7 +45,7 @@ function createStatue(spec, objText) {
     gender: spec.gender, source: spec.source, sourceUrl: spec.sourceUrl, height_m: spec.height_m,
     file: spec.file, spawnScale: spec.spawnScale,
     meshes: [mesh],
-    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, scale: spec.spawnScale,
+    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, scale: spec.spawnScale ?? spec.spawn_scale ?? 1,
     buffers: null, drawCount: 0, meshBounds: null,
     pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
   };
