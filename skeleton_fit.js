@@ -261,7 +261,8 @@ async function addStatue(key) {
     if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
     const objText = await response.text();
     const statue = createStatue(spec, objText);
-    statue.worldZ = -(statues.length + 1) * 1.6;
+    statue.worldX = 1.8 + statues.length * 2.0;
+    statue.worldZ = 0;
     uploadStatue(statue);
     statues.push(statue);
     selectedStatueId = statue.id;

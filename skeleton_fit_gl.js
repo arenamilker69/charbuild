@@ -3,7 +3,8 @@
 const SkeletonFitGL = (() => {
   const { identity, multiply, translate, rotateX, rotateY, projectionMatrix, viewMatrix } = SkeletonFitCamera;
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
-  const STATUE_TINT = [0.88, 0.86, 0.84];
+  const STATUE_TINT = [0.95, 0.92, 0.88];
+  const STATUE_COLOR = [0.72, 0.68, 0.63];
   const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
@@ -124,9 +125,9 @@ const SkeletonFitGL = (() => {
           const length = Math.hypot(nx, ny, nz) || 1;
           nx /= length; ny /= length; nz /= length;
           for (const p of q) {
-            positions[cursor] = p[0]; normals[cursor] = nx; colors[cursor++] = 1;
-            positions[cursor] = p[1]; normals[cursor] = ny; colors[cursor++] = 1;
-            positions[cursor] = p[2]; normals[cursor] = nz; colors[cursor++] = 1;
+            positions[cursor] = p[0]; normals[cursor] = nx; colors[cursor++] = STATUE_COLOR[0];
+            positions[cursor] = p[1]; normals[cursor] = ny; colors[cursor++] = STATUE_COLOR[1];
+            positions[cursor] = p[2]; normals[cursor] = nz; colors[cursor++] = STATUE_COLOR[2];
             for (let axis = 0; axis < 3; axis++) {
               min[axis] = Math.min(min[axis], p[axis]); max[axis] = Math.max(max[axis], p[axis]);
             }
