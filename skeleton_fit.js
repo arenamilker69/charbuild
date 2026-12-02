@@ -17,7 +17,7 @@ const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
 let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false, serverWritable = false;
-let statues = [], selectedStatueId = null, statueIndex = [];
+let statues = [], selectedStatueId = null, statueIndex = [], statuesLoaded = false;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const STATUE_TINT = [0.88, 0.86, 0.84];
 const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];

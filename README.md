@@ -160,12 +160,13 @@ between a selected skeleton and a selected statue, so you can compare statue
 and skeleton proportions directly. Every statue spawns at 1.7 m tall so it
 stands next to a skeleton at natural comparison size — resize freely.
 
-Statue list: Charioteer of Delphi (Greek male), Chrysippos (Greek/Roman
-male), Perikles (Greek male), Antinous (Roman male), Asclepius (Greek/Roman
-male), Spinario (Roman male), Kouros head (Greek male fragment), Colossal
-Roman foot (fragment), Livia Drusilla (Roman female), Leda and the Swan
-(Greek/Roman female), Virgin and Child (English alabaster, late
-medieval/early Renaissance, female with child).
+Statue list (22 scans, 14 male / 8 female): Charioteer of Delphi, Greek
+youth head, Chrysippos, Perikles, Germanicus, Septimius Severus, Caracalla,
+Hadrian, Alexander the Great, Antinous, Asclepius, Spinario, Kouros head,
+Colossal Roman foot (male); Livia Drusilla, Claudia Olympias, Isis, Isis and
+Horus, Sekhmet, Ain Sakhri lovers, Leda and the Swan, Virgin and Child
+(female). Cultures span Greek, Roman, Egyptian/Greco-Roman goddesses, English
+alabaster and a Natufian prehistoric couple.
 
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
