@@ -162,9 +162,11 @@ statue** panel measures the nearest surface gap between a selected skeleton
 and a selected statue, so you can compare statue and skeleton proportions
 directly.
 
-Statue list (3 full-body scans): Antinous (Roman, 2nd c. CE, nude male),
-Charioteer of Delphi (Greek, c. 470 BCE, draped male), Livia Drusilla
-(Roman, 1st c. CE, draped female).
+Statue list (14 full-body scans — 9 male, 5 female):
+
+Male: Antinous (Roman, 2nd c. CE, nude), Charioteer of Delphi (Greek, c. 470 BCE, draped), Alexander the Great (Greek/Macedonian, 4th c. BCE), Caracalla (Roman, early 3rd c. CE), Hadrian (Roman, 2nd c. CE), Greek youth (Greek, Classical), Perikles (Greek, c. 430 BCE), Septimius Severus (Roman, late 2nd/early 3rd c. CE), Spinario — Boy with Thorn (Roman/Hellenistic, 1st c. BCE–1st c. CE).
+
+Female: Livia Drusilla (Roman, 1st c. CE, empress), Isis (Egyptian/Greco-Roman goddess), Isis and Horus (Egyptian/Greco-Roman, goddess with child), Virgin and Child (English alabaster, late medieval/early Renaissance), Ain Sakhri lovers (Natufian prehistoric, c. 9000 BCE, couple).
 (female). Cultures span Greek, Roman, Egyptian/Greco-Roman goddesses, English
 alabaster and a Natufian prehistoric couple.
 

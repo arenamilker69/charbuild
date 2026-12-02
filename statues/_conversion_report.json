@@ -11,7 +11,7 @@
     "scale_to_metres": 1.0,
     "height_m": 1.2578,
     "spawn_scale": 1.351548,
-    "seconds": 2.8
+    "seconds": 2.1
   },
   {
     "source": "/home/user/charbuild/statues/raw/alexander_the_great.obj",
@@ -25,7 +25,7 @@
     "scale_to_metres": 1.0,
     "height_m": 5.4722,
     "spawn_scale": 0.310662,
-    "seconds": 4.4
+    "seconds": 3.9
   },
   {
     "source": "/home/user/charbuild/statues/raw/antinous.stl",
@@ -39,7 +39,7 @@
     "scale_to_metres": 1.0,
     "height_m": 9.9159,
     "spawn_scale": 0.171441,
-    "seconds": 17.2
+    "seconds": 7.3
   },
   {
     "source": "/home/user/charbuild/statues/raw/asclepius.stl",
@@ -67,7 +67,7 @@
     "scale_to_metres": 1.0,
     "height_m": 2.7618,
     "spawn_scale": 0.615552,
-    "seconds": 4.2
+    "seconds": 4.1
   },
   {
     "source": "/home/user/charbuild/statues/raw/charioteer_of_delphi.obj",
@@ -81,7 +81,7 @@
     "scale_to_metres": 1.0,
     "height_m": 3.2625,
     "spawn_scale": 0.52108,
-    "seconds": 7.4
+    "seconds": 6.6
   },
   {
     "source": "/home/user/charbuild/statues/raw/chrysippos.obj",
@@ -95,7 +95,7 @@
     "scale_to_metres": 0.001,
     "height_m": 0.0268,
     "spawn_scale": 63.405413,
-    "seconds": 3.9
+    "seconds": 3.4
   },
   {
     "source": "/home/user/charbuild/statues/raw/claudia_olympia.stl",
@@ -109,7 +109,7 @@
     "scale_to_metres": 1.0,
     "height_m": 0.9606,
     "spawn_scale": 1.769741,
-    "seconds": 6.4
+    "seconds": 6.7
   },
   {
     "source": "/home/user/charbuild/statues/raw/colossal_roman_foot.stl",
@@ -123,7 +123,7 @@
     "scale_to_metres": 1.0,
     "height_m": 6.5126,
     "spawn_scale": 0.261034,
-    "seconds": 9.7
+    "seconds": 5.7
   },
   {
     "source": "/home/user/charbuild/statues/raw/germanicus.obj",
@@ -137,7 +137,7 @@
     "scale_to_metres": 1.0,
     "height_m": 0.2952,
     "spawn_scale": 5.759042,
-    "seconds": 1.9
+    "seconds": 1.8
   },
   {
     "source": "/home/user/charbuild/statues/raw/greek_youth.obj",
@@ -151,7 +151,7 @@
     "scale_to_metres": 1.0,
     "height_m": 3.2625,
     "spawn_scale": 0.52108,
-    "seconds": 6.9
+    "seconds": 6.5
   },
   {
     "source": "/home/user/charbuild/statues/raw/hadrian.obj",
@@ -165,7 +165,7 @@
     "scale_to_metres": 1.0,
     "height_m": 3.566,
     "spawn_scale": 0.476724,
-    "seconds": 4.5
+    "seconds": 4.3
   },
   {
     "source": "/home/user/charbuild/statues/raw/isis.stl",
@@ -207,7 +207,7 @@
     "scale_to_metres": 1.0,
     "height_m": 6.3476,
     "spawn_scale": 0.26782,
-    "seconds": 2.8
+    "seconds": 2.7
   },
   {
     "source": "/home/user/charbuild/statues/raw/leda_and_the_swan.ply",
@@ -235,7 +235,7 @@
     "scale_to_metres": 1.0,
     "height_m": 8.26,
     "spawn_scale": 0.205811,
-    "seconds": 4.5
+    "seconds": 4.4
   },
   {
     "source": "/home/user/charbuild/statues/raw/perikles.obj",
@@ -249,7 +249,7 @@
     "scale_to_metres": 1.0,
     "height_m": 7.9888,
     "spawn_scale": 0.212797,
-    "seconds": 3.3
+    "seconds": 3.1
   },
   {
     "source": "/home/user/charbuild/statues/raw/sekhmet.obj",
@@ -291,7 +291,7 @@
     "scale_to_metres": 1.0,
     "height_m": 9.8616,
     "spawn_scale": 0.172386,
-    "seconds": 5.3
+    "seconds": 5.1
   },
   {
     "source": "/home/user/charbuild/statues/raw/virgin_and_child.stl",
@@ -305,6 +305,6 @@
     "scale_to_metres": 1.0,
     "height_m": 9.1324,
     "spawn_scale": 0.186151,
-    "seconds": 2.7
+    "seconds": 2.5
   }
 ]
