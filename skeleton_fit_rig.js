@@ -51,14 +51,20 @@ const SkeletonFitRig = (() => {
     for (const x of [box.min[0], box.max[0]]) for (const y of [box.min[1], box.max[1]]) for (const z of [box.min[2], box.max[2]]) points.push([x, y, z]);
     return points;
   }
+  function eulerDegrees(body) {
+    // Bodies use tilt/yaw; statues use rotX/rotY. Accept either naming.
+    const rx = Number.isFinite(body.rotX) ? body.rotX : (Number.isFinite(body.tilt) ? body.tilt : 0);
+    const ry = Number.isFinite(body.rotY) ? body.rotY : (Number.isFinite(body.yaw) ? body.yaw : 0);
+    return [rx, ry, 0];
+  }
   function updateGroundHeight(body) {
     if (!body.meshBounds) return;
-    const floor = Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], [body.tilt, body.yaw, 0])[1]));
+    const floor = Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
     body.worldY = -floor;
   }
   function worldBounds(body) {
     const points = localBoxCorners(body.meshBounds).map(p => {
-      const q = rotatePoint(p, [0, 0, 0], [body.tilt, body.yaw, 0]);
+      const q = rotatePoint(p, [0, 0, 0], eulerDegrees(body));
       return [q[0] + body.worldX, q[1] + body.worldY, q[2] + body.worldZ];
     });
     const min = [0, 1, 2].map(i => Math.min(...points.map(p => p[i])));
@@ -345,7 +351,8 @@ const SkeletonFitRig = (() => {
   }
 
   function localRay(body, ray) {
-    const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
+    const [rx, ry, rz] = eulerDegrees(body);
+    const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -ry, 0]), [0, 0, 0], [-rx, 0, 0]);
     return { eye: undo(ray.eye.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i])), dir: undo(ray.dir) };
   }
   function rayBox(ray, box, maximum) {

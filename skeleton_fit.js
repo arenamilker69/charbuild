@@ -45,7 +45,9 @@ function createStatue(spec, objText) {
     gender: spec.gender, source: spec.source, sourceUrl: spec.sourceUrl, height_m: spec.height_m,
     file: spec.file, spawnScale: spec.spawnScale,
     meshes: [mesh],
-    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, scale: spec.spawnScale ?? spec.spawn_scale ?? 1,
+    worldX: 0, worldY: 0, worldZ: 0,
+    rotX: 0, rotY: 0, rotZ: 0,
+    scaleX: 1, scaleY: 1, scaleZ: 1,
     buffers: null, drawCount: 0, meshBounds: null,
     pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
   };
@@ -261,16 +263,20 @@ async function addStatue(key) {
     if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
     const objText = await response.text();
     const statue = createStatue(spec, objText);
-    // Spawn beside the skeleton, not behind it: camera looks toward -Z, so place
-    // the statue to the side in X where it is guaranteed inside the view frustum.
-    statue.worldX = 0.6 + statues.length * 1.6;
+    // Spawn at natural scale beside the skeleton so it is immediately visible.
+    // Camera looks toward -Z, so offset in X keeps the statue inside the frustum.
+    const s = spec.spawnScale ?? spec.spawn_scale ?? 1;
+    statue.scaleX = s; statue.scaleY = s; statue.scaleZ = s;
+    statue.worldX = 1.0 + statues.length * 1.8;
+    statue.worldY = 0;
     statue.worldZ = 0;
+    statue.rotX = 0; statue.rotY = 0; statue.rotZ = 0;
     uploadStatue(statue);
     statues.push(statue);
     selectedStatueId = statue.id;
     renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
     // Frame both skeleton and statue so the new scan is immediately visible.
-    if (bodies.length || statues.length) fitAllBodies();
+    fitAllBodies();
     $('headerStatus').textContent = `${statues.length} statue${statues.length === 1 ? '' : 's'} in scene`;
   } catch (error) {
     $('headerStatus').textContent = `Statue load failed: ${error.message}`;
@@ -316,13 +322,17 @@ function renderStatueList() {
 
 function syncStatueControls() {
   const statue = selectedStatue(), disabled = !statue;
-  for (const id of ['statueWorldX', 'statueWorldZ', 'statueYaw', 'statueTilt', 'statueScale', 'removeStatue']) $(id).disabled = disabled;
+  for (const id of ['statueWorldX','statueWorldY','statueWorldZ','statueRotX','statueRotY','statueRotZ','statueScaleX','statueScaleY','statueScaleZ','removeStatue']) $(id).disabled = disabled;
   if (!statue) return;
   $('statueWorldX').value = statue.worldX.toFixed(2);
+  $('statueWorldY').value = statue.worldY.toFixed(2);
   $('statueWorldZ').value = statue.worldZ.toFixed(2);
-  $('statueYaw').value = statue.yaw.toFixed(0);
-  $('statueTilt').value = statue.tilt.toFixed(0);
-  $('statueScale').value = statue.scale.toFixed(2);
+  $('statueRotX').value = statue.rotX.toFixed(0);
+  $('statueRotY').value = statue.rotY.toFixed(0);
+  $('statueRotZ').value = statue.rotZ.toFixed(0);
+  $('statueScaleX').value = statue.scaleX.toFixed(2);
+  $('statueScaleY').value = statue.scaleY.toFixed(2);
+  $('statueScaleZ').value = statue.scaleZ.toFixed(2);
 }
 
 function setStatue(field, prop, lo, hi) {
@@ -341,7 +351,7 @@ async function measureGap() {
   try {
     const gap = await Promise.resolve(SkeletonFitRig.surfaceGapBetween(body, statue));
     const bodyHeight = body.meshBounds ? body.meshBounds.max[1] - body.meshBounds.min[1] : 0;
-    const statueHeight = statue.meshBounds ? (statue.meshBounds.max[1] - statue.meshBounds.min[1]) * statue.scale : 0;
+    const statueHeight = statue.meshBounds ? (statue.meshBounds.max[1] - statue.meshBounds.min[1]) * statue.scaleY : 0;
     const result = $('cmpResult');
     result.className = 'status';
     result.innerHTML = `<strong>Nearest surface gap: ${gap.toFixed(3)} m</strong><br>` +
@@ -519,12 +529,15 @@ function bindUI() {
   $('spawnStatue').addEventListener('click', async () => {
     try { await loadStatueIndex(); await addStatue($('statuePick').value); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; }
   });
-  $('statuePick').addEventListener('dblclick', async () => { try { await loadStatueIndex(); await addStatue($('statuePick').value); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; } });
   $('statueWorldX').addEventListener('change', () => setStatue('statueWorldX', 'worldX', -10, 10));
+  $('statueWorldY').addEventListener('change', () => setStatue('statueWorldY', 'worldY', -10, 10));
   $('statueWorldZ').addEventListener('change', () => setStatue('statueWorldZ', 'worldZ', -10, 10));
-  $('statueYaw').addEventListener('change', () => setStatue('statueYaw', 'yaw', -180, 180));
-  $('statueTilt').addEventListener('change', () => setStatue('statueTilt', 'tilt', -90, 90));
-  $('statueScale').addEventListener('change', () => setStatue('statueScale', 'scale', 0.01, 20));
+  $('statueRotX').addEventListener('change', () => setStatue('statueRotX', 'rotX', -180, 180));
+  $('statueRotY').addEventListener('change', () => setStatue('statueRotY', 'rotY', -180, 180));
+  $('statueRotZ').addEventListener('change', () => setStatue('statueRotZ', 'rotZ', -180, 180));
+  $('statueScaleX').addEventListener('change', () => setStatue('statueScaleX', 'scaleX', 0.01, 20));
+  $('statueScaleY').addEventListener('change', () => setStatue('statueScaleY', 'scaleY', 0.01, 20));
+  $('statueScaleZ').addEventListener('change', () => setStatue('statueScaleZ', 'scaleZ', 0.01, 20));
   $('removeStatue').addEventListener('click', () => { if (selectedStatue()) removeStatue(selectedStatueId); });
   $('measureGap').addEventListener('click', measureGap);
   $('removeBody').addEventListener('click', () => { if (selectedBody()) removeBody(selectedId); });

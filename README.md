@@ -148,23 +148,23 @@ shoulder = 0.1087 * exp(0.75*H)
 
 ## Statues in the scene
 
-The `statues/` folder holds decimated photogrammetry scans of famous
-Greek/Roman/Renaissance figures, male and female (sources: British Museum
+The `statues/` folder holds decimated photogrammetry scans of full-body
+classical Greek/Roman figures, male and female (sources: British Museum
 digital-humanities repos; `statues/_conversion_report.json` records the
-decimation). In `skeleton_fit.html` use the **Statues in scene** panel to
-spawn a scan beside the skeletons, then move (world X/Z), rotate (yaw/tilt)
-and resize (scale) it independently. Click a scan in the view or its list
-entry to select it; **Fit all bodies** frames skeletons and statues
-together. The **Skeleton vs statue** panel measures the nearest surface gap
-between a selected skeleton and a selected statue, so you can compare statue
-and skeleton proportions directly. Every statue spawns at 1.7 m tall so it
-stands next to a skeleton at natural comparison size — resize freely.
+decimation). Busts, heads, feet and small statuettes were deprecated — only
+complete, unobstructed full-body figures are kept so anatomical proportions
+can be benchmarked against the skeletons. In `skeleton_fit.html` use the
+**Statues in scene** panel to spawn a scan beside the skeletons, then move
+(world X/Y/Z), rotate (X/Y/Z) and resize (scale X/Y/Z) it independently on
+all three axes. Click a scan in the view or its list entry to select it;
+**Fit all bodies** frames skeletons and statues together. The **Skeleton vs
+statue** panel measures the nearest surface gap between a selected skeleton
+and a selected statue, so you can compare statue and skeleton proportions
+directly.
 
-Statue list (22 scans, 14 male / 8 female): Charioteer of Delphi, Greek
-youth head, Chrysippos, Perikles, Germanicus, Septimius Severus, Caracalla,
-Hadrian, Alexander the Great, Antinous, Asclepius, Spinario, Kouros head,
-Colossal Roman foot (male); Livia Drusilla, Claudia Olympias, Isis, Isis and
-Horus, Sekhmet, Ain Sakhri lovers, Leda and the Swan, Virgin and Child
+Statue list (3 full-body scans): Antinous (Roman, 2nd c. CE, nude male),
+Charioteer of Delphi (Greek, c. 470 BCE, draped male), Livia Drusilla
+(Roman, 1st c. CE, draped female).
 (female). Cultures span Greek, Roman, Egyptian/Greco-Roman goddesses, English
 alabaster and a Natufian prehistoric couple.
 

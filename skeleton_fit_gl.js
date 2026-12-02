@@ -5,7 +5,7 @@ const SkeletonFitGL = (() => {
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
   const STATUE_TINT = [0.95, 0.92, 0.88];
   const STATUE_COLOR = [0.84, 0.60, 0.42];
-  const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
+  const scaleMatrix3 = (sx, sy, sz) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -106,7 +106,7 @@ const SkeletonFitGL = (() => {
       }
     }
     function uploadStatue(statue) {
-      const s = statue.scale;
+      const sx = statue.scaleX, sy = statue.scaleY, sz = statue.scaleZ;
       let vertexCount = 0;
       for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
       const positions = new Float32Array(vertexCount * 3);
@@ -115,7 +115,7 @@ const SkeletonFitGL = (() => {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
       let cursor = 0;
       for (const obj of statue.meshes) {
-        const vertices = obj.vertices.map(p => [p[0] * s, p[1] * s, p[2] * s]);
+        const vertices = obj.vertices.map(p => [p[0] * sx, p[1] * sy, p[2] * sz]);
         for (const face of obj.faces) {
           const q = face.map(index => vertices[index]);
           const a = q[0], b = q[1], c = q[2];
@@ -184,7 +184,7 @@ const SkeletonFitGL = (() => {
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;
-        const model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), multiply(rotateY(statue.yaw * Math.PI / 180), multiply(rotateX(statue.tilt * Math.PI / 180), scaleMatrix(statue.scale))));
+        const model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), multiply(rotateZ(statue.rotZ * Math.PI / 180), multiply(rotateY(statue.rotY * Math.PI / 180), multiply(rotateX(statue.rotX * Math.PI / 180), scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ)))));
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));
