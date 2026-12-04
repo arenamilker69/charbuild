@@ -197,8 +197,8 @@ const SkeletonFitGL = (() => {
                 multiply(
                   rotateX(statue.rotX * Math.PI / 180),
                   multiply(
-                    translate(-c[0], -c[1], -c[2]),
-                    scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ)
+                    scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ),
+                    translate(-c[0], -c[1], -c[2])
                   )
                 )
               )

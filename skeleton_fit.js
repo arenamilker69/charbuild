@@ -429,7 +429,7 @@ function setStatue(field, prop, lo, hi) {
   }
   updateGroundHeight(statue);
   uploadStatue(statue);
-  renderStatueList(); updateSceneLabel(); draw();
+  renderStatueList(); updateSceneLabel(); syncStatueControls(); draw();
 }
 
 async function measureGap() {
