@@ -250,10 +250,26 @@ function renderStatueOptions() {
 
 async function loadStatueIndex() {
   if (statuesLoaded) return statueIndex;
-  const response = await fetch('statues/statues.json');
-  if (!response.ok) throw new Error('Could not load the statue index.');
-  statueIndex = await response.json();
-  statuesLoaded = true;
+  statueIndex = [];
+
+  // Load curated statues (statues/statues.json) if present.
+  try {
+    const response = await fetch('statues/statues.json');
+    if (response.ok) {
+      const curated = await response.json();
+      if (Array.isArray(curated)) {
+        for (const c of curated) {
+          // Ensure the fetch path is relative to repo root.
+          if (c.file && !c.file.startsWith('statues/')) {
+            c.file = 'statues/' + c.file;
+          }
+          statueIndex.push(c);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('Could not load curated statues:', error);
+  }
 
   // Also auto-index any statues the user dropped into statues/user/
   try {
@@ -262,7 +278,12 @@ async function loadStatueIndex() {
       const userStatues = await userResp.json();
       if (Array.isArray(userStatues)) {
         for (const us of userStatues) {
-          // Avoid duplicate keys if a user file collides with a curated key
+          // User file paths come back as 'user/entry.obj'; prefix with
+          // 'statues/' so the viewer fetch lands on the right file.
+          if (us.file && !us.file.startsWith('statues/')) {
+            us.file = 'statues/' + us.file;
+          }
+          // Avoid duplicate keys.
           if (!statueIndex.find(s => s.key === us.key)) {
             statueIndex.push(us);
           }
@@ -275,6 +296,7 @@ async function loadStatueIndex() {
     console.warn('Could not load user statues:', error);
   }
 
+  statuesLoaded = true;
   renderStatueOptions();
   return statueIndex;
 }

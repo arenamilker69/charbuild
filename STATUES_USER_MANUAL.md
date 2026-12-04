@@ -146,7 +146,8 @@ Use **Skeleton vs statue** → pick a skeleton and your statue → **Measure nea
 
 ## Where statues live
 
-Curated statues (from me): `statues/*.obj` + `statues/statues.json`
 Your statues: `statues/user/*.obj` (+ optional `*.meta.json`)
 
-The program reads both and merges them into one dropdown. Your files in `statues/user/` are never touched by the curated list — drop as many as you want.
+Drop as many `.obj` files as you want into `statues/user/`. Each one
+auto-appears in the dropdown after a page refresh. The program reads them
+via `GET /api/user-statues` from the local server.

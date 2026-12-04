@@ -51,7 +51,7 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
             key = 'user_' + name
             spec = {
                 'key': key,
-                'file': f'statues/user/{entry}',
+                'file': f'user/{entry}',
                 'label': name.replace('_', ' ').title(),
                 'culture': 'custom',
                 'era': 'user upload',

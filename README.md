@@ -146,29 +146,20 @@ hip      = 0.067179 * exp(0.89*H)
 shoulder = 0.1087 * exp(0.75*H)
 ```
 
-## Statues in the scene
+## Statues in the scene — bring your own
 
-The `statues/` folder holds decimated photogrammetry scans of full-body
-classical Greek/Roman figures, male and female (sources: British Museum
-digital-humanities repos; `statues/_conversion_report.json` records the
-decimation). Busts, heads, feet and small statuettes were deprecated — only
-complete, unobstructed full-body figures are kept so anatomical proportions
-can be benchmarked against the skeletons. In `skeleton_fit.html` use the
-**Statues in scene** panel to spawn a scan beside the skeletons, then move
+The curated statue library was removed. **You supply the statues.** Drop any
+Wavefront `.obj` file into `statues/user/` and it auto-appears in the
+**Statues in scene** dropdown. Refresh the page, click **Spawn**, then move
 (world X/Y/Z), rotate (X/Y/Z) and resize (scale X/Y/Z) it independently on
-all three axes. Click a scan in the view or its list entry to select it;
-**Fit all bodies** frames skeletons and statues together. The **Skeleton vs
-statue** panel measures the nearest surface gap between a selected skeleton
-and a selected statue, so you can compare statue and skeleton proportions
-directly.
+all three axes beside a skeleton.
 
-Statue list (14 full-body scans — 9 male, 5 female):
+See `STATUES_USER_MANUAL.md` for the step-by-step guide, including the
+optional `.meta.json` sidecar for naming and metadata.
 
-Male: Antinous (Roman, 2nd c. CE, nude), Charioteer of Delphi (Greek, c. 470 BCE, draped), Alexander the Great (Greek/Macedonian, 4th c. BCE), Caracalla (Roman, early 3rd c. CE), Hadrian (Roman, 2nd c. CE), Greek youth (Greek, Classical), Perikles (Greek, c. 430 BCE), Septimius Severus (Roman, late 2nd/early 3rd c. CE), Spinario — Boy with Thorn (Roman/Hellenistic, 1st c. BCE–1st c. CE).
-
-Female: Livia Drusilla (Roman, 1st c. CE, empress), Isis (Egyptian/Greco-Roman goddess), Isis and Horus (Egyptian/Greco-Roman, goddess with child), Virgin and Child (English alabaster, late medieval/early Renaissance), Ain Sakhri lovers (Natufian prehistoric, c. 9000 BCE, couple).
-(female). Cultures span Greek, Roman, Egyptian/Greco-Roman goddesses, English
-alabaster and a Natufian prehistoric couple.
+The viewer compares your statue against the skeleton using the **Skeleton vs
+statue** panel: pick a skeleton and your statue, click **Measure nearest
+surface gap**, and read the gap in metres.
 
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
