@@ -185,16 +185,17 @@ const SkeletonFitGL = (() => {
         if (!statue.drawCount) continue;
         // Rotate around the object's center so the pivot is in the middle
         // of the actual scan, not at the origin (0,0,0).
-        // multiply(a, b) computes b*a, so we build the matrix left-to-right:
-        // each multiply prepends the new matrix on the left (applied first).
+        // multiply(a, b) computes a*b (standard). For column vectors,
+        // model*v applies model to v, so we need: Tw*Tc*Rz*Ry*Rx*S*Tnc.
+        // Each multiply(newMatrix, model) prepends newMatrix on the left.
         const c = statue.center || [0, 0, 0];
-        let model = translate(-c[0], -c[1], -c[2]);          // 1. move center to origin
-        model = multiply(model, scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ));  // 2. scale
-        model = multiply(model, rotateX(statue.rotX * Math.PI / 180));   // 3. rotate X
-        model = multiply(model, rotateY(statue.rotY * Math.PI / 180));   // 4. rotate Y
-        model = multiply(model, rotateZ(statue.rotZ * Math.PI / 180));   // 5. rotate Z
-        model = multiply(model, translate(c[0], c[1], c[2]));            // 6. move center back
-        model = multiply(model, translate(statue.worldX, statue.worldY, statue.worldZ));  // 7. world position
+        let model = translate(-c[0], -c[1], -c[2]);                    // Tnc: move center to origin
+        model = multiply(scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ), model);   // S
+        model = multiply(rotateX(statue.rotX * Math.PI / 180), model); // Rx
+        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);   // Ry
+        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);   // Rz
+        model = multiply(translate(c[0], c[1], c[2]), model);            // Tc: move center back
+        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model); // Tw
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));
