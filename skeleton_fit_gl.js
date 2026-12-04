@@ -106,6 +106,10 @@ const SkeletonFitGL = (() => {
       }
     }
     function uploadStatue(statue) {
+      // Center vertices in the GPU position buffer so rotation/scale
+      // naturally pivots around the object's geometric center. The source
+      // vertex arrays are not modified.
+      const ctr = statue.center || [0, 0, 0];
       let vertexCount = 0;
       for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
       const positions = new Float32Array(vertexCount * 3);
@@ -117,18 +121,18 @@ const SkeletonFitGL = (() => {
         const vertices = obj.vertices;
         for (const face of obj.faces) {
           const q = face.map(index => vertices[index]);
-          const a = q[0], b = q[1], c = q[2];
+          const a = q[0], b = q[1], cc = q[2];
           const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-          const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+          const vx = cc[0] - a[0], vy = cc[1] - a[1], vz = cc[2] - a[2];
           let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
           const length = Math.hypot(nx, ny, nz) || 1;
           nx /= length; ny /= length; nz /= length;
           for (const p of q) {
-            positions[cursor] = p[0]; normals[cursor] = nx; colors[cursor++] = STATUE_COLOR[0];
-            positions[cursor] = p[1]; normals[cursor] = ny; colors[cursor++] = STATUE_COLOR[1];
-            positions[cursor] = p[2]; normals[cursor] = nz; colors[cursor++] = STATUE_COLOR[2];
+            positions[cursor] = p[0] - ctr[0]; normals[cursor] = nx; colors[cursor++] = STATUE_COLOR[0];
+            positions[cursor] = p[1] - ctr[1]; normals[cursor] = ny; colors[cursor++] = STATUE_COLOR[1];
+            positions[cursor] = p[2] - ctr[2]; normals[cursor] = nz; colors[cursor++] = STATUE_COLOR[2];
             for (let axis = 0; axis < 3; axis++) {
-              min[axis] = Math.min(min[axis], p[axis]); max[axis] = Math.max(max[axis], p[axis]);
+              min[axis] = Math.min(min[axis], p[axis] - ctr[axis]); max[axis] = Math.max(max[axis], p[axis] - ctr[axis]);
             }
           }
         }
@@ -183,19 +187,15 @@ const SkeletonFitGL = (() => {
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;
-        // Rotate around the object's center so the pivot is in the middle
-        // of the actual scan, not at the origin (0,0,0).
-        // multiply(a, b) computes a*b (standard). For column vectors,
-        // model*v applies model to v, so we need: Tw*Tc*Rz*Ry*Rx*S*Tnc.
-        // Each multiply(newMatrix, model) prepends newMatrix on the left.
-        const c = statue.center || [0, 0, 0];
-        let model = translate(-c[0], -c[1], -c[2]);                    // Tnc: move center to origin
-        model = multiply(scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ), model);   // S
-        model = multiply(rotateX(statue.rotX * Math.PI / 180), model); // Rx
-        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);   // Ry
-        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);   // Rz
-        model = multiply(translate(c[0], c[1], c[2]), model);            // Tc: move center back
-        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model); // Tw
+        // Vertices are already centered in the buffer (uploadStatue
+        // subtracts the object center), so rotation/scale naturally
+        // pivots around the object's geometric center. Model matrix is
+        // just: world position × rotation × scale.
+        let model = scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ);   // S
+        model = multiply(rotateX(statue.rotX * Math.PI / 180), model);           // Rx * S
+        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);           // Ry * Rx * S
+        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);           // Rz * Ry * Rx * S
+        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model);  // Tw * Rz * Ry * Rx * S
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));

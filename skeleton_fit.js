@@ -343,7 +343,9 @@ async function addStatue(key) {
     const s = spec.spawnScale ?? spec.spawn_scale ?? 1;
     statue.scaleX = s; statue.scaleY = s; statue.scaleZ = s;
     statue.worldX = 1.0 + statues.length * 1.8;
-    statue.worldY = 0;
+    // Vertices are centered in the buffer (uploadStatue subtracts center),
+    // so worldY = center height puts the statue's base on the ground.
+    statue.worldY = statue.center ? statue.center[1] : 0;
     statue.worldZ = 0;
     statue.rotX = 0; statue.rotY = 0; statue.rotZ = 0;
     uploadStatue(statue);
