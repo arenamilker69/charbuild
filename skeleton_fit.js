@@ -35,6 +35,20 @@ function boundsOf(vertices) {
 }
 
 function createStatue(spec, objText) {
+  // Regular OBJ files from the wild usually start with 'v' lines and have no
+  // 'o' (object) header. parseOBJ() requires an 'o' line before vertices, so
+  // prepend one if missing.
+  let hasObjectLine = false;
+  for (const raw of objText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const part = line.split(/\s+/);
+    if (part[0] === 'o') { hasObjectLine = true; break; }
+    if (part[0] === 'v') break; // hit a vertex before any object header
+  }
+  if (!hasObjectLine) {
+    objText = `o ${spec.label.replace(/\s+/g, '_')}\n` + objText;
+  }
   const parsed = SkeletonFitGeometry.parseOBJ(objText);
   if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
   const mesh = parsed.objects[0];
