@@ -54,14 +54,30 @@ function createStatue(spec, objText) {
   const mesh = parsed.objects[0];
   mesh.category = 'statue';
   mesh.box = boundsOf(mesh.vertices);
+
+  // Auto unit detection + normalize to 1.7 m (skeleton size).
+  // Raw OBJ exports are often in millimetres; if the statue is taller than
+  // 10 units we treat it as millimetres and convert to metres.
+  const box = mesh.box;
+  const rawHeight = box.max[1] - box.min[1];
+  let unitScale = 1;
+  if (rawHeight > 10) unitScale = 0.001; // millimetres -> metres
+  const heightM = rawHeight * unitScale;
+  const spawnScale = heightM > 0 ? 1.7 / heightM : 1;
+
+  // Remember the computed scale on the spec so addStatue() applies it and
+  // the UI shows the right number.
+  spec.spawnScale = spawnScale;
+  spec.height_m = spec.height_m || heightM;
+
   return {
     id: idCounter++, key: spec.key, label: spec.label, culture: spec.culture, era: spec.era,
     gender: spec.gender, source: spec.source, sourceUrl: spec.sourceUrl, height_m: spec.height_m,
-    file: spec.file, spawnScale: spec.spawnScale,
+    file: spec.file, spawnScale: spawnScale,
     meshes: [mesh],
     worldX: 0, worldY: 0, worldZ: 0,
     rotX: 0, rotY: 0, rotZ: 0,
-    scaleX: 1, scaleY: 1, scaleZ: 1,
+    scaleX: spawnScale, scaleY: spawnScale, scaleZ: spawnScale,
     buffers: null, drawCount: 0, meshBounds: null,
     pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
   };
