@@ -70,32 +70,38 @@ Fields you can use (all optional):
 | `height_m` | Real height in metres (for reference) | 2.04 |
 | `spawn_scale` | How big it spawns (1.0 = file's natural size) | 1.0 |
 
+**Auto-scaling:** Every statue auto-scales to ~1.7 m tall at spawn
+(skeleton size), regardless of what units the file uses. If your OBJ is
+in millimetres (e.g. a 1307-unit-tall statue), the program detects that,
+converts to metres, and scales it down so it stands beside the skeleton
+instead of towering over it like a mountain. You can still resize it
+afterwards with the Scale X/Y/Z controls.
+
 If you skip the sidecar, the program guesses:
 - Label = file name (underscores → spaces)
 - Culture = "custom"
 - Era = "user upload"
 - Gender = "unknown"
-- Spawn scale = 1.0 (file's natural size)
+- Spawn scale = auto-computed to make the statue ~1.7 m tall
 
 ### 4. Drop it in the folder
 
-Put the `.obj` (and optional `.meta.json`) here:
+Put the `.obj` (and optional `.meta.json`) directly into `statues/`:
 
 ```
 charbuild/
 └── statues/
-    └── user/
-        ├── venus_de_milo.obj
-        ├── venus_de_milo.meta.json
-        ├── david.obj
-        └── my_cool_scan.obj
+    ├── venus_de_milo.obj
+    ├── venus_de_milo.meta.json
+    ├── david.obj
+    └── my_cool_scan.obj
 ```
 
 ### 5. Refresh the page
 
 Open or refresh `skeleton_fit.html`. Your statue now appears in the **Add statue** dropdown at the bottom of the list.
 
-Click **Spawn** → it appears in the 3D view beside the skeleton.
+Click **Spawn** → it appears in the 3D view beside the skeleton, already scaled to ~1.7 m tall.
 
 ### 6. Move, rotate, resize it
 
@@ -146,8 +152,8 @@ Use **Skeleton vs statue** → pick a skeleton and your statue → **Measure nea
 
 ## Where statues live
 
-Your statues: `statues/user/*.obj` (+ optional `*.meta.json`)
+Your statues: `statues/*.obj` (+ optional `*.meta.json`)
 
-Drop as many `.obj` files as you want into `statues/user/`. Each one
+Drop as many `.obj` files as you want directly into `statues/`. Each one
 auto-appears in the dropdown after a page refresh. The program reads them
 via `GET /api/user-statues` from the local server.
