@@ -1,7 +1,7 @@
 'use strict';
 
 const SkeletonFitGL = (() => {
-  const { identity, multiply, translate, rotateX, rotateY, projectionMatrix, viewMatrix } = SkeletonFitCamera;
+  const { identity, multiply, translate, rotateX, rotateY, rotateZ, projectionMatrix, viewMatrix } = SkeletonFitCamera;
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
   const STATUE_TINT = [0.95, 0.92, 0.88];
   const STATUE_COLOR = [0.84, 0.60, 0.42];
