@@ -252,48 +252,26 @@ async function loadStatueIndex() {
   if (statuesLoaded) return statueIndex;
   statueIndex = [];
 
-  // Load curated statues (statues/statues.json) if present.
+  // Auto-index any statues the user dropped into statues/ (plain .obj files
+  // directly in the statues folder).
   try {
-    const response = await fetch('statues/statues.json');
-    if (response.ok) {
-      const curated = await response.json();
-      if (Array.isArray(curated)) {
-        for (const c of curated) {
-          // Ensure the fetch path is relative to repo root.
-          if (c.file && !c.file.startsWith('statues/')) {
-            c.file = 'statues/' + c.file;
-          }
-          statueIndex.push(c);
-        }
-      }
-    }
-  } catch (error) {
-    console.warn('Could not load curated statues:', error);
-  }
-
-  // Also auto-index any statues the user dropped into statues/user/
-  try {
-    const userResp = await fetch('/api/user-statues');
-    if (userResp.ok) {
-      const userStatues = await userResp.json();
-      if (Array.isArray(userStatues)) {
-        for (const us of userStatues) {
-          // User file paths come back as 'user/entry.obj'; prefix with
-          // 'statues/' so the viewer fetch lands on the right file.
-          if (us.file && !us.file.startsWith('statues/')) {
-            us.file = 'statues/' + us.file;
-          }
-          // Avoid duplicate keys.
-          if (!statueIndex.find(s => s.key === us.key)) {
-            statueIndex.push(us);
+    const resp = await fetch('/api/user-statues');
+    if (resp.ok) {
+      const specs = await resp.json();
+      if (Array.isArray(specs)) {
+        for (const s of specs) {
+          // API returns plain filenames like 'Athena.obj'; viewer fetches
+          // 'statues/' + file, so no prefixing needed here.
+          if (!statueIndex.find(existing => existing.key === s.key)) {
+            statueIndex.push(s);
           }
         }
       }
     }
   } catch (error) {
-    // User statues are optional; don't block the whole app if the endpoint
+    // Statues are optional; don't block the whole app if the endpoint
     // isn't available (e.g. opening the HTML file directly).
-    console.warn('Could not load user statues:', error);
+    console.warn('Could not load statues:', error);
   }
 
   statuesLoaded = true;

@@ -33,25 +33,25 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def _list_user_statues(self):
-        """Scan statues/user/ for .obj files and return a list of statue specs.
+        """Scan statues/ for .obj files and return a list of statue specs.
 
         Each spec: {key, file, label, culture, era, gender, height_m, spawn_scale,
         source, sourceUrl}
         Optional sidecar: <name>.meta.json next to <name>.obj with any of the
         above fields. Without a sidecar we guess from the filename.
         """
-        user_dir = os.path.join(ROOT, 'statues', 'user')
+        statues_dir = os.path.join(ROOT, 'statues')
         specs = []
-        if not os.path.isdir(user_dir):
+        if not os.path.isdir(statues_dir):
             return specs
-        for entry in sorted(os.listdir(user_dir)):
+        for entry in sorted(os.listdir(statues_dir)):
             if not entry.lower().endswith('.obj'):
                 continue
             name = entry[:-4]  # strip .obj
             key = 'user_' + name
             spec = {
                 'key': key,
-                'file': f'user/{entry}',
+                'file': entry,
                 'label': name.replace('_', ' ').title(),
                 'culture': 'custom',
                 'era': 'user upload',
@@ -63,7 +63,7 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
                 'spawn_scale': 1.0,
             }
             # Optional sidecar metadata: name.meta.json
-            sidecar = os.path.join(user_dir, name + '.meta.json')
+            sidecar = os.path.join(statues_dir, name + '.meta.json')
             if os.path.isfile(sidecar):
                 try:
                     with open(sidecar, 'r', encoding='utf-8') as f:
