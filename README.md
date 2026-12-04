@@ -146,6 +146,21 @@ hip      = 0.067179 * exp(0.89*H)
 shoulder = 0.1087 * exp(0.75*H)
 ```
 
+## Statues in the scene — bring your own
+
+The curated statue library was removed. **You supply the statues.** Drop any
+Wavefront `.obj` file into `statues/user/` and it auto-appears in the
+**Statues in scene** dropdown. Refresh the page, click **Spawn**, then move
+(world X/Y/Z), rotate (X/Y/Z) and resize (scale X/Y/Z) it independently on
+all three axes beside a skeleton.
+
+See `STATUES_USER_MANUAL.md` for the step-by-step guide, including the
+optional `.meta.json` sidecar for naming and metadata.
+
+The viewer compares your statue against the skeleton using the **Skeleton vs
+statue** panel: pick a skeleton and your statue, click **Measure nearest
+surface gap**, and read the gap in metres.
+
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
 ```js
