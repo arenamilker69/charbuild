@@ -106,7 +106,6 @@ const SkeletonFitGL = (() => {
       }
     }
     function uploadStatue(statue) {
-      const sx = statue.scaleX, sy = statue.scaleY, sz = statue.scaleZ;
       let vertexCount = 0;
       for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
       const positions = new Float32Array(vertexCount * 3);
@@ -115,7 +114,7 @@ const SkeletonFitGL = (() => {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
       let cursor = 0;
       for (const obj of statue.meshes) {
-        const vertices = obj.vertices.map(p => [p[0] * sx, p[1] * sy, p[2] * sz]);
+        const vertices = obj.vertices;
         for (const face of obj.faces) {
           const q = face.map(index => vertices[index]);
           const a = q[0], b = q[1], c = q[2];
