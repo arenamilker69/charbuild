@@ -243,14 +243,39 @@ function removeBody(id) {
   if (selectedId === id) selectedId = bodies[0]?.id ?? null;
   renderBodyList(); syncSelectedControls(); updateTargets(); draw();
 }
+function renderStatueOptions() {
+  const select = $('statuePick');
+  select.replaceChildren(...statueIndex.map(spec => new Option(`${spec.label} (${spec.culture}, ${spec.era}) · ${spec.gender}`, spec.key)));
+}
+
 async function loadStatueIndex() {
   if (statuesLoaded) return statueIndex;
   const response = await fetch('statues/statues.json');
   if (!response.ok) throw new Error('Could not load the statue index.');
   statueIndex = await response.json();
   statuesLoaded = true;
-  const select = $('statuePick');
-  select.replaceChildren(...statueIndex.map(spec => new Option(`${spec.label} (${spec.culture}, ${spec.era})`, spec.key)));
+
+  // Also auto-index any statues the user dropped into statues/user/
+  try {
+    const userResp = await fetch('/api/user-statues');
+    if (userResp.ok) {
+      const userStatues = await userResp.json();
+      if (Array.isArray(userStatues)) {
+        for (const us of userStatues) {
+          // Avoid duplicate keys if a user file collides with a curated key
+          if (!statueIndex.find(s => s.key === us.key)) {
+            statueIndex.push(us);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // User statues are optional; don't block the whole app if the endpoint
+    // isn't available (e.g. opening the HTML file directly).
+    console.warn('Could not load user statues:', error);
+  }
+
+  renderStatueOptions();
   return statueIndex;
 }
 
