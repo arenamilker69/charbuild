@@ -53,16 +53,26 @@ function createStatue(spec, objText) {
   if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
   const mesh = parsed.objects[0];
   mesh.category = 'statue';
-  mesh.box = boundsOf(mesh.vertices);
 
   // Auto unit detection + normalize to 1.7 m (skeleton size).
-  // Raw OBJ exports are often in millimetres; if the statue is taller than
-  // 10 units we treat it as millimetres and convert to metres.
-  const box = mesh.box;
+  // Raw OBJ exports are often in millimetres; convert vertices to metres
+  // so the scene (metres) and the model-matrix scale agree.
+  const box = boundsOf(mesh.vertices);
   const rawHeight = box.max[1] - box.min[1];
   let unitScale = 1;
-  if (rawHeight > 10) unitScale = 0.001; // millimetres -> metres
-  const heightM = rawHeight * unitScale;
+  if (rawHeight > 100) unitScale = 0.001; // millimetres -> metres
+
+  // Convert vertices to metres in place so uploadStatue() uploads metre
+  // values and the model-matrix scale brings them to ~1.7 m in scene.
+  for (const v of mesh.vertices) {
+    v[0] *= unitScale;
+    v[1] *= unitScale;
+    v[2] *= unitScale;
+  }
+
+  // Recompute bounds now in metres.
+  mesh.box = boundsOf(mesh.vertices);
+  const heightM = mesh.box.max[1] - mesh.box.min[1];
   const spawnScale = heightM > 0 ? 1.7 / heightM : 1;
 
   // Remember the computed scale on the spec so addStatue() applies it and
