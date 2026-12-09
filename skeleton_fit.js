@@ -34,34 +34,25 @@ function boundsOf(vertices) {
   return { min, max };
 }
 
-async function createStatue(spec, data, isGlb) {
-  let mesh;
-  if (isGlb) {
-    const parsed = await parseGLB(data);
-    if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
-    mesh = parsed.objects[0];
-    mesh.category = 'statue';
-  } else {
-    const objText = data;
-    // Regular OBJ files from the wild usually start with 'v' lines and have no
-    // 'o' (object) header. parseOBJ() requires an 'o' line before vertices, so
-    // prepend one if missing.
-    let hasObjectLine = false;
-    for (const raw of objText.split(/\r?\n/)) {
-      const line = raw.trim();
-      if (!line || line[0] === '#') continue;
-      const part = line.split(/\s+/);
-      if (part[0] === 'o') { hasObjectLine = true; break; }
-      if (part[0] === 'v') break; // hit a vertex before any object header
-    }
-    if (!hasObjectLine) {
-      objText = `o ${spec.label.replace(/\s+/g, '_')}\n` + objText;
-    }
-    const parsed = SkeletonFitGeometry.parseOBJ(objText);
-    if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
-    mesh = parsed.objects[0];
-    mesh.category = 'statue';
+function createStatue(spec, objText) {
+  // Regular OBJ files from the wild usually start with 'v' lines and have no
+  // 'o' (object) header. parseOBJ() requires an 'o' line before vertices, so
+  // prepend one if missing.
+  let hasObjectLine = false;
+  for (const raw of objText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const part = line.split(/\s+/);
+    if (part[0] === 'o') { hasObjectLine = true; break; }
+    if (part[0] === 'v') break; // hit a vertex before any object header
   }
+  if (!hasObjectLine) {
+    objText = `o ${spec.label.replace(/\s+/g, '_')}\n` + objText;
+  }
+  const parsed = SkeletonFitGeometry.parseOBJ(objText);
+  if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
+  const mesh = parsed.objects[0];
+  mesh.category = 'statue';
 
   // Auto unit detection + normalize to 1.7 m (skeleton size).
   // Raw OBJ exports are often in millimetres; convert vertices to metres
@@ -110,308 +101,6 @@ async function createStatue(spec, data, isGlb) {
     buffers: null, drawCount: 0, meshBounds: null,
     pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
   };
-}
-
-// Parse a GLB (binary glTF 2.0) file into the same {objects: [{name, vertices, faces}]}
-// format that parseOBJ() produces, so the rest of the statue pipeline works unchanged.
-// Global Draco decoder module (loaded once on first use)
-let dracoModule = null;
-let dracoLoading = null;
-
-async function getDracoModule() {
-  if (dracoModule) return dracoModule;
-  if (!dracoLoading) {
-    dracoLoading = (async () => {
-      const Module = await DracoDecoderModule({});
-      dracoModule = Module;
-      return Module;
-    })();
-  }
-  return dracoLoading;
-}
-
-// Decode a Draco-compressed mesh from bufferView bytes
-// Draco uses Emscripten WebIDL bindings: DecodeArrayToMesh/PointCloud return
-// a Status object on failure (code/ok/error_msg) or a Mesh/PointCloud on success.
-// Objects have __destroy__() methods, not decoder.destroy(object).
-async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
-  const Module = await getDracoModule();
-
-  const decoder = new Module.Decoder();
-
-  // Helper to clean up WASM objects and throw
-  const destroyAll = (...objs) => {
-    for (const obj of objs) {
-      if (obj && typeof obj.__destroy__ === 'function') obj.__destroy__();
-    }
-  };
-
-  // Helper: copy JS bytes into WASM memory and init a DecoderBuffer.
-  // Passing a Uint8Array directly to DecoderBuffer.Init doesn't work
-  // reliably with this Emscripten binding — we allocate WASM memory,
-  // copy the data, and pass the raw pointer instead.
-  const initBuffer = (data) => {
-    if (typeof Module._malloc !== 'function') {
-      throw new Error('Draco decoder: Module._malloc is not available (WASM may not have loaded).');
-    }
-    if (!Module.HEAPU8) {
-      throw new Error('Draco decoder: Module.HEAPU8 is not available (WASM memory not initialized).');
-    }
-    const buffer = new Module.DecoderBuffer();
-    const ptr = Module._malloc(data.length);
-    if (!ptr || ptr === 0) {
-      throw new Error(`Draco decoder: Module._malloc(${data.length}) returned null — out of WASM memory.`);
-    }
-    Module.HEAPU8.set(data, ptr);
-    buffer.Init(ptr, data.length);
-    return {buffer, ptr};
-  };
-
-  // Try decoding as a triangular mesh first
-  const {buffer, ptr} = initBuffer(bufferViewBytes);
-  const meshStatus = decoder.DecodeArrayToMesh(buffer);
-
-  if (meshStatus.ok()) {
-    // Successful mesh decode — meshStatus is a Mesh object
-    const geometry = meshStatus;
-
-    // Find POSITION attribute
-    const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
-    if (posAttrId < 0) {
-      destroyAll(geometry, buffer, decoder);
-      Module._free(ptr);
-      throw new Error('Draco mesh has no POSITION attribute.');
-    }
-
-    // Read vertex positions
-    const posAttribute = decoder.GetAttribute(geometry, posAttrId);
-    const numPoints = geometry.num_points();
-    const numComp = posAttribute.num_components();
-    const posData = new Float32Array(numPoints * numComp);
-    decoder.GetAttributeFloatForAllPoints(geometry, posAttrId, posData);
-
-    const vertices = [];
-    for (let i = 0; i < posData.length; i += numComp) {
-      vertices.push([posData[i], posData[i + 1], posData[i + 2]]);
-    }
-    posAttribute.__destroy__();
-
-    // Read face indices
-    const faces = [];
-    const numFaces = geometry.num_faces();
-    try {
-      const faceData = new Uint32Array(numFaces * 3);
-      decoder.GetTrianglesUInt32Array(geometry, faceData);
-      for (let i = 0; i < faceData.length; i += 3) {
-        faces.push([faceData[i], faceData[i + 1], faceData[i + 2]]);
-      }
-    } catch (e) {
-      try {
-        const faceData = new Uint16Array(numFaces * 3);
-        decoder.GetTrianglesUInt16Array(geometry, faceData);
-        for (let i = 0; i < faceData.length; i += 3) {
-          faces.push([faceData[i], faceData[i + 1], faceData[i + 2]]);
-        }
-      } catch (e2) {
-        destroyAll(geometry, buffer, decoder);
-        Module._free(ptr);
-        throw new Error('Could not read face indices from Draco mesh.');
-      }
-    }
-
-    destroyAll(geometry, buffer, decoder);
-    Module._free(ptr);
-    return {vertices, faces};
-  }
-
-  // Mesh decode failed — try point cloud
-  const meshErrorMsg = meshStatus.error_msg ? meshStatus.error_msg() : 'unknown error';
-  buffer.__destroy__();
-  Module._free(ptr);
-
-  const {buffer: buffer2, ptr: ptr2} = initBuffer(bufferViewBytes);
-  const pcStatus = decoder.DecodeArrayToPointCloud(buffer2);
-
-  if (!pcStatus.ok()) {
-    const pcErrorMsg = pcStatus.error_msg ? pcStatus.error_msg() : 'unknown error';
-    buffer2.__destroy__();
-    Module._free(ptr2);
-    decoder.__destroy__();
-    const firstBytes = Array.from(bufferViewBytes.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join(' ');
-    throw new Error(`Draco decode failed. Mesh: ${meshErrorMsg}. Point cloud: ${pcErrorMsg}. Draco data: ${bufferViewBytes.length} bytes, first16=${firstBytes}.`);
-  }
-
-  const geometry = pcStatus;
-
-  // Find POSITION attribute
-  const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
-  if (posAttrId < 0) {
-    destroyAll(geometry, buffer2, decoder);
-    Module._free(ptr2);
-    throw new Error('Draco point cloud has no POSITION attribute.');
-  }
-
-  // Read vertex positions
-  const posAttribute = decoder.GetAttribute(geometry, posAttrId);
-  const numPoints = geometry.num_points();
-  const numComp = posAttribute.num_components();
-  const posData = new Float32Array(numPoints * numComp);
-  decoder.GetAttributeFloatForAllPoints(geometry, posAttrId, posData);
-
-  const vertices = [];
-  for (let i = 0; i < posData.length; i += numComp) {
-    vertices.push([posData[i], posData[i + 1], posData[i + 2]]);
-  }
-  posAttribute.__destroy__();
-
-  // Point clouds have no faces
-  const faces = [];
-
-  destroyAll(geometry, buffer2, decoder);
-  Module._free(ptr2);
-  return {vertices, faces};
-}
-
-async function parseGLB(arrayBuffer) {
-  const bytes = new Uint8Array(arrayBuffer);
-  const dv = new DataView(arrayBuffer);
-
-  // GLB header: magic "glTF", version, total length
-  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-  if (magic !== 'glTF') throw new Error('Not a GLB file.');
-  const version = dv.getUint32(4, true);
-  if (version !== 2) throw new Error(`Unsupported glTF version: ${version}.`);
-
-  // Walk chunks: JSON + BIN
-  let jsonText = null;
-  let binBytes = null;
-  let offset = 12;
-  while (offset + 8 <= bytes.length) {
-    const chunkLen = dv.getUint32(offset, true);
-    const chunkType = dv.getUint32(offset + 4, true);
-    const start = offset + 8;
-    const end = start + chunkLen;
-
-    if (chunkType === 0x4E4F534A) { // "JSON"
-      jsonText = new TextDecoder().decode(bytes.subarray(start, end)).replace(/\u0000+$/, '');
-    } else if (chunkType === 0x004E4942) { // "BIN"
-      binBytes = new Uint8Array(bytes.subarray(start, end));
-    }
-
-    offset = end;
-    offset = (offset + 3) & ~3; // 4-byte alignment
-  }
-
-  if (!jsonText) throw new Error('GLB has no JSON chunk.');
-  const gltf = JSON.parse(jsonText);
-
-  const CTOR = {
-    5120: Int8Array, 5121: Uint8Array, 5122: Int16Array,
-    5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array
-  };
-  const COMPONENTS = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4};
-
-  function accessorData(accIdx) {
-    const acc = gltf.accessors[accIdx];
-    if (!acc) throw new Error(`GLB accessor ${accIdx} not found.`);
-    if (acc.bufferView == null) {
-      throw new Error(`GLB accessor ${accIdx} has no bufferView. This may be a Draco-compressed mesh that wasn't detected.`);
-    }
-    const view = gltf.bufferViews ? gltf.bufferViews[acc.bufferView] : undefined;
-    if (!view) throw new Error(`GLB bufferView ${acc.bufferView} not found.`);
-    if (!gltf.buffers || !gltf.buffers[view.buffer]) {
-      throw new Error(`GLB buffer ${view.buffer} not found.`);
-    }
-    const byteOffset = (view.byteOffset || 0) + (acc.byteOffset || 0);
-    const Ctor = CTOR[acc.componentType];
-    if (!Ctor) throw new Error(`GLB unknown component type ${acc.componentType}.`);
-    const compCount = COMPONENTS[acc.type] || 1;
-    const bin = binBytes || new Uint8Array(0);
-    const elemSize = Ctor === Float32Array || Ctor === Uint32Array ? 4 : Ctor === Uint16Array ? 2 : 1;
-    const neededBytes = bin.byteOffset + byteOffset + acc.count * compCount * elemSize;
-    if (!bin.buffer || neededBytes > bin.buffer.byteLength) {
-      throw new Error(`GLB binary data too small for accessor ${accIdx} (need ${neededBytes} bytes, have ${bin.buffer ? bin.buffer.byteLength : 0}).`);
-    }
-    return new Ctor(bin.buffer, bin.byteOffset + byteOffset, acc.count * compCount);
-  }
-
-  // Find geometry: scan all primitives for Draco compression first,
-  // then fall back to a regular POSITION attribute with a bufferView.
-  let name = 'GLB Statue', dracoExt = null, dracoPrimitive = null;
-  let posAcc = null, idxAcc = null;
-
-  for (const m of gltf.meshes || []) {
-    if (m.name) name = m.name;
-    for (const p of m.primitives || []) {
-      // Check for Draco compression (both extension names)
-      const draco = p.extensions && (
-        p.extensions.EXT_mesh_gltf_draco ||
-        p.extensions.KHR_draco_mesh_compression
-      );
-      if (draco) {
-        dracoExt = draco;
-        dracoPrimitive = p;
-        break;
-      }
-      // Remember first regular POSITION attribute as fallback
-      if (posAcc === null && p.attributes && p.attributes.POSITION !== undefined) {
-        posAcc = p.attributes.POSITION;
-        idxAcc = p.indices !== undefined ? p.indices : null;
-      }
-    }
-    if (dracoExt) break;
-  }
-
-  // Draco-compressed mesh (either extension name)
-  if (dracoExt) {
-    const bvIndex = dracoExt.bufferView;
-    if (bvIndex == null) {
-      throw new Error('Draco extension has no bufferView reference.');
-    }
-    if (!gltf.bufferViews || !gltf.bufferViews[bvIndex]) {
-      throw new Error(`Draco extension references missing bufferView ${bvIndex}.`);
-    }
-    const bv = gltf.bufferViews[bvIndex];
-    if (!gltf.buffers || !gltf.buffers[bv.buffer]) {
-      throw new Error(`Draco bufferView ${bvIndex} references missing buffer ${bv.buffer}.`);
-    }
-    const byteOffset = bv.byteOffset || 0;
-    const bufferViewBytes = new Uint8Array(binBytes.buffer, binBytes.byteOffset + byteOffset, bv.byteLength);
-    const decoded = await decodeDracoMesh(bufferViewBytes, gltf, dracoExt);
-    return {objects: [{name, vertices: decoded.vertices, faces: decoded.faces}]};
-  }
-
-  // Regular (non-Draco) mesh
-  if (posAcc === null) {
-    throw new Error('GLB has no mesh with a POSITION attribute or Draco extension.');
-  }
-
-  if (gltf.accessors[posAcc].bufferView == null) {
-    throw new Error(`GLB accessor ${posAcc} has no bufferView and no Draco compression extension was found. This file may use an unsupported compression format or be corrupted.`);
-  }
-
-  // Vertex positions
-  const posRaw = accessorData(posAcc);
-  const posComp = COMPONENTS[gltf.accessors[posAcc].type] || 3;
-  const vertices = [];
-  for (let i = 0; i < posRaw.length; i += posComp) {
-    vertices.push([posRaw[i], posRaw[i + 1], posRaw[i + 2]]);
-  }
-
-  // Face indices (triangles)
-  const faces = [];
-  if (idxAcc !== null) {
-    const idxRaw = accessorData(idxAcc);
-    for (let i = 0; i < idxRaw.length; i += 3) {
-      faces.push([idxRaw[i], idxRaw[i + 1], idxRaw[i + 2]]);
-    }
-  } else {
-    for (let i = 0; i < vertices.length; i += 3) {
-      faces.push([i, i + 1, i + 2]);
-    }
-  }
-
-  return {objects: [{name, vertices, faces}]};
 }
 
 function statueById(id) { return statues.find(statue => statue.id === id) || null; }
@@ -645,11 +334,10 @@ async function addStatue(key) {
   if (!spec) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = 'Unknown statue.'; return; }
   $('headerStatus').textContent = `Loading ${spec.label} scan…`;
   try {
-    const isGlb = spec.file.toLowerCase().endsWith('.glb');
     const response = await fetch(`statues/${spec.file}`);
     if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
-    const data = isGlb ? await response.arrayBuffer() : await response.text();
-    const statue = await createStatue(spec, data, isGlb);
+    const objText = await response.text();
+    const statue = createStatue(spec, objText);
     // Spawn at natural scale beside the skeleton so it is immediately visible.
     // Camera looks toward -Z, so offset in X keeps the statue inside the frustum.
     const s = spec.spawnScale ?? spec.spawn_scale ?? 1;

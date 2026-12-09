@@ -44,16 +44,11 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         specs = []
         if not os.path.isdir(statues_dir):
             return specs
-        seen = set()
         for entry in sorted(os.listdir(statues_dir)):
-            lower = entry.lower()
-            if not (lower.endswith('.obj') or lower.endswith('.glb')):
+            if not entry.lower().endswith('.obj'):
                 continue
-            name = entry.rsplit('.', 1)[0]  # strip extension
+            name = entry[:-4]  # strip .obj
             key = 'user_' + name
-            if key in seen:
-                continue
-            seen.add(key)
             spec = {
                 'key': key,
                 'file': entry,
