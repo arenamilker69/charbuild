@@ -143,7 +143,6 @@ const SkeletonFitGL = (() => {
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       }
       statue.meshBounds = { min, max };
-      updateGroundHeight(statue);
       statue.drawCount = vertexCount;
     }
     function disposeStatue(statue) {
