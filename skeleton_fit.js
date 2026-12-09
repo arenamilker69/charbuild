@@ -155,11 +155,22 @@ function parseGLB(arrayBuffer) {
 
   function accessorData(accIdx) {
     const acc = gltf.accessors[accIdx];
-    const view = gltf.bufferViews[acc.bufferView];
+    if (!acc) throw new Error(`GLB accessor ${accIdx} not found.`);
+    const view = gltf.bufferViews ? gltf.bufferViews[acc.bufferView] : undefined;
+    if (!view) throw new Error(`GLB bufferView ${acc.bufferView} not found.`);
+    if (!gltf.buffers || !gltf.buffers[view.buffer]) {
+      throw new Error(`GLB buffer ${view.buffer} not found.`);
+    }
     const byteOffset = (view.byteOffset || 0) + (acc.byteOffset || 0);
     const Ctor = CTOR[acc.componentType];
+    if (!Ctor) throw new Error(`GLB unknown component type ${acc.componentType}.`);
     const compCount = COMPONENTS[acc.type] || 1;
     const bin = binBytes || new Uint8Array(0);
+    const elemSize = Ctor === Float32Array || Ctor === Uint32Array ? 4 : Ctor === Uint16Array ? 2 : 1;
+    const neededBytes = bin.byteOffset + byteOffset + acc.count * compCount * elemSize;
+    if (!bin.buffer || neededBytes > bin.buffer.byteLength) {
+      throw new Error(`GLB binary data too small for accessor ${accIdx} (need ${neededBytes} bytes, have ${bin.buffer ? bin.buffer.byteLength : 0}).`);
+    }
     return new Ctor(bin.buffer, bin.byteOffset + byteOffset, acc.count * compCount);
   }
 
