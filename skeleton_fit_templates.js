@@ -314,12 +314,11 @@ const SkeletonFitTemplates = (() => {
     return { [inferredSex]: { symmetry: sym, offsets: cleanTemplateOffsets(scaled, names, sym), rawMeta: raw.source_landmarks_m ? raw : null } };
   }
   function saveTemplatesToStorage(storage, sourceCache) {
-    storage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(buildTemplatesPayload(sourceCache)));
+    // Caching disabled: templates are not persisted in browser storage.
   }
   function loadTemplatesFromStorage(storage, sourceCache) {
-    const saved = storage.getItem(TEMPLATE_STORAGE_KEY);
-    if (!saved) return null;
-    return parseTemplateImport(JSON.parse(saved), sourceCache);
+    // Caching disabled: templates are not loaded from browser storage.
+    return null;
   }
 
   return {

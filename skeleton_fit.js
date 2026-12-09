@@ -129,7 +129,6 @@ function createFitBody(sex, height) {
   return body;
 }
 async function loadSource(sex) {
-  if (sourceCache[sex]) return sourceCache[sex];
   const [objResponse, jsonResponse] = await Promise.all([
     fetch(`standard_blue_${sex}.obj`), fetch(`standard_blue_${sex}.json`)
   ]);
@@ -599,7 +598,6 @@ function checkReach() {
 }
 async function loadScene(raw) {
   const next = await parseScenePayload(raw, loadSource, sourceCache, createFitBody, uploadBody, disposeBody);
-  if (next.updatedTemplates) SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
   bodies.forEach(disposeBody);
   bodies = next.bodies;
   selectedId = next.selectedId;
@@ -747,10 +745,6 @@ async function start() {
   try {
     renderer.init();
     await Promise.all([loadSource('male'), loadSource('female')]);
-    try {
-      const stored = SkeletonFitTemplates.loadTemplatesFromStorage(localStorage, sourceCache);
-      if (stored) for (const [sex, spec] of Object.entries(stored)) SkeletonFitTemplates.applyTemplateToSource(sourceCache[sex], spec.offsets, spec.symmetry);
-    } catch (_) {}
     fetch('api/skeleton-files').then(r => r.ok ? r.json() : null).then(info => {
       if (info?.writable) { serverWritable = true; templateUI.syncTemplateControls(); }
     }).catch(() => {});
