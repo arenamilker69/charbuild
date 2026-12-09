@@ -97,7 +97,8 @@ function createStatue(spec, objText) {
     rotX: 0, rotY: 0, rotZ: 0,
     scaleX: spawnScale, scaleY: spawnScale, scaleZ: spawnScale,
     center,
-    uniformScale: false,
+    uniformScale: true,
+    opacity: 1,
     buffers: null, drawCount: 0, meshBounds: null,
     pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
   };
@@ -418,6 +419,7 @@ function syncStatueControls() {
     $('statueScaleY').value = statue.scaleX.toFixed(2);
     $('statueScaleZ').value = statue.scaleX.toFixed(2);
   }
+  $('statueOpacity').value = statue.opacity.toFixed(2);
 }
 
 function setStatue(field, prop, lo, hi) {
@@ -430,6 +432,12 @@ function setStatue(field, prop, lo, hi) {
   }
   uploadStatue(statue);
   renderStatueList(); updateSceneLabel(); syncStatueControls(); draw();
+}
+
+function setStatueOpacity() {
+  const statue = selectedStatue(); if (!statue) return;
+  statue.opacity = clamp(Number($('statueOpacity').value) || 1, 0, 1);
+  draw();
 }
 
 async function measureGap() {
@@ -632,6 +640,7 @@ function bindUI() {
     syncStatueControls();
     draw();
   });
+  $('statueOpacity').addEventListener('input', setStatueOpacity);
   $('removeStatue').addEventListener('click', () => { if (selectedStatue()) removeStatue(selectedStatueId); });
   $('measureGap').addEventListener('click', measureGap);
   $('removeBody').addEventListener('click', () => { if (selectedBody()) removeBody(selectedId); });

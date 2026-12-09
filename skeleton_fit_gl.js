@@ -8,7 +8,7 @@ const SkeletonFitGL = (() => {
   const scaleMatrix3 = (sx, sy, sz) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
     let program = null, attribs = null, uniform = null, gridBuffers = null;
 
     function shader(type, source) {
@@ -36,19 +36,19 @@ const SkeletonFitGL = (() => {
       if (!gl) throw new Error('This browser could not create a WebGL context. Try a browser with hardware acceleration enabled.');
       const vertex = shader(gl.VERTEX_SHADER, `
         attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
-        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize;
+        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha;
         varying vec3 vNormal; varying vec3 vColor;
         void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
       `);
       const fragment = shader(gl.FRAGMENT_SHADER, `
-        precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints;
+        precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha;
         void main(){
           vec3 n=normalize(vNormal); if(!gl_FrontFacing)n=-n;
           vec3 light=normalize(vec3(-0.35,0.72,0.62));
           float diffuse=max(dot(n,light),0.0);
           float shade=0.73+0.27*diffuse;
           if(uRoundPoints>0.5){ vec2 q=gl_PointCoord-vec2(0.5); if(dot(q,q)>0.25) discard; }
-          gl_FragColor=vec4(vColor*shade,1.0);
+          gl_FragColor=vec4(vColor*shade,uAlpha);
         }
       `);
       program = gl.createProgram();
@@ -58,10 +58,12 @@ const SkeletonFitGL = (() => {
       attribs = { position: gl.getAttribLocation(program, 'aPosition'), normal: gl.getAttribLocation(program, 'aNormal'), color: gl.getAttribLocation(program, 'aColor') };
       uniform = {
         mvp: gl.getUniformLocation(program, 'uMvp'), model: gl.getUniformLocation(program, 'uModel'),
-        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints')
+        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints'), alpha: gl.getUniformLocation(program, 'uAlpha')
       };
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0.965, 0.976, 0.986, 1);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       createGroundGrid();
@@ -174,6 +176,7 @@ const SkeletonFitGL = (() => {
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(body.id === selectedId ? [1, 1, 1] : [0.79, 0.84, 0.88]));
+        gl.uniform1f(uniform.alpha, 1);
         gl.uniform1f(uniform.pointSize, body.id === selectedId ? 9 : 7);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.buffers.position, body.buffers.normal, body.buffers.color);
@@ -198,6 +201,7 @@ const SkeletonFitGL = (() => {
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));
+        gl.uniform1f(uniform.alpha, statue.opacity);
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(statue.buffers.position, statue.buffers.normal, statue.buffers.color);
