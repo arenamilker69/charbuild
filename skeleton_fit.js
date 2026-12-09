@@ -156,6 +156,9 @@ function parseGLB(arrayBuffer) {
   function accessorData(accIdx) {
     const acc = gltf.accessors[accIdx];
     if (!acc) throw new Error(`GLB accessor ${accIdx} not found.`);
+    if (acc.bufferView === undefined) {
+      throw new Error(`GLB accessor ${accIdx} has no bufferView (sparse/uninitialized accessor).`);
+    }
     const view = gltf.bufferViews ? gltf.bufferViews[acc.bufferView] : undefined;
     if (!view) throw new Error(`GLB bufferView ${acc.bufferView} not found.`);
     if (!gltf.buffers || !gltf.buffers[view.buffer]) {
