@@ -25,9 +25,65 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         if path == '/api/skeleton-files':
             self._send_json(200, {'writable': True})
             return
+        if path == '/api/user-statues':
+            self._send_json(200, self._list_user_statues())
+            return
         if path == '/':
             self.path = '/skeleton_fit.html'
         super().do_GET()
+
+    def _list_user_statues(self):
+        """Scan statues/ for .obj files and return a list of statue specs.
+
+        Each spec: {key, file, label, culture, era, gender, height_m, spawn_scale,
+        source, sourceUrl}
+        Optional sidecar: <name>.meta.json next to <name>.obj with any of the
+        above fields. Without a sidecar we guess from the filename.
+        """
+        statues_dir = os.path.join(ROOT, 'statues')
+        specs = []
+        if not os.path.isdir(statues_dir):
+            return specs
+        seen = set()
+        for entry in sorted(os.listdir(statues_dir)):
+            lower = entry.lower()
+            if not (lower.endswith('.obj') or lower.endswith('.glb')):
+                continue
+            name = entry.rsplit('.', 1)[0]  # strip extension
+            key = 'user_' + name
+            if key in seen:
+                continue
+            seen.add(key)
+            ext = entry.rsplit('.', 1)[1].lower()
+            spec = {
+                'key': key,
+                'file': entry,
+                'label': name.replace('_', ' ').title(),
+                'culture': 'custom',
+                'era': 'user upload',
+                'gender': 'unknown',
+                'description': f'User-added statue: {entry}',
+                'source': 'custom / user upload',
+                'sourceUrl': '',
+                'height_m': 1.7,
+                'spawn_scale': 1.0,
+            }
+            # Optional sidecar metadata: name.meta.json
+            sidecar = os.path.join(statues_dir, name + '.meta.json')
+            if os.path.isfile(sidecar):
+                try:
+                    with open(sidecar, 'r', encoding='utf-8') as f:
+                        meta = json.load(f)
+                    if isinstance(meta, dict):
+                        for field in ('label', 'culture', 'era', 'gender',
+                                      'description', 'source', 'sourceUrl',
+                                      'height_m', 'spawn_scale'):
+                            if field in meta and meta[field] is not None:
+                                spec[field] = meta[field]
+                except Exception:
+                    pass  # keep defaults if sidecar is broken
+            specs.append(spec)
+        return specs
 
     def do_POST(self):
         if self.path.split('?', 1)[0] != '/api/skeleton-files':

@@ -1,8 +1,11 @@
 'use strict';
 
 const SkeletonFitGL = (() => {
-  const { identity, multiply, translate, rotateX, rotateY, projectionMatrix, viewMatrix } = SkeletonFitCamera;
+  const { identity, multiply, translate, rotateX, rotateY, rotateZ, projectionMatrix, viewMatrix } = SkeletonFitCamera;
   const { updateGroundHeight, packGeometry, jointMarkerPoints } = SkeletonFitRig;
+  const STATUE_TINT = [0.95, 0.92, 0.88];
+  const STATUE_COLOR = [0.84, 0.60, 0.42];
+  const scaleMatrix3 = (sx, sy, sz) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -102,7 +105,53 @@ const SkeletonFitGL = (() => {
         gl.deleteBuffer(body.markerBuffers.position); gl.deleteBuffer(body.markerBuffers.normal); gl.deleteBuffer(body.markerBuffers.color);
       }
     }
-    function draw(bodies, selectedId, showJoints, camera) {
+    function uploadStatue(statue) {
+      // Center vertices in the GPU position buffer so rotation/scale
+      // naturally pivots around the object's geometric center. The source
+      // vertex arrays are not modified.
+      const ctr = statue.center || [0, 0, 0];
+      let vertexCount = 0;
+      for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
+      const positions = new Float32Array(vertexCount * 3);
+      const normals = new Float32Array(vertexCount * 3);
+      const colors = new Float32Array(vertexCount * 3);
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      let cursor = 0;
+      for (const obj of statue.meshes) {
+        const vertices = obj.vertices;
+        for (const face of obj.faces) {
+          const q = face.map(index => vertices[index]);
+          const a = q[0], b = q[1], cc = q[2];
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+          const vx = cc[0] - a[0], vy = cc[1] - a[1], vz = cc[2] - a[2];
+          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const length = Math.hypot(nx, ny, nz) || 1;
+          nx /= length; ny /= length; nz /= length;
+          for (const p of q) {
+            positions[cursor] = p[0] - ctr[0]; normals[cursor] = nx; colors[cursor++] = STATUE_COLOR[0];
+            positions[cursor] = p[1] - ctr[1]; normals[cursor] = ny; colors[cursor++] = STATUE_COLOR[1];
+            positions[cursor] = p[2] - ctr[2]; normals[cursor] = nz; colors[cursor++] = STATUE_COLOR[2];
+            for (let axis = 0; axis < 3; axis++) {
+              min[axis] = Math.min(min[axis], p[axis] - ctr[axis]); max[axis] = Math.max(max[axis], p[axis] - ctr[axis]);
+            }
+          }
+        }
+      }
+      if (!statue.buffers) statue.buffers = { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() };
+      for (const [name, data] of [['position', positions], ['normal', normals], ['color', colors]]) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, statue.buffers[name]);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      }
+      statue.meshBounds = { min, max };
+      updateGroundHeight(statue);
+      statue.drawCount = vertexCount;
+    }
+    function disposeStatue(statue) {
+      if (!gl || !statue.buffers) return;
+      gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
+      statue.buffers = null;
+    }
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -136,9 +185,28 @@ const SkeletonFitGL = (() => {
           gl.drawArrays(gl.POINTS, 0, body.markerCount);
         }
       }
+      for (const statue of statues) {
+        if (!statue.drawCount) continue;
+        // Vertices are already centered in the buffer (uploadStatue
+        // subtracts the object center), so rotation/scale naturally
+        // pivots around the object's geometric center. Model matrix is
+        // just: world position × rotation × scale.
+        let model = scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ);   // S
+        model = multiply(rotateX(statue.rotX * Math.PI / 180), model);           // Rx * S
+        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);           // Ry * Rx * S
+        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);           // Rz * Ry * Rx * S
+        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model);  // Tw * Rz * Ry * Rx * S
+        gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
+        gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
+        gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(statue.buffers.position, statue.buffers.normal, statue.buffers.color);
+        gl.drawArrays(gl.TRIANGLES, 0, statue.drawCount);
+      }
     }
 
-    return { init, uploadBody, disposeBody, draw };
+    return { init, uploadBody, uploadStatue, disposeBody, disposeStatue, draw };
   }
 
   return { createRenderer };
