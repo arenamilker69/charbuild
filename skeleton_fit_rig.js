@@ -51,14 +51,20 @@ const SkeletonFitRig = (() => {
     for (const x of [box.min[0], box.max[0]]) for (const y of [box.min[1], box.max[1]]) for (const z of [box.min[2], box.max[2]]) points.push([x, y, z]);
     return points;
   }
+  function eulerDegrees(body) {
+    // Bodies use tilt/yaw; statues use rotX/rotY. Accept either naming.
+    const rx = Number.isFinite(body.rotX) ? body.rotX : (Number.isFinite(body.tilt) ? body.tilt : 0);
+    const ry = Number.isFinite(body.rotY) ? body.rotY : (Number.isFinite(body.yaw) ? body.yaw : 0);
+    return [rx, ry, 0];
+  }
   function updateGroundHeight(body) {
     if (!body.meshBounds) return;
-    const floor = Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], [body.tilt, body.yaw, 0])[1]));
+    const floor = Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
     body.worldY = -floor;
   }
   function worldBounds(body) {
     const points = localBoxCorners(body.meshBounds).map(p => {
-      const q = rotatePoint(p, [0, 0, 0], [body.tilt, body.yaw, 0]);
+      const q = rotatePoint(p, [0, 0, 0], eulerDegrees(body));
       return [q[0] + body.worldX, q[1] + body.worldY, q[2] + body.worldZ];
     });
     const min = [0, 1, 2].map(i => Math.min(...points.map(p => p[i])));
@@ -345,7 +351,8 @@ const SkeletonFitRig = (() => {
   }
 
   function localRay(body, ray) {
-    const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
+    const [rx, ry, rz] = eulerDegrees(body);
+    const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -ry, 0]), [0, 0, 0], [-rx, 0, 0]);
     return { eye: undo(ray.eye.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i])), dir: undo(ray.dir) };
   }
   function rayBox(ray, box, maximum) {
@@ -390,6 +397,33 @@ const SkeletonFitRig = (() => {
     }
     return best;
   }
+  function surfaceGapBetween(a, b) {
+    // Nearest vertex-to-vertex distance between two meshes' pickable pieces,
+    // using a spatial bucket so it stays fast for high-poly scans.
+    const cellSize = 0.05;
+    const buckets = new Map();
+    const bucket = (p) => {
+      const k = `${Math.floor(p[0] / cellSize)},${Math.floor(p[1] / cellSize)},${Math.floor(p[2] / cellSize)}`;
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(p);
+    };
+    for (const mesh of b.pickMeshes) for (const p of mesh.vertices) bucket(p);
+    let best = Infinity;
+    const check = (p) => {
+      const cx = Math.floor(p[0] / cellSize), cy = Math.floor(p[1] / cellSize), cz = Math.floor(p[2] / cellSize);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const candidates = buckets.get(`${cx + dx},${cy + dy},${cz + dz}`);
+        if (!candidates) continue;
+        for (const q of candidates) {
+          const x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
+          const d = Math.sqrt(x * x + y * y + z * z);
+          if (d < best) best = d;
+        }
+      }
+    };
+    for (const mesh of a.pickMeshes) for (const p of mesh.vertices) check(p);
+    return best;
+  }
 
   return {
     JOINT_NAMES, JOINT_MARKERS, COLORS,
@@ -398,6 +432,6 @@ const SkeletonFitRig = (() => {
     closestSurfaceMidpoint, buildPivots, transformBonePoint, posedBonePoint,
     packGeometry, jointMarkerPoints, resetPose, applyPosePreset,
     transformLocalToWorld, targetLocalPoint, limbReach, targetRadius,
-    evaluateReach, serializeOBJ, buildFitJson, hitRay
+    evaluateReach, serializeOBJ, buildFitJson, hitRay, surfaceGapBetween
   };
 })();

@@ -1,0 +1,159 @@
+# Adding Your Own Statues — Caveman Manual
+
+## The short version
+
+1. Put your statue `.obj` file inside the folder `statues/user/`.
+2. (Optional) Put a matching `.meta.json` sidecar file next to it to give it a name.
+3. Refresh `skeleton_fit.html` in your browser.
+4. Your statue shows up in the **Add statue** dropdown. Click **Spawn** to place it.
+
+That's it. No code. No restarting the server.
+
+---
+
+## Step by step
+
+### 1. Get your statue file
+
+You need a Wavefront OBJ file. It must end in `.obj`.
+
+Good sources:
+- Scan the World (scan-the-world.org)
+- MyMiniFactory, Cults3D, Thingiverse
+- Museum websites (British Museum, Louvre, etc. — check their 3D download sections)
+- Anything you scanned or made yourself
+
+If you only have `.stl` or `.ply`, convert it to `.obj` first. Any converter works (Blender, MeshLab, online converters). The viewer reads OBJ.
+
+### 2. Name it something sensible
+
+The file name becomes the statue's name in the dropdown.
+
+Examples:
+- `venus_de_milo.obj` → shows as "Venus De Milo"
+- `david.obj` → shows as "David"
+- `my_scan_01.obj` → shows as "My Scan 01"
+
+Use letters, numbers, underscores, and hyphens. Avoid spaces and weird characters.
+
+### 3. (Optional) Add a sidecar info file
+
+If you want a proper label, culture, era, and gender instead of guessed values, create a sidecar file with the **same name** plus `.meta.json`.
+
+Example: your statue is `venus_de_milo.obj`. Create `venus_de_milo.meta.json` next to it:
+
+```json
+{
+  "label": "Venus de Milo",
+  "culture": "Greek",
+  "era": "2nd century BCE",
+  "gender": "female",
+  "description": "Aphrodite of Milos. Missing arms. Full body.",
+  "source": "Scan the World / Louvre",
+  "sourceUrl": "https://example.com/venus",
+  "height_m": 2.0,
+  "spawn_scale": 1.0
+}
+```
+
+Fields you can use (all optional):
+
+| Field | What it does | Example |
+|-------|--------------|---------|
+| `label` | Name shown in dropdown | "Venus de Milo" |
+| `culture` | Culture shown in dropdown | "Greek" |
+| `era` | Time period shown in dropdown | "2nd century BCE" |
+| `gender` | male / female / unknown | "female" |
+| `description` | Extra info (shown in README only) | "Missing arms" |
+| `source` | Where it came from | "Scan the World" |
+| `sourceUrl` | Link to source page | "https://..." |
+| `height_m` | Real height in metres (for reference) | 2.04 |
+| `spawn_scale` | How big it spawns (1.0 = file's natural size) | 1.0 |
+
+**Auto-scaling:** Every statue auto-scales to ~1.7 m tall at spawn
+(skeleton size), regardless of what units the file uses. If your OBJ is
+in millimetres (e.g. a 1307-unit-tall statue), the program detects that,
+converts to metres, and scales it down so it stands beside the skeleton
+instead of towering over it like a mountain. You can still resize it
+afterwards with the Scale X/Y/Z controls.
+
+If you skip the sidecar, the program guesses:
+- Label = file name (underscores → spaces)
+- Culture = "custom"
+- Era = "user upload"
+- Gender = "unknown"
+- Spawn scale = auto-computed to make the statue ~1.7 m tall
+
+### 4. Drop it in the folder
+
+Put the `.obj` (and optional `.meta.json`) directly into `statues/`:
+
+```
+charbuild/
+└── statues/
+    ├── venus_de_milo.obj
+    ├── venus_de_milo.meta.json
+    ├── david.obj
+    └── my_cool_scan.obj
+```
+
+### 5. Refresh the page
+
+Open or refresh `skeleton_fit.html`. Your statue now appears in the **Add statue** dropdown at the bottom of the list.
+
+Click **Spawn** → it appears in the 3D view beside the skeleton, already scaled to ~1.7 m tall.
+
+### 6. Move, rotate, resize it
+
+Use the controls under **Statues in scene**:
+- World X / Y / Z — move it left-right, up-down, forward-back (metres)
+- Rotate X / Y / Z — spin it on each axis (degrees)
+- Scale X / Y / Z — stretch or squash it on each axis (×)
+
+Use **Fit all bodies** to reframe the camera so both skeleton and statue are in view.
+
+Use **Skeleton vs statue** → pick a skeleton and your statue → **Measure nearest surface gap** to see how close they are (metres). That's your skeleton-to-statue comparison.
+
+---
+
+## Rules / what works
+
+| Needs | Yes / No |
+|-------|----------|
+| `.obj` file | Yes (required) |
+| `.mtl` material file | No (ignored — statues draw in a flat stone color) |
+| Textures / images | No (ignored) |
+| `.stl` or `.ply` directly | No — convert to `.obj` first |
+| Sidecar `.meta.json` | No (optional) |
+| Restarting the server | No — just refresh the page |
+| Internet after loading | No — files are read from your local folder |
+
+---
+
+## Troubleshooting
+
+**My statue doesn't appear in the dropdown**
+- Did you put it in `statues/user/`? (Not `statues/` directly.)
+- Does it end in `.obj`?
+- Did you refresh the page after adding it?
+- Check the browser console (F12 → Console) for red errors.
+
+**My statue is huge / tiny / invisible**
+- It spawns at its file's natural size (scale 1.0). Use the **Scale X/Y/Z** controls to resize it.
+- If it's behind or off-screen, click **Fit all bodies**.
+- If it's pure white / invisible, check you're using an OBJ with actual vertex data (`v ` lines) and triangle faces (`f` lines).
+
+**The sidecar JSON didn't take effect**
+- Is the file named exactly `<statue>.meta.json` (same as the `.obj`)?
+- Is it valid JSON? (No trailing commas, quotes around keys and strings.)
+- Did you refresh the page?
+
+---
+
+## Where statues live
+
+Your statues: `statues/*.obj` (+ optional `*.meta.json`)
+
+Drop as many `.obj` files as you want directly into `statues/`. Each one
+auto-appears in the dropdown after a page refresh. The program reads them
+via `GET /api/user-statues` from the local server.

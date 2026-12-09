@@ -17,11 +17,95 @@ const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
 let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false, serverWritable = false;
+let statues = [], selectedStatueId = null, statueIndex = [], statuesLoaded = false;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const STATUE_TINT = [0.88, 0.86, 0.84];
+const scaleMatrix = s => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 
-const draw = () => renderer.draw(bodies, selectedId, $('showJoints').checked, camera);
+const draw = () => renderer.draw(bodies, statues, selectedId, selectedStatueId, $('showJoints').checked, camera);
 const uploadBody = body => renderer.uploadBody(body, $('jointSelect').value);
+const uploadStatue = statue => renderer.uploadStatue(statue);
 const disposeBody = body => renderer.disposeBody(body);
+const disposeStatue = statue => renderer.disposeStatue(statue);
+
+function boundsOf(vertices) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const p of vertices) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
+  return { min, max };
+}
+
+function createStatue(spec, objText) {
+  // Regular OBJ files from the wild usually start with 'v' lines and have no
+  // 'o' (object) header. parseOBJ() requires an 'o' line before vertices, so
+  // prepend one if missing.
+  let hasObjectLine = false;
+  for (const raw of objText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const part = line.split(/\s+/);
+    if (part[0] === 'o') { hasObjectLine = true; break; }
+    if (part[0] === 'v') break; // hit a vertex before any object header
+  }
+  if (!hasObjectLine) {
+    objText = `o ${spec.label.replace(/\s+/g, '_')}\n` + objText;
+  }
+  const parsed = SkeletonFitGeometry.parseOBJ(objText);
+  if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
+  const mesh = parsed.objects[0];
+  mesh.category = 'statue';
+
+  // Auto unit detection + normalize to 1.7 m (skeleton size).
+  // Raw OBJ exports are often in millimetres; convert vertices to metres
+  // so the scene (metres) and the model-matrix scale agree.
+  const box = boundsOf(mesh.vertices);
+  const rawHeight = box.max[1] - box.min[1];
+  let unitScale = 1;
+  if (rawHeight > 100) unitScale = 0.001; // millimetres -> metres
+
+  // Convert vertices to metres in place so uploadStatue() uploads metre
+  // values and the model-matrix scale brings them to ~1.7 m in scene.
+  for (const v of mesh.vertices) {
+    v[0] *= unitScale;
+    v[1] *= unitScale;
+    v[2] *= unitScale;
+  }
+
+  // Recompute bounds now in metres.
+  mesh.box = boundsOf(mesh.vertices);
+  const heightM = mesh.box.max[1] - mesh.box.min[1];
+  const spawnScale = heightM > 0 ? 1.7 / heightM : 1;
+
+  // Object center in metres, used so rotation pivots around the middle
+  // of the actual scan instead of the origin (0,0,0).
+  const center = [
+    (mesh.box.min[0] + mesh.box.max[0]) / 2,
+    (mesh.box.min[1] + mesh.box.max[1]) / 2,
+    (mesh.box.min[2] + mesh.box.max[2]) / 2,
+  ];
+
+  // Remember the computed scale on the spec so addStatue() applies it and
+  // the UI shows the right number.
+  spec.spawnScale = spawnScale;
+  spec.height_m = spec.height_m || heightM;
+
+  return {
+    id: idCounter++, key: spec.key, label: spec.label, culture: spec.culture, era: spec.era,
+    gender: spec.gender, source: spec.source, sourceUrl: spec.sourceUrl, height_m: spec.height_m,
+    file: spec.file, spawnScale: spawnScale,
+    meshes: [mesh],
+    worldX: 0, worldY: 0, worldZ: 0,
+    rotX: 0, rotY: 0, rotZ: 0,
+    scaleX: spawnScale, scaleY: spawnScale, scaleZ: spawnScale,
+    center,
+    uniformScale: true,
+    opacity: 1,
+    buffers: null, drawCount: 0, meshBounds: null,
+    pickMeshes: [{ name: mesh.name, vertices: mesh.vertices, faces: mesh.faces, box: mesh.box }]
+  };
+}
+
+function statueById(id) { return statues.find(statue => statue.id === id) || null; }
+function selectedStatue() { return statueById(selectedStatueId) || null; }
 const keyController = SkeletonFitCamera.createKeyController(camera, {
   onToggle: () => toggleFreecamMode(),
   onDraw: draw
@@ -46,7 +130,6 @@ function createFitBody(sex, height) {
   return body;
 }
 async function loadSource(sex) {
-  if (sourceCache[sex]) return sourceCache[sex];
   const [objResponse, jsonResponse] = await Promise.all([
     fetch(`standard_blue_${sex}.obj`), fetch(`standard_blue_${sex}.json`)
   ]);
@@ -160,8 +243,9 @@ function toggleFreecamMode() {
   draw();
 }
 function fitAllBodies() {
-  if (!bodies.length) return;
-  SkeletonFitCamera.fitBounds(camera, bodies.map(worldBounds), canvas.clientWidth / Math.max(1, canvas.clientHeight));
+  if (!bodies.length && !statues.length) return;
+  const boxes = [...bodies.map(worldBounds), ...statues.map(worldBounds)];
+  SkeletonFitCamera.fitBounds(camera, boxes, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   updateCameraUI();
   draw();
 }
@@ -196,6 +280,7 @@ function renderBodyList() {
   $('downloadJson').disabled = !bodies.length;
   $('spawnBody').disabled = bodies.length >= MAX_BODIES;
   $('reachTargetBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
+  $('cmpBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
   if (bodies.length && !bodies.some(body => String(body.id) === $('reachTargetBody').value)) $('reachTargetBody').value = String(bodies[0].id);
 }
 function selectBody(id) { selectedId = id; renderBodyList(); syncSelectedControls(); draw(); }
@@ -208,6 +293,172 @@ function removeBody(id) {
   if (selectedId === id) selectedId = bodies[0]?.id ?? null;
   renderBodyList(); syncSelectedControls(); updateTargets(); draw();
 }
+function renderStatueOptions() {
+  const select = $('statuePick');
+  select.replaceChildren(...statueIndex.map(spec => new Option(`${spec.label} (${spec.culture}, ${spec.era}) · ${spec.gender}`, spec.key)));
+}
+
+async function loadStatueIndex() {
+  if (statuesLoaded) return statueIndex;
+  statueIndex = [];
+
+  // Auto-index any statues the user dropped into statues/ (plain .obj files
+  // directly in the statues folder).
+  try {
+    const resp = await fetch('/api/user-statues');
+    if (resp.ok) {
+      const specs = await resp.json();
+      if (Array.isArray(specs)) {
+        for (const s of specs) {
+          // API returns plain filenames like 'Athena.obj'; viewer fetches
+          // 'statues/' + file, so no prefixing needed here.
+          if (!statueIndex.find(existing => existing.key === s.key)) {
+            statueIndex.push(s);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // Statues are optional; don't block the whole app if the endpoint
+    // isn't available (e.g. opening the HTML file directly).
+    console.warn('Could not load statues:', error);
+  }
+
+  statuesLoaded = true;
+  renderStatueOptions();
+  return statueIndex;
+}
+
+async function addStatue(key) {
+  const spec = statueIndex.find(spec => spec.key === key);
+  if (!spec) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = 'Unknown statue.'; return; }
+  $('headerStatus').textContent = `Loading ${spec.label} scan…`;
+  try {
+    const response = await fetch(`statues/${spec.file}`);
+    if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
+    const objText = await response.text();
+    const statue = createStatue(spec, objText);
+    // Spawn at natural scale beside the skeleton so it is immediately visible.
+    // Camera looks toward -Z, so offset in X keeps the statue inside the frustum.
+    const s = spec.spawnScale ?? spec.spawn_scale ?? 1;
+    statue.scaleX = s; statue.scaleY = s; statue.scaleZ = s;
+    statue.worldX = 1.0 + statues.length * 1.8;
+    // Vertices are centered in the buffer (uploadStatue subtracts center),
+    // so worldY = center height puts the statue's base on the ground.
+    statue.worldY = statue.center ? statue.center[1] : 0;
+    statue.worldZ = 0;
+    statue.rotX = 0; statue.rotY = 0; statue.rotZ = 0;
+    uploadStatue(statue);
+    statues.push(statue);
+    selectedStatueId = statue.id;
+    renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+    // Frame both skeleton and statue so the new scan is immediately visible.
+    fitAllBodies();
+    $('headerStatus').textContent = `${statues.length} statue${statues.length === 1 ? '' : 's'} in scene`;
+  } catch (error) {
+    $('headerStatus').textContent = `Statue load failed: ${error.message}`;
+    $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message;
+    console.error('addStatue failed:', error);
+  }
+}
+
+function selectStatue(id) {
+  selectedStatueId = id;
+  renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+}
+
+function removeStatue(id) {
+  const statue = statueById(id);
+  if (!statue) return;
+  disposeStatue(statue);
+  statues = statues.filter(item => item.id !== id);
+  if (selectedStatueId === id) selectedStatueId = statues[0]?.id ?? null;
+  renderStatueList(); syncStatueControls(); draw(); updateSceneLabel();
+}
+
+function renderStatueList() {
+  $('statueCount').textContent = statues.length;
+  $('statueList').innerHTML = '';
+  for (const statue of statues) {
+    const card = document.createElement('div');
+    card.className = `body-card${statue.id === selectedStatueId ? ' selected' : ''}`;
+    const pick = document.createElement('button');
+    pick.className = 'body-pick';
+    pick.innerHTML = `<strong>${statue.label}</strong><small>${statue.culture} · ${statue.era} · ${statue.gender} · scan height ${(statue.height_m || 0).toFixed(2)} m</small>`;
+    pick.addEventListener('click', () => selectStatue(statue.id));
+    const remove = document.createElement('button');
+    remove.className = 'body-x'; remove.title = 'Remove this statue'; remove.textContent = '×';
+    remove.addEventListener('click', () => removeStatue(statue.id));
+    card.append(pick, remove); $('statueList').append(card);
+  }
+  $('removeStatue').disabled = !statues.length;
+  const select = $('cmpStatue');
+  select.replaceChildren(...statues.map(statue => new Option(`${statue.label} (statue ${statues.indexOf(statue) + 1})`, String(statue.id))));
+  if (statues.length && !statues.some(statue => String(statue.id) === $('cmpStatue').value)) $('cmpStatue').value = String(statues[0].id);
+}
+
+function syncStatueControls() {
+  const statue = selectedStatue(), disabled = !statue;
+  const uniform = statue && statue.uniformScale;
+  for (const id of ['statueWorldX','statueWorldY','statueWorldZ','statueRotX','statueRotY','statueRotZ','statueScaleX','statueScaleY','statueScaleZ','removeStatue']) $(id).disabled = disabled;
+  $('statueUniformScale').disabled = disabled;
+  $('statueUniformScale').checked = uniform;
+  if (!statue) return;
+  $('statueWorldX').value = statue.worldX.toFixed(2);
+  $('statueWorldY').value = statue.worldY.toFixed(2);
+  $('statueWorldZ').value = statue.worldZ.toFixed(2);
+  $('statueRotX').value = statue.rotX.toFixed(0);
+  $('statueRotY').value = statue.rotY.toFixed(0);
+  $('statueRotZ').value = statue.rotZ.toFixed(0);
+  $('statueScaleX').value = statue.scaleX.toFixed(2);
+  $('statueScaleY').value = statue.scaleY.toFixed(2);
+  $('statueScaleZ').value = statue.scaleZ.toFixed(2);
+  $('statueScaleY').disabled = disabled || uniform;
+  $('statueScaleZ').disabled = disabled || uniform;
+  if (uniform) {
+    $('statueScaleY').value = statue.scaleX.toFixed(2);
+    $('statueScaleZ').value = statue.scaleX.toFixed(2);
+  }
+  $('statueOpacity').value = statue.opacity.toFixed(2);
+}
+
+function setStatue(field, prop, lo, hi) {
+  const statue = selectedStatue(); if (!statue) return;
+  statue[prop] = clamp(Number($(field).value) || 0, lo, hi);
+  // When uniform scale is on, changing Scale X locks Y and Z together.
+  if (statue.uniformScale && field === 'statueScaleX') {
+    statue.scaleY = statue.scaleX;
+    statue.scaleZ = statue.scaleX;
+  }
+  uploadStatue(statue);
+  renderStatueList(); updateSceneLabel(); syncStatueControls(); draw();
+}
+
+function setStatueOpacity() {
+  const statue = selectedStatue(); if (!statue) return;
+  statue.opacity = clamp(Number($('statueOpacity').value) || 1, 0, 1);
+  draw();
+}
+
+async function measureGap() {
+  const body = selectedBody();
+  const statue = selectedStatue();
+  if (!body || !statue) { $('cmpResult').textContent = 'Select a skeleton and a statue first.'; return; }
+  $('cmpResult').textContent = 'Measuring surface gap…';
+  try {
+    const gap = await Promise.resolve(SkeletonFitRig.surfaceGapBetween(body, statue));
+    const bodyHeight = body.meshBounds ? body.meshBounds.max[1] - body.meshBounds.min[1] : 0;
+    const statueHeight = statue.meshBounds ? (statue.meshBounds.max[1] - statue.meshBounds.min[1]) * statue.scaleY : 0;
+    const result = $('cmpResult');
+    result.className = 'status';
+    result.innerHTML = `<strong>Nearest surface gap: ${gap.toFixed(3)} m</strong><br>` +
+      `Skeleton height: ${bodyHeight.toFixed(2)} m · statue height: ${statueHeight.toFixed(2)} m · ` +
+      `gap is ${(gap / Math.max(bodyHeight, 0.001) * 100).toFixed(1)}% of skeleton height`;
+  } catch (error) {
+    $('cmpResult').className = 'status error'; $('cmpResult').textContent = error.message;
+  }
+}
+
 async function addBody(sex, height, arranged = true) {
   if (bodies.length >= MAX_BODIES) return;
   $('headerStatus').textContent = `Loading ${sex} source mesh…`;
@@ -267,8 +518,15 @@ function syncSelectedControls() {
   syncJointSliders(); syncBoneControls(); updateSceneLabel();
 }
 function updateSceneLabel() {
-  $('sceneLabel').textContent = `${bodies.length} ${bodies.length === 1 ? 'skeleton' : 'skeletons'} · ${bodies.reduce((n, b) => n + b.meshes.length, 0)} bone meshes`;
-  $('sceneSub').textContent = selectedBody() ? `Selected: ${selectedBody().sex} · ${selectedBody().height.toFixed(2)} m · actual source geometry` : 'Spawn a body to start a comparison';
+  const bits = [];
+  if (bodies.length) bits.push(`${bodies.length} ${bodies.length === 1 ? 'skeleton' : 'skeletons'}`);
+  if (statues.length) bits.push(`${statues.length} ${statues.length === 1 ? 'statue' : 'statues'}`);
+  $('sceneLabel').textContent = `${bits.join(' · ')} · ${bodies.reduce((n, b) => n + b.meshes.length, 0) + statues.reduce((n, s) => n + s.meshes.length, 0)} meshes`;
+  const sel = selectedBody() || selectedStatue();
+  if (sel) {
+    const kind = sel.key ? 'statue' : 'skeleton';
+    $('sceneSub').textContent = `Selected: ${sel.label || sel.sex} · ${kind} · ${(sel.height_m || sel.height).toFixed(2)} m`;
+  } else $('sceneSub').textContent = bodies.length || statues.length ? 'Click a mesh or list entry to select' : 'Spawn a body or statue to start a comparison';
 }
 function updateFitSummary() {
   const body = selectedBody();
@@ -348,7 +606,6 @@ function checkReach() {
 }
 async function loadScene(raw) {
   const next = await parseScenePayload(raw, loadSource, sourceCache, createFitBody, uploadBody, disposeBody);
-  if (next.updatedTemplates) SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
   bodies.forEach(disposeBody);
   bodies = next.bodies;
   selectedId = next.selectedId;
@@ -365,6 +622,27 @@ function setWorld(field, prop, lo, hi) {
 }
 function bindUI() {
   $('spawnBody').addEventListener('click', () => addBody($('spawnSex').value, Number($('spawnHeight').value)));
+  $('spawnStatue').addEventListener('click', async () => {
+    try { await loadStatueIndex(); await addStatue($('statuePick').value); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message; }
+  });
+  $('statueWorldX').addEventListener('change', () => setStatue('statueWorldX', 'worldX', -10, 10));
+  $('statueWorldY').addEventListener('change', () => setStatue('statueWorldY', 'worldY', -10, 10));
+  $('statueWorldZ').addEventListener('change', () => setStatue('statueWorldZ', 'worldZ', -10, 10));
+  $('statueRotX').addEventListener('change', () => setStatue('statueRotX', 'rotX', -180, 180));
+  $('statueRotY').addEventListener('change', () => setStatue('statueRotY', 'rotY', -180, 180));
+  $('statueRotZ').addEventListener('change', () => setStatue('statueRotZ', 'rotZ', -180, 180));
+  $('statueScaleX').addEventListener('change', () => setStatue('statueScaleX', 'scaleX', 0.01, 20));
+  $('statueScaleY').addEventListener('change', () => setStatue('statueScaleY', 'scaleY', 0.01, 20));
+  $('statueScaleZ').addEventListener('change', () => setStatue('statueScaleZ', 'scaleZ', 0.01, 20));
+  $('statueUniformScale').addEventListener('change', () => {
+    const statue = selectedStatue(); if (!statue) return;
+    statue.uniformScale = $('statueUniformScale').checked;
+    syncStatueControls();
+    draw();
+  });
+  $('statueOpacity').addEventListener('input', setStatueOpacity);
+  $('removeStatue').addEventListener('click', () => { if (selectedStatue()) removeStatue(selectedStatueId); });
+  $('measureGap').addEventListener('click', measureGap);
   $('removeBody').addEventListener('click', () => { if (selectedBody()) removeBody(selectedId); });
   $('arrangeBodies').addEventListener('click', arrangeBodies);
   $('bodyHeight').addEventListener('change', () => changeHeight(Number($('bodyHeight').value)));
@@ -440,6 +718,10 @@ function bindUI() {
       else if (!drag.moved && !selectMarkerAt(event.clientX, event.clientY)) {
         const hit = hitBone(event.clientX, event.clientY);
         if (hit) setBoneSelection(hit.body, [hit.name], drag.additive, drag.additive);
+        else if (!drag.additive) {
+          const statueHit = hitRay(statues, SkeletonFitCamera.screenRay(event.clientX, event.clientY, canvas.getBoundingClientRect()));
+          if (statueHit) selectStatue(statueHit.body.id);
+        }
       }
     }
     drag = null;
@@ -472,14 +754,11 @@ async function start() {
   try {
     renderer.init();
     await Promise.all([loadSource('male'), loadSource('female')]);
-    try {
-      const stored = SkeletonFitTemplates.loadTemplatesFromStorage(localStorage, sourceCache);
-      if (stored) for (const [sex, spec] of Object.entries(stored)) SkeletonFitTemplates.applyTemplateToSource(sourceCache[sex], spec.offsets, spec.symmetry);
-    } catch (_) {}
     fetch('api/skeleton-files').then(r => r.ok ? r.json() : null).then(info => {
       if (info?.writable) { serverWritable = true; templateUI.syncTemplateControls(); }
     }).catch(() => {});
     $('headerStatus').textContent = 'Both source skeletons ready';
+    try { await loadStatueIndex(); renderStatueList(); syncStatueControls(); } catch (error) { $('fitStatus').className = 'status error'; $('fitStatus').textContent = 'Could not load statue index: ' + error.message; }
     await addBody('male', 1.722, false);
     camera.start = [camera.yaw, camera.pitch, camera.distance, camera.target[0], camera.target[1], camera.target[2]];
     camera.position = SkeletonFitCamera.orbitEye(camera);

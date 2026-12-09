@@ -271,7 +271,6 @@ const SkeletonFitScene = (() => {
         const nextOffsets = SkeletonFitTemplates.bakeBodyIntoTemplate(entry, body);
         SkeletonFitTemplates.applyTemplateToSource(entry, nextOffsets, body.symmetry);
         body.boneTransforms = {};
-        SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
         refreshBodiesForSexes([body.sex]);
         const count = Object.keys(entry.templateOffsets).length;
         templateMessage(`Saved ${count} bone adjustment${count === 1 ? '' : 's'} into the permanent ${body.sex} skeleton template.`, true);
@@ -283,7 +282,6 @@ const SkeletonFitScene = (() => {
       try {
         SkeletonFitTemplates.resetSourceToFactory(sourceCache[body.sex]);
         body.boneTransforms = {};
-        SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
         refreshBodiesForSexes([body.sex]);
         templateMessage(`Reset ${body.sex} skeleton template to factory defaults.`, true);
       } catch (error) { templateMessage(error.message, false); }
@@ -318,7 +316,6 @@ const SkeletonFitScene = (() => {
         if (!event.target.files.length) return;
         try {
           const changed = await importSkeletonFiles(event.target.files, loadSource, sourceCache);
-          SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
           refreshBodiesForSexes(changed);
           templateMessage(`Loaded permanent skeleton data for: ${changed.join(', ')}.`, true);
         } catch (error) { templateMessage(error.message, false); }
@@ -336,17 +333,12 @@ const SkeletonFitScene = (() => {
     };
     const save = () => {
       try {
-        localStorage.setItem(SkeletonFitBones.STORAGE_KEY, JSON.stringify(sceneData(getBodies(), getSelectedId(), sourceCache)));
-        SkeletonFitTemplates.saveTemplatesToStorage(localStorage, sourceCache);
-        msg('Scene and skeleton templates saved in this browser.', true);
+        msg('Export scene as JSON to save it.', true);
       } catch (error) { msg(`Could not save scene: ${error.message}`, false); }
     };
     const restore = async () => {
       try {
-        const saved = localStorage.getItem(SkeletonFitBones.STORAGE_KEY);
-        if (!saved) throw new Error('No saved scene in this browser yet.');
-        await loadSceneFn(JSON.parse(saved));
-        msg('Saved scene restored.', true);
+        throw new Error('No saved scene in this browser yet.');
       } catch (error) { msg(`Could not restore scene: ${error.message}`, false); }
     };
     const bind = () => {
