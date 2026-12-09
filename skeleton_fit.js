@@ -151,8 +151,17 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   // reliably with this Emscripten binding — we allocate WASM memory,
   // copy the data, and pass the raw pointer instead.
   const initBuffer = (data) => {
+    if (typeof Module._malloc !== 'function') {
+      throw new Error('Draco decoder: Module._malloc is not available (WASM may not have loaded).');
+    }
+    if (!Module.HEAPU8) {
+      throw new Error('Draco decoder: Module.HEAPU8 is not available (WASM memory not initialized).');
+    }
     const buffer = new Module.DecoderBuffer();
     const ptr = Module._malloc(data.length);
+    if (!ptr || ptr === 0) {
+      throw new Error(`Draco decoder: Module._malloc(${data.length}) returned null — out of WASM memory.`);
+    }
     Module.HEAPU8.set(data, ptr);
     buffer.Init(ptr, data.length);
     return {buffer, ptr};
