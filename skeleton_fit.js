@@ -257,41 +257,45 @@ async function parseGLB(arrayBuffer) {
     return new Ctor(bin.buffer, bin.byteOffset + byteOffset, acc.count * compCount);
   }
 
-  // Find the first mesh with geometry (POSITION attribute or Draco extension)
-  let posAcc = null, idxAcc = null, name = 'GLB Statue', dracoExt = null, dracoBv = null;
+  // Find geometry: scan all primitives for Draco compression first,
+  // then fall back to a regular POSITION attribute with a bufferView.
+  let name = 'GLB Statue', dracoExt = null, dracoPrimitive = null;
+  let posAcc = null, idxAcc = null;
 
   for (const m of gltf.meshes || []) {
     if (m.name) name = m.name;
     for (const p of m.primitives || []) {
-      // Check for Draco compression extension
-      if (p.extensions && p.extensions.EXT_mesh_gltf_draco) {
-        dracoExt = p.extensions.EXT_mesh_gltf_draco;
-        // Draco extension has its own attributes mapping
-        if (dracoExt.attributes && dracoExt.attributes.POSITION !== undefined) {
-          posAcc = dracoExt.attributes.POSITION;
-          break;
-        }
-      }
-      // Regular (non-Draco) POSITION attribute
-      if (p.attributes && p.attributes.POSITION !== undefined) {
-        posAcc = p.attributes.POSITION;
-        idxAcc = p.indices !== undefined ? p.indices : null;
+      // Check for Draco compression (both extension names)
+      const draco = p.extensions && (
+        p.extensions.EXT_mesh_gltf_draco ||
+        p.extensions.KHR_draco_mesh_compression
+      );
+      if (draco) {
+        dracoExt = draco;
+        dracoPrimitive = p;
         break;
       }
+      // Remember first regular POSITION attribute as fallback
+      if (posAcc === null && p.attributes && p.attributes.POSITION !== undefined) {
+        posAcc = p.attributes.POSITION;
+        idxAcc = p.indices !== undefined ? p.indices : null;
+      }
     }
-    if (posAcc !== null) break;
+    if (dracoExt) break;
   }
 
-  if (posAcc === null) throw new Error('GLB has no mesh with a POSITION attribute or Draco extension.');
-
-  // Draco-compressed mesh
+  // Draco-compressed mesh (either extension name)
   if (dracoExt) {
-    if (!gltf.bufferViews || !gltf.bufferViews[dracoExt.bufferView]) {
-      throw new Error('Draco extension references missing bufferView.');
+    const bvIndex = dracoExt.bufferView;
+    if (bvIndex == null) {
+      throw new Error('Draco extension has no bufferView reference.');
     }
-    const bv = gltf.bufferViews[dracoExt.bufferView];
+    if (!gltf.bufferViews || !gltf.bufferViews[bvIndex]) {
+      throw new Error(`Draco extension references missing bufferView ${bvIndex}.`);
+    }
+    const bv = gltf.bufferViews[bvIndex];
     if (!gltf.buffers || !gltf.buffers[bv.buffer]) {
-      throw new Error('Draco bufferView references missing buffer.');
+      throw new Error(`Draco bufferView ${bvIndex} references missing buffer ${bv.buffer}.`);
     }
     const byteOffset = bv.byteOffset || 0;
     const bufferViewBytes = new Uint8Array(binBytes.buffer, binBytes.byteOffset + byteOffset, bv.byteLength);
@@ -300,8 +304,12 @@ async function parseGLB(arrayBuffer) {
   }
 
   // Regular (non-Draco) mesh
+  if (posAcc === null) {
+    throw new Error('GLB has no mesh with a POSITION attribute or Draco extension.');
+  }
+
   if (gltf.accessors[posAcc].bufferView == null) {
-    throw new Error('GLB accessor has no bufferView and no Draco extension found.');
+    throw new Error(`GLB accessor ${posAcc} has no bufferView and no Draco compression extension was found. This file may use an unsupported compression format or be corrupted.`);
   }
 
   // Vertex positions
