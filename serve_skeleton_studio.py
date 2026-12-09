@@ -114,8 +114,8 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(500, {'error': str(exc)})
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    host = sys.argv[2] if len(sys.argv) > 2 else '0.0.0.0'
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    host = sys.argv[2] if len(sys.argv) > 2 else '127.0.0.1'
     server = http.server.ThreadingHTTPServer((host, port), SkeletonHandler)
     print(f'Serving Skeleton Studio at http://{host}:{port}/skeleton_fit.html', flush=True)
     server.serve_forever()
