@@ -34,10 +34,10 @@ function boundsOf(vertices) {
   return { min, max };
 }
 
-function createStatue(spec, data, isGlb) {
+async function createStatue(spec, data, isGlb) {
   let mesh;
   if (isGlb) {
-    const parsed = parseGLB(data);
+    const parsed = await parseGLB(data);
     if (!parsed.objects.length) throw new Error(`Statue ${spec.key} contains no geometry.`);
     mesh = parsed.objects[0];
     mesh.category = 'statue';
@@ -114,7 +114,87 @@ function createStatue(spec, data, isGlb) {
 
 // Parse a GLB (binary glTF 2.0) file into the same {objects: [{name, vertices, faces}]}
 // format that parseOBJ() produces, so the rest of the statue pipeline works unchanged.
-function parseGLB(arrayBuffer) {
+// Global Draco decoder module (loaded once on first use)
+let dracoModule = null;
+let dracoLoading = null;
+
+async function getDracoModule() {
+  if (dracoModule) return dracoModule;
+  if (!dracoLoading) {
+    dracoLoading = (async () => {
+      const Module = await DracoDecoderModule({});
+      dracoModule = Module;
+      return Module;
+    })();
+  }
+  return dracoLoading;
+}
+
+// Decode a Draco-compressed mesh from bufferView bytes
+async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
+  const Module = await getDracoModule();
+
+  const decoder = new Module.Decoder();
+  const buffer = new Module.DecoderBuffer();
+  buffer.Init(bufferViewBytes, bufferViewBytes.length);
+
+  const geometry = decoder.DecodeArrayToMesh(buffer);
+  if (!geometry || geometry.ptr === 0) {
+    decoder.destroy(buffer);
+    throw new Error('Draco mesh decode failed.');
+  }
+
+  // Find POSITION attribute
+  const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
+  if (posAttrId < 0) {
+    decoder.destroy(geometry);
+    decoder.destroy(buffer);
+    throw new Error('Draco mesh has no POSITION attribute.');
+  }
+
+  // Read vertex positions
+  const posAttribute = decoder.GetAttribute(geometry, posAttrId);
+  const numPoints = geometry.num_points();
+  const numComp = posAttribute.num_components();
+  const posData = new Float32Array(numPoints * numComp);
+  decoder.GetAttributeFloatForAllPoints(geometry, posAttrId, posData);
+
+  const vertices = [];
+  for (let i = 0; i < posData.length; i += numComp) {
+    vertices.push([posData[i], posData[i + 1], posData[i + 2]]);
+  }
+
+  // Read face indices
+  const faces = [];
+  const numFaces = geometry.num_faces();
+  // Try UInt32 first, then UInt16
+  try {
+    const faceData = new Uint32Array(numFaces * 3);
+    decoder.GetTrianglesUInt32Array(geometry, faceData);
+    for (let i = 0; i < faceData.length; i += 3) {
+      faces.push([faceData[i], faceData[i + 1], faceData[i + 2]]);
+    }
+  } catch (e) {
+    try {
+      const faceData = new Uint16Array(numFaces * 3);
+      decoder.GetTrianglesUInt16Array(geometry, faceData);
+      for (let i = 0; i < faceData.length; i += 3) {
+        faces.push([faceData[i], faceData[i + 1], faceData[i + 2]]);
+      }
+    } catch (e2) {
+      decoder.destroy(geometry);
+      decoder.destroy(buffer);
+      throw new Error('Could not read face indices from Draco mesh.');
+    }
+  }
+
+  decoder.destroy(geometry);
+  decoder.destroy(buffer);
+
+  return {vertices, faces};
+}
+
+async function parseGLB(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   const dv = new DataView(arrayBuffer);
 
@@ -156,8 +236,8 @@ function parseGLB(arrayBuffer) {
   function accessorData(accIdx) {
     const acc = gltf.accessors[accIdx];
     if (!acc) throw new Error(`GLB accessor ${accIdx} not found.`);
-    if (acc.bufferView == null) { // catches undefined and null
-      throw new Error(`GLB accessor ${accIdx} has no bufferView. This file may use Draco mesh compression, external buffer references, or be corrupted. Try converting the statue to .obj format instead.`);
+    if (acc.bufferView == null) {
+      throw new Error(`GLB accessor ${accIdx} has no bufferView. This may be a Draco-compressed mesh that wasn't detected.`);
     }
     const view = gltf.bufferViews ? gltf.bufferViews[acc.bufferView] : undefined;
     if (!view) throw new Error(`GLB bufferView ${acc.bufferView} not found.`);
@@ -177,11 +257,22 @@ function parseGLB(arrayBuffer) {
     return new Ctor(bin.buffer, bin.byteOffset + byteOffset, acc.count * compCount);
   }
 
-  // Find the first mesh with a POSITION attribute
-  let posAcc = null, idxAcc = null, name = 'GLB Statue';
+  // Find the first mesh with geometry (POSITION attribute or Draco extension)
+  let posAcc = null, idxAcc = null, name = 'GLB Statue', dracoExt = null, dracoBv = null;
+
   for (const m of gltf.meshes || []) {
     if (m.name) name = m.name;
     for (const p of m.primitives || []) {
+      // Check for Draco compression extension
+      if (p.extensions && p.extensions.EXT_mesh_gltf_draco) {
+        dracoExt = p.extensions.EXT_mesh_gltf_draco;
+        // Draco extension has its own attributes mapping
+        if (dracoExt.attributes && dracoExt.attributes.POSITION !== undefined) {
+          posAcc = dracoExt.attributes.POSITION;
+          break;
+        }
+      }
+      // Regular (non-Draco) POSITION attribute
       if (p.attributes && p.attributes.POSITION !== undefined) {
         posAcc = p.attributes.POSITION;
         idxAcc = p.indices !== undefined ? p.indices : null;
@@ -190,7 +281,28 @@ function parseGLB(arrayBuffer) {
     }
     if (posAcc !== null) break;
   }
-  if (posAcc === null) throw new Error('GLB has no mesh with a POSITION attribute.');
+
+  if (posAcc === null) throw new Error('GLB has no mesh with a POSITION attribute or Draco extension.');
+
+  // Draco-compressed mesh
+  if (dracoExt) {
+    if (!gltf.bufferViews || !gltf.bufferViews[dracoExt.bufferView]) {
+      throw new Error('Draco extension references missing bufferView.');
+    }
+    const bv = gltf.bufferViews[dracoExt.bufferView];
+    if (!gltf.buffers || !gltf.buffers[bv.buffer]) {
+      throw new Error('Draco bufferView references missing buffer.');
+    }
+    const byteOffset = bv.byteOffset || 0;
+    const bufferViewBytes = new Uint8Array(binBytes.buffer, binBytes.byteOffset + byteOffset, bv.byteLength);
+    const decoded = await decodeDracoMesh(bufferViewBytes, gltf, dracoExt);
+    return {objects: [{name, vertices: decoded.vertices, faces: decoded.faces}]};
+  }
+
+  // Regular (non-Draco) mesh
+  if (gltf.accessors[posAcc].bufferView == null) {
+    throw new Error('GLB accessor has no bufferView and no Draco extension found.');
+  }
 
   // Vertex positions
   const posRaw = accessorData(posAcc);
@@ -451,7 +563,7 @@ async function addStatue(key) {
     const response = await fetch(`statues/${spec.file}`);
     if (!response.ok) throw new Error(`Could not load ${spec.file}.`);
     const data = isGlb ? await response.arrayBuffer() : await response.text();
-    const statue = createStatue(spec, data, isGlb);
+    const statue = await createStatue(spec, data, isGlb);
     // Spawn at natural scale beside the skeleton so it is immediately visible.
     // Camera looks toward -Z, so offset in X keeps the statue inside the frustum.
     const s = spec.spawnScale ?? spec.spawn_scale ?? 1;
