@@ -54,7 +54,6 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
             if key in seen:
                 continue
             seen.add(key)
-            ext = entry.rsplit('.', 1)[1].lower()
             spec = {
                 'key': key,
                 'file': entry,
