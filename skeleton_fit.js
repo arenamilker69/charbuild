@@ -429,7 +429,6 @@ function setStatue(field, prop, lo, hi) {
     statue.scaleY = statue.scaleX;
     statue.scaleZ = statue.scaleX;
   }
-  updateGroundHeight(statue);
   uploadStatue(statue);
   renderStatueList(); updateSceneLabel(); syncStatueControls(); draw();
 }
