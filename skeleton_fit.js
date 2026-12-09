@@ -152,6 +152,13 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   let isPointCloud = false;
   let activeBuffer = buffer;
 
+  console.log('[Draco] DecodeArrayToMesh result:', geometry && {
+    ptr: geometry.ptr,
+    has_num_points: typeof geometry.num_points,
+    has_num_faces: typeof geometry.num_faces,
+    keys: Object.keys(geometry).slice(0, 10)
+  });
+
   if (!geometry || typeof geometry.num_points !== 'function') {
     // Mesh decode failed — try point cloud
     buffer.__destroy__();
@@ -159,10 +166,17 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
     buffer2.Init(bufferViewBytes, bufferViewBytes.length);
     geometry = decoder.DecodeArrayToPointCloud(buffer2);
     activeBuffer = buffer2;
+
+    console.log('[Draco] DecodeArrayToPointCloud result:', geometry && {
+      ptr: geometry.ptr,
+      has_num_points: typeof geometry.num_points,
+      keys: Object.keys(geometry).slice(0, 10)
+    });
+
     if (!geometry || typeof geometry.num_points !== 'function') {
       buffer2.__destroy__();
       decoder.__destroy__();
-      throw new Error('Draco decode returned no usable geometry (not a Mesh or PointCloud).');
+      throw new Error(`Draco decode returned no usable geometry. Mesh result: ${geometry ? 'object' : 'null/undefined'}.`);
     }
     isPointCloud = true;
   }
