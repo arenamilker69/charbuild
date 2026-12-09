@@ -12,6 +12,7 @@ alongside the originals. Handles both regular and Draco-compressed GLBs
 Each output .obj gets a matching .meta.json sidecar with basic metadata.
 """
 
+import DracoPy
 import json
 import os
 import sys
