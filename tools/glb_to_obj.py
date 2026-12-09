@@ -212,7 +212,9 @@ def convert_glb_to_obj(glb_path, obj_path, meta_path):
 
 
 def main():
-    statues_dir = sys.argv[1] if len(sys.argv) > 1 else 'statues'
+    # Default to statues/ next to this script's parent (repo root)
+    default_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'statues')
+    statues_dir = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else default_dir)
 
     if not os.path.isdir(statues_dir):
         print(f'Error: directory not found: {statues_dir}', file=sys.stderr)
