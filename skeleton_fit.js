@@ -156,8 +156,8 @@ function parseGLB(arrayBuffer) {
   function accessorData(accIdx) {
     const acc = gltf.accessors[accIdx];
     if (!acc) throw new Error(`GLB accessor ${accIdx} not found.`);
-    if (acc.bufferView === undefined) {
-      throw new Error(`GLB accessor ${accIdx} has no bufferView (sparse/uninitialized accessor).`);
+    if (acc.bufferView == null) { // catches undefined and null
+      throw new Error(`GLB accessor ${accIdx} has no bufferView. This file may use Draco mesh compression, external buffer references, or be corrupted. Try converting the statue to .obj format instead.`);
     }
     const view = gltf.bufferViews ? gltf.bufferViews[acc.bufferView] : undefined;
     if (!view) throw new Error(`GLB bufferView ${acc.bufferView} not found.`);
