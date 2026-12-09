@@ -1,0 +1,2 @@
+DracoPy==2.2.0
+trimesh==5.2.3
