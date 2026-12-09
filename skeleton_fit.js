@@ -214,7 +214,8 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
     const pcErrorMsg = pcStatus.error_msg ? pcStatus.error_msg() : 'unknown error';
     buffer2.__destroy__();
     decoder.__destroy__();
-    throw new Error(`Draco decode failed. Mesh: ${meshErrorMsg}. Point cloud: ${pcErrorMsg}.`);
+    const firstBytes = Array.from(bufferViewBytes.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+    throw new Error(`Draco decode failed. Mesh: ${meshErrorMsg}. Point cloud: ${pcErrorMsg}. Draco data: ${bufferViewBytes.length} bytes, first16=${firstBytes}.`);
   }
 
   const geometry = pcStatus;
