@@ -146,20 +146,31 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
     }
   };
 
+  // Helper: copy JS bytes into WASM memory and init a DecoderBuffer.
+  // Passing a Uint8Array directly to DecoderBuffer.Init doesn't work
+  // reliably with this Emscripten binding — we allocate WASM memory,
+  // copy the data, and pass the raw pointer instead.
+  const initBuffer = (data) => {
+    const buffer = new Module.DecoderBuffer();
+    const ptr = Module._malloc(data.length);
+    Module.HEAPU8.set(data, ptr);
+    buffer.Init(ptr, data.length);
+    return {buffer, ptr};
+  };
+
   // Try decoding as a triangular mesh first
-  const buffer = new Module.DecoderBuffer();
-  buffer.Init(bufferViewBytes, bufferViewBytes.length);
+  const {buffer, ptr} = initBuffer(bufferViewBytes);
   const meshStatus = decoder.DecodeArrayToMesh(buffer);
 
   if (meshStatus.ok()) {
     // Successful mesh decode — meshStatus is a Mesh object
     const geometry = meshStatus;
-    let isPointCloud = false;
 
     // Find POSITION attribute
     const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
     if (posAttrId < 0) {
       destroyAll(geometry, buffer, decoder);
+      Module._free(ptr);
       throw new Error('Draco mesh has no POSITION attribute.');
     }
 
@@ -194,37 +205,40 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
         }
       } catch (e2) {
         destroyAll(geometry, buffer, decoder);
+        Module._free(ptr);
         throw new Error('Could not read face indices from Draco mesh.');
       }
     }
 
     destroyAll(geometry, buffer, decoder);
+    Module._free(ptr);
     return {vertices, faces};
   }
 
   // Mesh decode failed — try point cloud
   const meshErrorMsg = meshStatus.error_msg ? meshStatus.error_msg() : 'unknown error';
   buffer.__destroy__();
+  Module._free(ptr);
 
-  const buffer2 = new Module.DecoderBuffer();
-  buffer2.Init(bufferViewBytes, bufferViewBytes.length);
+  const {buffer: buffer2, ptr: ptr2} = initBuffer(bufferViewBytes);
   const pcStatus = decoder.DecodeArrayToPointCloud(buffer2);
 
   if (!pcStatus.ok()) {
     const pcErrorMsg = pcStatus.error_msg ? pcStatus.error_msg() : 'unknown error';
     buffer2.__destroy__();
+    Module._free(ptr2);
     decoder.__destroy__();
     const firstBytes = Array.from(bufferViewBytes.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join(' ');
     throw new Error(`Draco decode failed. Mesh: ${meshErrorMsg}. Point cloud: ${pcErrorMsg}. Draco data: ${bufferViewBytes.length} bytes, first16=${firstBytes}.`);
   }
 
   const geometry = pcStatus;
-  const isPointCloud = true;
 
   // Find POSITION attribute
   const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
   if (posAttrId < 0) {
     destroyAll(geometry, buffer2, decoder);
+    Module._free(ptr2);
     throw new Error('Draco point cloud has no POSITION attribute.');
   }
 
@@ -245,6 +259,7 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   const faces = [];
 
   destroyAll(geometry, buffer2, decoder);
+  Module._free(ptr2);
   return {vertices, faces};
 }
 
