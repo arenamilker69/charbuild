@@ -131,16 +131,18 @@ async function getDracoModule() {
 }
 
 // Decode a Draco-compressed mesh from bufferView bytes
+// Draco uses Emscripten WebIDL bindings: objects have __destroy__() methods,
+// not decoder.destroy(object).
 async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   const Module = await getDracoModule();
 
   const decoder = new Module.Decoder();
 
   // Helper to clean up WASM objects and throw
-  const fail = (msg, geometry, ...buffers) => {
-    if (geometry) decoder.destroy(geometry);
-    for (const b of buffers) if (b) decoder.destroy(b);
-    throw new Error(msg);
+  const destroyAll = (...objs) => {
+    for (const obj of objs) {
+      if (obj && typeof obj.__destroy__ === 'function') obj.__destroy__();
+    }
   };
 
   // Try decoding as a triangular mesh first
@@ -152,14 +154,14 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
 
   if (!geometry || typeof geometry.num_points !== 'function') {
     // Mesh decode failed — try point cloud
-    decoder.destroy(buffer);
+    buffer.__destroy__();
     const buffer2 = new Module.DecoderBuffer();
     buffer2.Init(bufferViewBytes, bufferViewBytes.length);
     geometry = decoder.DecodeArrayToPointCloud(buffer2);
     activeBuffer = buffer2;
     if (!geometry || typeof geometry.num_points !== 'function') {
-      decoder.destroy(buffer2);
-      decoder.destroy(decoder);
+      buffer2.__destroy__();
+      decoder.__destroy__();
       throw new Error('Draco decode returned no usable geometry (not a Mesh or PointCloud).');
     }
     isPointCloud = true;
@@ -168,7 +170,8 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   // Find POSITION attribute
   const posAttrId = decoder.GetAttributeId(geometry, Module.POSITION);
   if (posAttrId < 0) {
-    fail('Draco geometry has no POSITION attribute.', geometry, activeBuffer);
+    destroyAll(geometry, activeBuffer, decoder);
+    throw new Error('Draco geometry has no POSITION attribute.');
   }
 
   // Read vertex positions
@@ -182,6 +185,7 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
   for (let i = 0; i < posData.length; i += numComp) {
     vertices.push([posData[i], posData[i + 1], posData[i + 2]]);
   }
+  posAttribute.__destroy__();
 
   // Read face indices (meshes only)
   const faces = [];
@@ -206,9 +210,7 @@ async function decodeDracoMesh(bufferViewBytes, gltf, dracoExt) {
     }
   }
 
-  decoder.destroy(geometry);
-  decoder.destroy(activeBuffer);
-  decoder.destroy(decoder);
+  destroyAll(geometry, activeBuffer, decoder);
 
   return {vertices, faces};
 }
