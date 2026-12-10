@@ -8,7 +8,7 @@ const SkeletonFitFleshUI = (() => {
 
   function createFleshUI(deps) {
     const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint } = deps;
-    let open = false, sex = null, activeBone = null, selected = [], card = null, message = '', nodes = null;
+    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -23,11 +23,17 @@ const SkeletonFitFleshUI = (() => {
       return Boolean(b && b.sex === sex);
     };
     const names = () => (body()?.meshes || []).map(mesh => mesh.name);
+    // the point the XYZ fields edit: the one clicked last, never store order
     const active = () => {
-      const s = store();
-      const list = (s?.points || []).filter(point => selected.includes(point.id));
-      return list[list.length - 1] || null;
+      const points = store()?.points || [];
+      return points.find(point => point.id === activeId) || null;
     };
+    function prune() {
+      const have = new Set((store()?.points || []).map(point => point.id));
+      selected = selected.filter(id => have.has(id));
+      if (activeId != null && !have.has(activeId)) activeId = null;
+      if (activeId == null) activeId = selected[selected.length - 1] ?? null;
+    }
 
 
     function ensureNodes() {
@@ -88,7 +94,6 @@ const SkeletonFitFleshUI = (() => {
           nudge.append(b);
         }
       });
-      const mirrorNote = el('p', 'flesh-check', 'Every point is mirrored.');
       const actions = el('div', 'flesh-actions');
       const buttons = new Map();
       const mk = (id, text, cls, fn, title) => {
@@ -99,7 +104,7 @@ const SkeletonFitFleshUI = (() => {
         actions.append(b);
         return b;
       };
-      mk('fleshAdd', '＋ Add point on bone', 'primary grow', addAtSelection, 'Click a bone in the view, then add a point on it');
+      mk('fleshAdd', '＋ Add point', 'primary grow', addAtSelection, 'Click a bone in the view, then add a point on it');
       mk('fleshSurface', 'Snap to surface', '', snapToSurface, 'Move the selected point onto the nearest bone surface');
       mk('fleshConnect', 'Connect', '', () => run(() => {
         const s = store();
@@ -117,7 +122,7 @@ const SkeletonFitFleshUI = (() => {
         const s = store();
         const count = SkeletonFitFlesh.deletePoints(s, selected);
         selected = [];
-        message = `Deleted ${count} point${count === 1 ? '' : 's'} (both sides).`;
+        message = `Deleted ${count} point${count === 1 ? '' : 's'}.`;
         return count > 0;
       }), 'Delete selected points and their links');
       mk('fleshClear', 'Clear flesh', 'danger', () => run(() => {
@@ -128,8 +133,8 @@ const SkeletonFitFleshUI = (() => {
       }), 'Remove all flesh for the current sex');
       const msg = el('div', 'flesh-msg');
       msg.id = 'fleshMsg';
-      const hint = el('p', 'flesh-hint', 'Points stick to their bone and scale with it. Click two or more rows to build a line, three for a membrane. Links between different bones stretch as joints move.');
-      card.append(head, tabs, bone, list, grid, nudge, mirrorNote, actions, msg, hint);
+      const hint = el('p', 'flesh-hint', 'Click two or more points to build a line, three for a membrane.');
+      card.append(head, tabs, bone, list, grid, nudge, actions, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
       const widget = id => buttons.get(id);
@@ -209,7 +214,7 @@ const SkeletonFitFleshUI = (() => {
       run(() => {
         const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local);
         selected = [made.id];
-        message = `Added a mirrored point on ${activeBone}.`;
+        message = `Added a point on ${activeBone}.`;
         return true;
       });
     }
@@ -228,14 +233,14 @@ const SkeletonFitFleshUI = (() => {
     function selectPoint(id) {
       activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
       if (selected.length === 1 && selected[0] === id) { clearSelection(); return true; }
-      if (selected.includes(id)) { selected = selected.filter(item => item !== id); message = ''; repaint(); return true; }
+      if (selected.includes(id)) { selected = selected.filter(item => item !== id); activeId = selected[selected.length - 1] ?? null; message = ''; repaint(); return true; }
       toggleSelect(id, false);
       return true;
     }
     function toggleSelect(id, additive) {
       if (!additive) selected = selected.length === 1 && selected[0] === id ? [] : [id];
-      else if (selected.includes(id)) selected = selected.filter(item => item !== id);
-      else selected = [...selected, id];
+      else selected = selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id];
+      activeId = selected.includes(id) ? id : selected[selected.length - 1] ?? null;
       message = '';
       repaint();
     }
@@ -246,6 +251,7 @@ const SkeletonFitFleshUI = (() => {
     function clearSelection() {
       if (!selected.length) return;
       selected = [];
+      activeId = null;
       message = '';
       repaint();
     }
@@ -268,27 +274,42 @@ const SkeletonFitFleshUI = (() => {
       }
       const boneNames = b.meshes.map(mesh => mesh.name);
       if (!boneNames.includes(activeBone)) activeBone = b.selectedBone || boneNames[0];
-      const twin = SkeletonFitBones.counterpart(activeBone);
       nodes.bone.textContent = canEdit
-        ? `Bone: ${activeBone || '—'}${twin ? ` ⇄ ${twin}` : ' ⇄ itself (midline)'}`
+        ? `Bone: ${activeBone || '—'}`
         : `Editing the ${sex} store — the selected body is ${b.sex}. Spawn a ${sex} body to edit it.`;
+      prune();
       nodes.list.textContent = '';
-      const points = (s?.points || []).slice().sort((a, c) => a.bone === c.bone ? a.id - c.id : a.bone.localeCompare(c.bone));
+      const points = (s?.points || []).slice().sort((a, c) => a.id - c.id);
       if (!points.length) nodes.list.textContent = 'No flesh yet. Click a bone in the view, then add a point.';
+      // one collapsible group per bone, so points never have to be fished out of a flat list
+      const bones = new Map();
       for (const point of points) {
-        const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
-        row.append(el('span', 'flesh-dot'), (() => {
-          const meta = el('span');
-          meta.append(el('b', '', `P${point.id} `), el('small', '', `· ${point.bone} ⇄ mirrored`));
-          return meta;
-        })(), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
-        row.addEventListener('click', event => {
-          activeBone = point.bone;
-          const additive = Boolean(event.shiftKey || event.ctrlKey || event.metaKey);
-          if (!additive && selected.length === 1 && selected[0] === point.id) { clearSelection(); return; }
-          toggleSelect(point.id, additive);
-        });
-        nodes.list.append(row);
+        if (!bones.has(point.bone)) bones.set(point.bone, []);
+        bones.get(point.bone).push(point);
+      }
+      for (const [bone, bunch] of bones) {
+        const group = el('details', 'flesh-group');
+        if (bunch.some(point => selected.includes(point.id)) || bone === activeBone) group.open = true;
+        const summary = el('summary', 'flesh-group-head');
+        summary.append(el('b', '', bone), el('small', '', `${bunch.length} pt${bunch.length === 1 ? '' : 's'}`));
+        const body = el('div', 'flesh-group-body');
+        for (const point of bunch) {
+          const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
+          row.append(el('span', 'flesh-dot'), (() => {
+            const meta = el('span');
+            meta.append(el('b', '', `P${point.id} `), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
+            return meta;
+          })());
+          row.addEventListener('click', event => {
+            activeBone = point.bone;
+            const additive = Boolean(event.shiftKey || event.ctrlKey || event.metaKey);
+            if (!additive && selected.length === 1 && selected[0] === point.id) { clearSelection(); return; }
+            toggleSelect(point.id, additive);
+          });
+          body.append(row);
+        }
+        group.append(summary, body);
+        nodes.list.append(group);
       }
       const current = active();
       for (let i = 0; i < 3; i++) {
@@ -299,7 +320,7 @@ const SkeletonFitFleshUI = (() => {
       const count = selected.length;
       const ready = count >= 3 ? ' · triangles auto-form from closed loops' : count === 2 ? ' · connect to make a line' : '';
       nodes.button('fleshAdd').disabled = !canEdit;
-      nodes.button('fleshAdd').textContent = '＋ Add mirrored point';
+      nodes.button('fleshAdd').textContent = '＋ Add point';
       nodes.button('fleshSurface').disabled = !canEdit || !current;
       nodes.button('fleshConnect').disabled = !canEdit || count < 2;
       nodes.button('fleshDisconnect').disabled = !canEdit || count < 2;
@@ -375,6 +396,7 @@ const SkeletonFitFleshUI = (() => {
     }
     return {
       bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, clearSelection,
+      select: (id, additive) => toggleSelect(id, Boolean(additive)), activeId: () => activeId,
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }

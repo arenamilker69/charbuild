@@ -125,15 +125,15 @@ skeleton. It works alongside statues — both ride along in the same scene file.
 2. Click a bone in the 3D view to make it the active bone, or pick one from the
    bone dropdown. The panel shows which bone is active. Clicking an existing
    flesh point selects that point instead.
-3. Click **+ Add point on bone**. One press adds **one** point, placed where you
+3. Click **+ Add point**. One press adds **one** point, placed where you
    last clicked that bone (or the bone's centre if you haven't clicked it yet).
    If a point is already selected, the new point starts exactly on it.
-4. Mirroring is automatic and has no switch. Each point is a single entity that
-   carries its own reflection: a point on the left humerus also shows on the right
-   humerus, and a point on the **Head** is reflected across the head's midline.
-   One entry in the list is both sides, so deleting or moving it affects both.
-5. Click a point in the 3D view (either side) or its row in the list to select
-   it — both dots draw blue and the row highlights. Click it again to deselect;
+4. Points are mirrored automatically and there is no switch or extra entry. Each
+   point is a single entity carrying its own reflection, so deleting or moving it
+   affects both sides.
+5. The point list groups points under their bone; click a group to collapse it.
+   Click a point in the 3D view (either side) or its row to select it — both dots
+   draw blue and the row highlights. Click it again to deselect;
    Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
    show the selected point's offsets inside its bone — type a value and press
    Enter to move the point. With two or more points selected, press **Connect**

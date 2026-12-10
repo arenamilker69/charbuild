@@ -48,22 +48,22 @@ height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
 point relative to its bone; **Snap to surface** drops it onto the nearest bone
 vertex.
 
-Click a point in the 3D view — on either side — to select it; both dots turn
-blue and the row highlights. Click it again, or click its row again, to deselect;
-Shift-click or Ctrl/Cmd-click adds to the selection. Select two or more points
-and press
+The point list is grouped by bone: each bone is a collapsible section, so points
+stay together instead of one flat scroll. Click a point in the 3D view — on
+either side — to select it; both dots turn blue and the row highlights. Click it
+again to deselect; Shift-click or Ctrl/Cmd-click adds to the selection. When
+several are selected, the **X / Y / Z** fields edit the one you clicked last.
+Select two or more points and press
 **Connect**. Two points make a line, three connected points make a triangle,
 four make a quad — triangulation is automatic wherever a closed loop forms.
 Points on **different bones** connect too: that link stretches and flexes as
 the joints move, so it behaves like skin over a joint. Membranes are filled
 with a skin colour, links draw as dark red lines, points as dots.
 
-Flesh is **mirrored by default and there is no mirror switch**. There is no
-separate left and right point: each point is one entity that owns its reflection.
-A point on `Humerus_L` shows a dot on `Humerus_R`; a point on the **Head** shows
-its dot reflected across the head's midline. Moving the point moves both sides,
-and a triangle on one side is mirrored to the other, so cutting the skeleton down
-the middle gives two equal halves. Flesh uses the same axes as the bone editor (X right, Y up,
+Flesh is **mirrored and there is no mirror switch**. There is no separate left
+and right point: each point is one entity that owns its reflection, so a point on
+`Humerus_L` draws a dot on `Humerus_R` and a point on the **Head** is reflected
+across its midline. Moving it moves both sides, so the two halves stay equal. Flesh uses the same axes as the bone editor (X right, Y up,
 Z forward).
 
 **Male** and **Female** have completely separate flesh stores — the tabs at the
