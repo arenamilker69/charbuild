@@ -88,12 +88,7 @@ const SkeletonFitFleshUI = (() => {
           nudge.append(b);
         }
       });
-      const mirrorRow = el('label', 'flesh-check');
-      const mirror = el('input');
-      mirror.type = 'checkbox';
-      mirror.id = 'fleshMirror';
-      mirror.checked = false;
-      mirrorRow.append(mirror, el('span', '', 'Mirror left / right'));
+      const mirrorNote = el('p', 'flesh-check', 'Every point is mirrored by default.');
       const actions = el('div', 'flesh-actions');
       const buttons = new Map();
       const mk = (id, text, cls, fn, title) => {
@@ -108,11 +103,11 @@ const SkeletonFitFleshUI = (() => {
       mk('fleshSurface', 'Snap to surface', '', snapToSurface, 'Move the selected point onto the nearest bone surface');
       mk('fleshConnect', 'Connect', '', () => run(() => {
         const s = store();
-        const made = SkeletonFitFlesh.connect(s, selected, mirrorOn());
+        const made = SkeletonFitFlesh.connect(s, selected);
         if (!made) message = 'Those points are already connected.';
         else message = `Connected ${made} link${made === 1 ? '' : 's'}.`;
         return made > 0;
-      }), 'Link every selected pair (mirrored too)');
+      }), 'Link the selected points');
       mk('fleshDisconnect', 'Disconnect', '', () => run(() => {
         const removed = SkeletonFitFlesh.disconnect(store(), selected);
         message = removed ? `Removed ${removed} link${removed === 1 ? '' : 's'}.` : 'No links between the selected points.';
@@ -120,9 +115,9 @@ const SkeletonFitFleshUI = (() => {
       }), 'Remove links between the selected points');
       mk('fleshDelete', 'Delete points', 'danger', () => run(() => {
         const s = store();
-        const count = SkeletonFitFlesh.deletePoints(s, selected, mirrorOn());
+        const count = SkeletonFitFlesh.deletePoints(s, selected);
         selected = [];
-        message = `Deleted ${count} point${count === 1 ? '' : 's'}.`;
+        message = `Deleted ${count} point${count === 1 ? '' : 's'} (both sides).`;
         return count > 0;
       }), 'Delete selected points and their links');
       mk('fleshClear', 'Clear flesh', 'danger', () => run(() => {
@@ -134,18 +129,17 @@ const SkeletonFitFleshUI = (() => {
       const msg = el('div', 'flesh-msg');
       msg.id = 'fleshMsg';
       const hint = el('p', 'flesh-hint', 'Points stick to their bone and scale with it. Click two or more rows to build a line, three for a membrane. Links between different bones stretch as joints move.');
-      card.append(head, tabs, bone, list, grid, nudge, mirrorRow, actions, msg, hint);
+      card.append(head, tabs, bone, list, grid, nudge, mirrorNote, actions, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
       const widget = id => buttons.get(id);
       nodes = {
-        overlay, bone, list, msg, tabs, mirror, hint,
+        overlay, bone, list, msg, tabs, hint,
         button: id => widget(id),
         input: axis => boxes[axis]
       };
     }
 
-    const mirrorOn = () => Boolean(nodes?.mirror.checked);
     const setMessage = (text, kind = '') => {
       message = text;
       if (nodes) {
@@ -171,7 +165,7 @@ const SkeletonFitFleshUI = (() => {
           const value = Number(nodes.input(i).value);
           return Number.isFinite(value) ? value : point.local[i];
         });
-        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn(), body());
+        SkeletonFitFlesh.movePoint(store(), point.id, local, body());
         return true;
       });
     }
@@ -181,7 +175,7 @@ const SkeletonFitFleshUI = (() => {
       run(() => {
         const local = point.local.slice();
         local[index] = clamp(local[index] + delta, -SkeletonFitFlesh.LIMIT, SkeletonFitFlesh.LIMIT);
-        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn(), body());
+        SkeletonFitFlesh.movePoint(store(), point.id, local, body());
         return true;
       });
     }
@@ -201,7 +195,7 @@ const SkeletonFitFleshUI = (() => {
         }
         if (!best) throw new Error('No surface found on that bone.');
         const half = [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
-        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), mirrorOn(), body());
+        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), body());
         return true;
       });
     }
@@ -213,9 +207,9 @@ const SkeletonFitFleshUI = (() => {
       activeBone = names.includes(bone) ? bone : activeBone;
       if (!activeBone) { setMessage('Select a bone in the view first.', 'err'); return; }
       run(() => {
-        const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local, mirrorOn());
-        selected = [made.id, made.pair].filter(id => id != null);
-        message = `Added point ${made.pair != null ? 'pair ' : ''}on ${activeBone}.`;
+        const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local);
+        selected = [made.id];
+        message = `Added a mirrored point on ${activeBone}.`;
         return true;
       });
     }
@@ -276,7 +270,7 @@ const SkeletonFitFleshUI = (() => {
       if (!boneNames.includes(activeBone)) activeBone = b.selectedBone || boneNames[0];
       const twin = SkeletonFitBones.counterpart(activeBone);
       nodes.bone.textContent = canEdit
-        ? `Bone: ${activeBone || '—'}${twin ? ` → ${twin} when mirrored` : ' (midline)'}`
+        ? `Bone: ${activeBone || '—'}${twin ? ` ⇄ ${twin}` : ' ⇄ itself (midline)'}`
         : `Editing the ${sex} store — the selected body is ${b.sex}. Spawn a ${sex} body to edit it.`;
       nodes.list.textContent = '';
       const points = (s?.points || []).slice().sort((a, c) => a.bone === c.bone ? a.id - c.id : a.bone.localeCompare(c.bone));
@@ -285,7 +279,7 @@ const SkeletonFitFleshUI = (() => {
         const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
         row.append(el('span', 'flesh-dot'), (() => {
           const meta = el('span');
-          meta.append(el('b', '', `P${point.id} `), el('small', '', `· ${point.bone}${point.pair != null ? ' ⇄' : ''}`));
+          meta.append(el('b', '', `P${point.id} `), el('small', '', `· ${point.bone}${point.mirrored ? ' ⇄ mirrored' : ''}`));
           return meta;
         })(), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
         row.addEventListener('click', event => {
@@ -305,7 +299,7 @@ const SkeletonFitFleshUI = (() => {
       const count = selected.length;
       const ready = count >= 3 ? ' · triangles auto-form from closed loops' : count === 2 ? ' · connect to make a line' : '';
       nodes.button('fleshAdd').disabled = !canEdit;
-      nodes.button('fleshAdd').textContent = twin ? '＋ Add point pair' : '＋ Add point on bone';
+      nodes.button('fleshAdd').textContent = '＋ Add mirrored point';
       nodes.button('fleshSurface').disabled = !canEdit || !current;
       nodes.button('fleshConnect').disabled = !canEdit || count < 2;
       nodes.button('fleshDisconnect').disabled = !canEdit || count < 2;
@@ -337,12 +331,14 @@ const SkeletonFitFleshUI = (() => {
       const rect = canvas.getBoundingClientRect();
       let best = null;
       for (const point of s.points) {
-        const world = SkeletonFitFlesh.worldPoint(point, b);
-        if (!world) continue;
-        const screen = SkeletonFitCamera.projectPoint(camera, world, rect);
-        if (!screen) continue;
-        const d = Math.hypot(screen[0] - clientX, screen[1] - clientY);
-        if (d <= 14 && (!best || d < best.d)) best = { point, d };
+        // a mirrored point is clickable on either side
+        for (const world of [SkeletonFitFlesh.worldPoint(point, b), SkeletonFitFlesh.mirroredWorld(point, b)]) {
+          if (!world) continue;
+          const screen = SkeletonFitCamera.projectPoint(camera, world, rect);
+          if (!screen) continue;
+          const d = Math.hypot(screen[0] - clientX, screen[1] - clientY);
+          if (d <= 14 && (!best || d < best.d)) best = { point, d };
+        }
       }
       if (!best) return false;
       selectPoint(best.point.id);

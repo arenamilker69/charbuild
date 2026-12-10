@@ -128,13 +128,12 @@ skeleton. It works alongside statues — both ride along in the same scene file.
 3. Click **+ Add point on bone**. One press adds **one** point, placed where you
    last clicked that bone (or the bone's centre if you haven't clicked it yet).
    If a point is already selected, the new point starts exactly on it.
-4. Tick **Mirror left / right** for exact symmetry: the twin is a true
-   reflection, so the two halves of the skeleton match. Midline bones like
-   **Head** mirror onto themselves, so a triangle on the right of the head also
-   appears on the left. It is off by default, so a press never adds more than
-   one point.
-5. Click a point in the 3D view or its row in the list to select it — selected
-   points draw blue and the row highlights. Click it again to deselect;
+4. Mirroring is automatic and has no switch. Each point is a single entity that
+   carries its own reflection: a point on the left humerus also shows on the right
+   humerus, and a point on the **Head** is reflected across the head's midline.
+   One entry in the list is both sides, so deleting or moving it affects both.
+5. Click a point in the 3D view (either side) or its row in the list to select
+   it — both dots draw blue and the row highlights. Click it again to deselect;
    Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
    show the selected point's offsets inside its bone — type a value and press
    Enter to move the point. With two or more points selected, press **Connect**
