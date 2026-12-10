@@ -41,7 +41,7 @@ const SkeletonFitFleshUI = (() => {
       const head = el('div', 'flesh-head');
       head.append(el('h2', '', 'Flesh'), el('span', 'kbd', 'B'), (() => {
         const x = el('button', 'flesh-x', '×');
-        x.title = 'Close flesh editor (B or Esc)';
+        x.title = 'Close the flesh editor (B)';
         x.addEventListener('click', () => setOpen(false));
         return x;
       })());
@@ -63,6 +63,7 @@ const SkeletonFitFleshUI = (() => {
       const list = el('div', 'flesh-list');
       list.id = 'fleshList';
       const grid = el('div', 'flesh-grid3');
+      const boxes = [];
       AXES.forEach((axis, i) => {
         const box = el('div', 'fbox');
         const label = el('label', '', axis);
@@ -75,6 +76,7 @@ const SkeletonFitFleshUI = (() => {
         input.addEventListener('change', () => readFields());
         box.append(label, input);
         box.dataset.axis = String(i);
+        boxes.push(input);
         grid.append(box);
       });
       const nudge = el('div', 'flesh-nudge');
@@ -90,14 +92,15 @@ const SkeletonFitFleshUI = (() => {
       const mirror = el('input');
       mirror.type = 'checkbox';
       mirror.id = 'fleshMirror';
-      mirror.checked = true;
+      mirror.checked = false;
       mirrorRow.append(mirror, el('span', '', 'Mirror left / right'));
       const actions = el('div', 'flesh-actions');
+      const buttons = new Map();
       const mk = (id, text, cls, fn, title) => {
         const b = el('button', cls, text);
         b.id = id;
-        if (title) b.title = title;
         b.addEventListener('click', fn);
+        buttons.set(id, b);
         actions.append(b);
         return b;
       };
@@ -134,11 +137,11 @@ const SkeletonFitFleshUI = (() => {
       card.append(head, tabs, bone, list, grid, nudge, mirrorRow, actions, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
-      const widget = id => actions.children.find(child => child.id === id);
+      const widget = id => buttons.get(id);
       nodes = {
         overlay, bone, list, msg, tabs, mirror, hint,
         button: id => widget(id),
-        input: axis => grid.children.find(box => box.dataset.axis === String(axis)).children[1]
+        input: axis => boxes[axis]
       };
     }
 
@@ -221,8 +224,13 @@ const SkeletonFitFleshUI = (() => {
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
       if (!activeBone) { setMessage('Click a bone in the view first.', 'err'); return; }
-      const surface = getSurfacePoint ? getSurfacePoint(activeBone) : null;
-      addPointAt(surface || [0, 0, 0], activeBone);
+      const picked = getSurfacePoint ? getSurfacePoint(activeBone) : null;
+      addPointAt(picked || [0, 0, 0], activeBone);
+      if (!picked) setMessage(`Added at the centre of ${activeBone}. Click the bone in the view first to start the point where you clicked.`);
+    }
+    function selectPoint(id) {
+      activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
+      toggleSelect(id, false);
     }
     function toggleSelect(id, additive) {
       if (!additive) selected = [id];
@@ -239,7 +247,7 @@ const SkeletonFitFleshUI = (() => {
       if (!sex) sex = b?.sex || 'male';
       const s = storeFor(b);
       const canEdit = editable();
-      for (const button of nodes.tabs.children) button.setAttribute('aria-pressed', String(button.dataset.sex === sex));
+      for (const button of [...nodes.tabs.children]) button.setAttribute('aria-pressed', String(button.dataset.sex === sex));
       const ids = ['fleshAdd', 'fleshSurface', 'fleshConnect', 'fleshDisconnect', 'fleshDelete', 'fleshClear'];
       if (!b) {
         nodes.bone.textContent = 'No body — spawn a skeleton to add flesh.';
@@ -302,6 +310,14 @@ const SkeletonFitFleshUI = (() => {
     function sync() {
       if (open) render();
     }
+    function setBone(name, target) {
+      if (!open || !name) return;
+      activeBone = name;
+      const b = target || body();
+      if (b) sex = b.sex;
+      message = '';
+      render();
+    }
     function noteBone(name) {
       if (!open) return;
       activeBone = name;
@@ -315,30 +331,16 @@ const SkeletonFitFleshUI = (() => {
       message = '';
       render();
     }
-    function handleCanvasClick(hit, ray) {
-      if (!open || !hit) return false;
-      const world = [0, 1, 2].map(i => ray.eye[i] + ray.dir[i] * hit.distance);
-      const local = SkeletonFitFlesh.worldToBoneLocal(world, hit.body, hit.name);
-      const b = hit.body;
-      const box = b.partBounds.get(hit.name);
-      const half = [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
-      const offset = local ? [0, 1, 2].map(i => clamp((local[i] - box.center[i]) / half[i], -SkeletonFitFlesh.LIMIT, SkeletonFitFlesh.LIMIT)) : [0, 0, 0];
-      activeBone = hit.name;
-      addPointAt(offset, hit.name, b);
-      return true;
-    }
     function bindKey() {
       window.addEventListener('keydown', event => {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
         if (SkeletonFitCamera.isTextEditingTarget(event.target)) return;
         const key = (event.key || '').toLowerCase();
         if (key === 'b') { event.preventDefault(); setOpen(!open); }
-        else if (key === 'escape' && open) { event.preventDefault(); setOpen(false); }
-        else if (key === 'escape' && selected.length) { selected = []; render(); }
       });
     }
     return {
-      bindKey, sync, setOpen, isOpen: () => open, noteBone, handleCanvasClick,
+      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint,
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }

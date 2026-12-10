@@ -23,7 +23,7 @@ const fleshSession = SkeletonFitFleshSession.create({
   canvas, camera, getBody: () => selectedBody(), getSource: sex => sourceCache[sex],
   uploadFlesh: (body, ids) => renderer.uploadFlesh(body, SkeletonFitFlesh.buildDrawData(body, fleshSession.storeFor(body.sex), ids)),
   draw: () => draw(),
-  getSurfacePoint: () => (lastBoneHit ? lastBoneHit.point : null)
+  getSurfacePoint: bone => (lastBoneHit && lastBoneHit.bone === bone ? lastBoneHit.point : null)
 });
 const fleshUI = fleshSession.ui;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -422,10 +422,7 @@ function bindUI() {
           const ray = SkeletonFitCamera.screenRay(camera, event.clientX, event.clientY, canvas.getBoundingClientRect());
           const world = [0, 1, 2].map(i => ray.eye[i] + ray.dir[i] * hit.distance);
           lastBoneHit = { bone: hit.name, body: hit.body, point: SkeletonFitFlesh.worldToBoneLocal(world, hit.body, hit.name) };
-          if (fleshUI.isOpen() && !drag.additive) {
-            if (hit.body.id !== selectedId) selectBody(hit.body.id);
-            if (fleshUI.handleCanvasClick(hit, ray)) { drag = null; return; }
-          }
+          if (fleshUI.isOpen() && !drag.additive) fleshUI.setBone(hit.name, hit.body);
         }
         if (hit) bodyControls.selectBones(hit.body, [hit.name], drag.additive, drag.additive);
         else if (!drag.additive) {

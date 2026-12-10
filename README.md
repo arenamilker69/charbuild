@@ -37,8 +37,9 @@ limb length and separately reports whether the current endpoint is in contact.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
-to make it the active bone, then **Add point** (or just click any bone mesh
-while the popup is open — the point lands exactly where you clicked). A point
+to make it the active bone (clicking selects, it does not add), then press
+**Add point**. One press adds one point, placed where you last clicked that
+bone — or at the bone's centre if you only picked it from the dropdown. A point
 is stored as a normalised offset inside that bone's box, so it follows the bone
 when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
@@ -52,9 +53,9 @@ Points on **different bones** connect too: that link stretches and flexes as
 the joints move, so it behaves like skin over a joint. Membranes are filled
 with a skin colour, links draw as dark red lines, points as dots.
 
-**Mirror left / right** (on by default) keeps symmetry: adding a point to
+**Mirror left / right** (off by default) keeps symmetry when you want it: adding a point to
 `_L` also adds its `_R` twin, nudging one nudges the other, and connecting
-mirrors the links. Midline bones stay single. Turn the switch off for
+mirrors the links. Midline bones stay single. Leave the switch off for
 asymmetric flesh. Flesh uses the same axes as the bone editor (X right, Y up,
 Z forward).
 

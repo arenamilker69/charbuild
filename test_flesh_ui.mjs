@@ -19,19 +19,25 @@ class FakeEl {
     this.id = id; this.tagName = tag; this.doc = doc;
     this.type = tag === 'INPUT' ? 'text' : '';
     this.value = ''; this.checked = false; this.hidden = false; this.disabled = false;
-    this.style = {}; this.className = ''; this._text = ''; this.children = []; this.parent = null;
+    this.style = {}; this.className = ''; this._text = ''; this._kids = []; this.parent = null;
     this.dataset = {}; this._attrs = new Map(); this._listeners = new Map(); this.options = [];
     this.clientWidth = 960; this.clientHeight = 720;
   }
+  get children() {
+    const kids = this._kids;
+    const coll = { length: kids.length, item: i => kids[i] ?? null, [Symbol.iterator]: () => kids[Symbol.iterator]() };
+    kids.forEach((kid, i) => { coll[i] = kid; });
+    return coll;
+  }
   get textContent() { return this._text; }
-  set textContent(v) { this._text = String(v); this.children = []; }
+  set textContent(v) { this._text = String(v); this._kids = []; }
   get innerHTML() { return this._text; }
-  set innerHTML(v) { this._text = String(v); this.children = []; }
+  set innerHTML(v) { this._text = String(v); this._kids = []; }
   setAttribute(k, v) { this._attrs.set(k, String(v)); }
   getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
-  append(...nodes) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
+  append(...nodes) { for (const n of nodes) { n.parent = this; this._kids.push(n); } }
   appendChild(n) { this.append(n); return n; }
-  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  replaceChildren(...nodes) { this._kids = []; this.append(...nodes); }
   addEventListener(t, fn) { if (!this._listeners.has(t)) this._listeners.set(t, []); this._listeners.get(t).push(fn); }
   dispatchEvent(ev) { ev.target = ev.target || this; for (const fn of this._listeners.get(ev.type) || []) fn(ev); }
   click() { this.dispatchEvent({ type: 'click', target: this, shiftKey: false, preventDefault() {} }); }
@@ -120,14 +126,16 @@ const fireKey = (key, extra = {}) => {
   const ev = { type: 'keydown', key, code: extra.code || key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: elements.get('view'), preventDefault() {} };
   for (const fn of winListeners.get('keydown') || []) fn(ev);
 };
-const overlay = () => bodyEl.children.find(node => node.id === 'fleshOverlay');
-const cardNode = () => overlay()?.children[0];
-const flatten = node => [node, ...(node.children || []).flatMap(flatten)];
+const kids = node => [...node.children];
+const overlay = () => kids(bodyEl).find(node => node.id === 'fleshOverlay');
+const cardNode = () => kids(overlay())[0];
+const flatten = node => [node, ...kids(node).flatMap(flatten)];
 const button = id => cardNode() ? flatten(cardNode()).find(node => node.id === id) : undefined;
 
-fireKey('escape');
 fireKey('b');
 assert.ok(overlay() && !overlay().hidden, 'B opens the flesh panel');
+fireKey('escape');
+assert.equal(overlay().hidden, false, 'escape is not bound to anything');
 assert.equal(elements.get('fleshToggle').getAttribute('aria-pressed'), null);
 elements.get('fleshToggle').click();
 assert.equal(overlay().hidden, true, 'the toolbar button closes it too');
@@ -138,75 +146,111 @@ const setBone = name => { elements.get('boneSelect').value = name; elements.get(
 setBone('Humerus_L');
 let add = button('fleshAdd');
 assert.ok(add, 'add button exists');
+const mirrorBox = () => flatten(cardNode()).find(node => node.type === 'checkbox');
+assert.equal(mirrorBox().checked, false, 'mirror is opt-in');
+
+// one press = one point, on the bone that is selected
 add.click();
 let stores = state().fleshStores;
-assert.equal(stores.male.points.length, 2, 'mirrored pair added');
-assert.equal(stores.male.points[1].bone, 'Humerus_R');
+assert.equal(stores.male.points.length, 1, 'one press adds exactly one point, no mirror');
+assert.equal(stores.male.points[0].bone, 'Humerus_L', 'the point lands on the selected bone');
 await new Promise(resolve => setTimeout(resolve, 550));
 assert.ok(posts.length >= 1 && posts[0].url === 'api/flesh', 'flesh persists to the server');
-assert.equal(JSON.parse(posts[posts.length - 1].body).flesh.male.points.length, 2, 'posted payload holds the flesh');
+assert.equal(JSON.parse(posts[posts.length - 1].body).flesh.male.points.length, 1, 'posted payload holds the flesh');
 
-const ids2 = stores.male.points.map(p => p.id);
-const listNode = cardNode().children.find(node => node.className === 'flesh-list');
-const rowOf = id => listNode.children.find(row => row.children[1]?.children?.[0]?.textContent?.trim() === `P${id}`);
+// turning mirror on gives the pair on the other bone
+mirrorBox().checked = true;
+add.click();
+stores = state().fleshStores;
+assert.equal(stores.male.points.length, 3, 'mirrored press adds the twin too');
+assert.equal(stores.male.points[2].bone, 'Humerus_R', 'the twin is mirrored onto the right bone');
+
+const listNode = () => kids(cardNode()).find(node => node.className === 'flesh-list');
+const rowOf = id => kids(listNode()).find(row => kids(row)[1]?.children?.[0]?.textContent?.trim() === `P${id}`);
 const selectIds = list => {
   list.forEach((id, i) => rowOf(id).dispatchEvent({ type: 'click', target: rowOf(id), shiftKey: i > 0 }));
 };
-// three points to build a membrane
+
+// drop the lone unmirrored point so the rest are clean pairs
+selectIds([1]);
+button('fleshDelete').click();
+stores = state().fleshStores;
+assert.equal(stores.male.points.length, 2, 'only the mirrored pair is left');
+
+// two more mirrored pairs on the same bone
 setBone('Humerus_L');
 button('fleshAdd').click();
+button('fleshAdd').click();
 stores = state().fleshStores;
-assert.equal(stores.male.points.length, 4);
-const [p1, p2, p3, p4] = stores.male.points.map(p => p.id);
-selectIds([p1, p3]);
-let connect = button('fleshConnect');
-assert.equal(connect.disabled, false);
-connect.click();
-stores = state().fleshStores;
-assert.equal(stores.male.edges.length, 2, 'line plus its mirror');
-selectIds([p1, p3, p4]);
+assert.equal(stores.male.points.length, 6, 'three mirrored pairs');
+assert.equal(stores.male.points.map(p => p.bone).join(','),
+  'Humerus_L,Humerus_R,Humerus_L,Humerus_R,Humerus_L,Humerus_R');
+
+// two points -> a line that mirrors to the other side
+selectIds([2, 4]);
+assert.equal(button('fleshConnect').disabled, false);
 button('fleshConnect').click();
 stores = state().fleshStores;
-assert.equal(stores.male.edges.length, 5, 'five links: one left triangle plus its mirrored edges');
+assert.equal(stores.male.edges.length, 2, 'line plus its mirror');
+
+// three points -> a triangle that mirrors to the other side
+selectIds([2, 4, 6]);
+button('fleshConnect').click();
+stores = state().fleshStores;
+assert.equal(stores.male.edges.length, 6, 'two mirrored triangles');
 const fleshModule = vm.runInContext('SkeletonFitFlesh', ctx);
 assert.equal(fleshModule.trianglesFor(stores.male).length, 2);
 
 // nudge the selected point
-const targetId = p4;
+selectIds([4]);
+const targetId = 4;
 const twinId = stores.male.points.find(p => p.id === targetId).pair;
-const grid = cardNode().children.find(node => node.className === 'flesh-grid3');
-const inputX = grid.children[0].children[1];
+const grid = () => kids(cardNode()).find(node => node.className === 'flesh-grid3');
+const inputX = kids(kids(grid())[0])[1];
+assert.ok(inputX.value !== '', 'the X field is filled in for the selected point');
 inputX.value = '0.5';
 inputX.dispatchEvent({ type: 'change', target: inputX });
 stores = state().fleshStores;
 assert.equal(stores.male.points.find(p => p.id === targetId).local[0], 0.5, 'panel nudges the selected point');
 assert.equal(stores.male.points.find(p => p.id === twinId).local[0], -0.5, 'mirrored twin follows');
 
-// undo the joint pose sanity: deleting the pair removes both
-selectIds([p1]);
+// deleting a selection removes its mirrored twin too
+selectIds([2]);
 button('fleshDelete').click();
 stores = state().fleshStores;
-assert.equal(stores.male.points.length, 2, 'pair deleted together');
+assert.equal(stores.male.points.length, 4, 'the pair was deleted together');
 
 // scene export carries flesh
 const sceneJson = vm.runInContext('SkeletonFitScene.sceneData(bodies, selectedId, sourceCache, SkeletonFitFlesh.serialize(fleshSession.stores))', ctx);
-assert.equal(sceneJson.flesh.male.points.length, 2);
+assert.equal(sceneJson.flesh.male.points.length, 4);
 
 // persistence survives reload: reload from localStorage-backed api/flesh
 assert.ok(store.get('skeleton-studio-flesh-v1'), 'flesh cached in local storage');
 
-// clicking the mesh in the view drops a point exactly where the ray hit it
+// clicking a mesh in the view picks that bone; it must not insert flesh by itself
 {
   const view = elements.get('view');
   const fleshUi = vm.runInContext('fleshUI', ctx);
   fleshUi.setOpen(true);
+  const before = state().fleshStores.male.points.length;
   view.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 480, clientY: 360, shiftKey: false, pointerId: 1, preventDefault() {} });
   view.dispatchEvent({ type: 'pointermove', clientX: 480, clientY: 360 });
   view.dispatchEvent({ type: 'pointerup', button: 0, clientX: 480, clientY: 360 });
-  const after = state().fleshStores.male.points.length;
-  assert.ok(after > 2, `canvas click added flesh points (now ${after})`);
-  const latest = state().fleshStores.male.points[after - 1];
-  assert.ok(Math.abs(latest.local[0]) <= 4 && Math.abs(latest.local[1]) <= 4 && Math.abs(latest.local[2]) <= 4);
+  assert.equal(state().fleshStores.male.points.length, before, 'a view click does not add a point');
+  assert.ok(fleshUi.activeBone(), 'the clicked bone became the active bone');
+}
+
+// the XYZ fields must show the selected point's offsets
+{
+  const fleshUi = vm.runInContext('fleshUI', ctx);
+  const stores2 = state().fleshStores;
+  const first = stores2.male.points[0];
+  fleshUi.setOpen(true);
+  vm.runInContext(`fleshUI.selectPoint(${first.id})`, ctx);
+  for (const axis of ['X', 'Y', 'Z']) {
+    const field = flatten(cardNode()).find(node => node.id === `fleshLocal${axis}`);
+    assert.ok(field && field.value !== '', `the ${axis} field is filled in`);
+  }
 }
 
 // gender stores stay separate

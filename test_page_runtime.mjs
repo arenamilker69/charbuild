@@ -3,7 +3,7 @@ import vm from 'node:vm';
 // minimal DOM built from the real HTML so every getElementById the app uses exists
 class El {
   constructor(tag, id = '') {
-    this.tagName = tag.toUpperCase(); this.id = id; this.children = []; this.parent = null;
+    this.tagName = tag.toUpperCase(); this.id = id; this._kids = []; this.parent = null;
     this.style = {}; this.dataset = {}; this._attrs = new Map(); this._l = new Map();
     this.value = ''; this.checked = false; this.hidden = false; this.disabled = false;
     this.textContent = ''; this.innerHTML = ''; this.options = []; this.className = '';
@@ -11,9 +11,16 @@ class El {
   }
   setAttribute(k, v) { this._attrs.set(k, String(v)); }
   getAttribute(k) { return this._attrs.get(k) ?? null; }
-  append(...n) { n.forEach(c => { c.parent = this; this.children.push(c); }); }
+  // real browsers hand back an HTMLCollection here, which has no array methods
+  get children() {
+    const kids = this._kids;
+    const coll = { length: kids.length, item: i => kids[i] ?? null, [Symbol.iterator]: () => kids[Symbol.iterator]() };
+    kids.forEach((kid, i) => { coll[i] = kid; });
+    return coll;
+  }
+  append(...n) { n.forEach(c => { c.parent = this; this._kids.push(c); }); }
   appendChild(n) { this.append(n); return n; }
-  replaceChildren(...n) { this.children = []; this.append(...n); }
+  replaceChildren(...n) { this._kids = []; this.append(...n); }
   addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, []); this._l.get(t).push(fn); }
   dispatchEvent(e) { e.target = e.target || this; for (const fn of this._l.get(e.type) || []) fn(e); }
   click() { this.dispatchEvent({ type: 'click', preventDefault() {} }); }

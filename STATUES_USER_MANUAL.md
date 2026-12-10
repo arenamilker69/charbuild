@@ -122,18 +122,21 @@ The flesh editor lets you build soft-tissue volumes (muscle, fat) on top of a
 skeleton. It works alongside statues — both ride along in the same scene file.
 
 1. Select a skeleton, then click **Flesh (B)** in the toolbar (or press `B`).
-2. Pick a bone — from the dropdown in the panel, or by clicking a bone in the 3D
-   view. Use the **Male / Female** tabs to switch which sex's flesh you edit.
-3. Click **+ Add point on bone** to drop a point on the selected bone. With
-   **Mirror left / right** ticked (default), left-side points also get their
-   right-side twin.
-4. Click rows in the point list to select them. With two or more selected, press
-   **Connect** to link them — 2 linked points form a line, 3 form a membrane.
-5. Nudge the selected points with the **X− / X+ / Y− / Y+ / Z− / Z+** buttons
-   (moves them 0.05 of the bone's box per press), or use **Snap to surface** to
-   pull a point back onto the bone.
-6. **Delete points** removes the selection (and its links); **Clear flesh** wipes
-   the current sex only.
+2. Click a bone in the 3D view to make it the active bone, or pick one from the
+   bone dropdown. The panel shows which bone is active.
+3. Click **+ Add point on bone**. One press adds **one** point, placed where you
+   last clicked that bone (or the bone's centre if you haven't clicked it yet).
+4. Tick **Mirror left / right** if you want the opposite-side twin added at the
+   same time. It is off by default, so a press never adds more than one point.
+5. Click rows in the point list to select them. The **X / Y / Z** fields show the
+   selected point's offsets inside its bone — type a value and press Enter to
+   move the point. With two or more points selected, press **Connect** to link
+   them: 2 points make a line, 3 make a triangle.
+6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
+   steps, or **Snap to surface** to pull it back onto the bone.
+7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
+   wipes the current sex only. Close the panel with the **×** or by pressing `B`
+   again.
 
 Saving is automatic: the editor writes to browser storage immediately and to
 `flesh.json` on the server about 0.4 s after your last edit (`POST /api/flesh`).
@@ -141,8 +144,9 @@ Saving is automatic: the editor writes to browser storage immediately and to
 `flesh` block, so an exported scene keeps skeleton + statue + flesh together.
 
 Notes:
+- Clicking a bone in the view only selects it. It never inserts a point.
 - Points are stored bone-relative, so posing, resizing or swapping the skeleton
-  keeps each point stuck to its bone; links between different bones stretch.
+  keeps each point stuck to the bone; links between different bones stretch.
 - Up to 500 points per sex.
 
 ---
