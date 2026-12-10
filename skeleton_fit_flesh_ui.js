@@ -344,7 +344,7 @@ const SkeletonFitFleshUI = (() => {
     function sync() {
       if (open) render();
     }
-    function pickPoint(clientX, clientY) {
+    function pickPoint(clientX, clientY, additive) {
       if (!open) return false;
       const b = body();
       const s = storeFor(b);
@@ -362,7 +362,10 @@ const SkeletonFitFleshUI = (() => {
         }
       }
       if (!best) return false;
-      selectPoint(best.point.id);
+      activeBone = best.point.bone;
+      // shift keeps what is already selected; it never replaces the selection
+      if (additive) toggleSelect(best.point.id, true);
+      else selectPoint(best.point.id);
       return true;
     }
     function setBone(name, target) {
