@@ -123,7 +123,8 @@ skeleton. It works alongside statues — both ride along in the same scene file.
 
 1. Select a skeleton, then click **Flesh (B)** in the toolbar (or press `B`).
 2. Click a bone in the 3D view to make it the active bone, or pick one from the
-   bone dropdown. The panel shows which bone is active.
+   bone dropdown. The panel shows which bone is active. Clicking an existing
+   flesh point selects that point instead.
 3. Click **+ Add point on bone**. One press adds **one** point, placed where you
    last clicked that bone (or the bone's centre if you haven't clicked it yet).
 4. Tick **Mirror left / right** if you want the opposite-side twin added at the
@@ -138,10 +139,10 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    wipes the current sex only. Close the panel with the **×** or by pressing `B`
    again.
 
-Saving is automatic: the editor writes to browser storage immediately and to
-`flesh.json` on the server about 0.4 s after your last edit (`POST /api/flesh`).
-**Save scene** / **Restore scene** also carry the flesh data in the scene JSON's
-`flesh` block, so an exported scene keeps skeleton + statue + flesh together.
+**Nothing is saved automatically.** Flesh lives in the page for the session only,
+and a reload starts empty. To keep it, press **Save scene** — the scene JSON
+carries a `flesh` block, so one file holds skeleton + statue + flesh. **Restore
+scene** brings it back.
 
 Notes:
 - Clicking a bone in the view only selects it. It never inserts a point.

@@ -230,7 +230,7 @@ const SkeletonFitFleshUI = (() => {
     }
     function selectPoint(id) {
       activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
-      toggleSelect(id, false);
+      if (!selected.includes(id)) toggleSelect(id, false);
     }
     function toggleSelect(id, additive) {
       if (!additive) selected = [id];
@@ -310,6 +310,25 @@ const SkeletonFitFleshUI = (() => {
     function sync() {
       if (open) render();
     }
+    function pickPoint(clientX, clientY) {
+      if (!open) return false;
+      const b = body();
+      const s = storeFor(b);
+      if (!b || !s || !camera) return false;
+      const rect = canvas.getBoundingClientRect();
+      let best = null;
+      for (const point of s.points) {
+        const world = SkeletonFitFlesh.worldPoint(point, b);
+        if (!world) continue;
+        const screen = SkeletonFitCamera.projectPoint(camera, world, rect);
+        if (!screen) continue;
+        const d = Math.hypot(screen[0] - clientX, screen[1] - clientY);
+        if (d <= 14 && (!best || d < best.d)) best = { point, d };
+      }
+      if (!best) return false;
+      selectPoint(best.point.id);
+      return true;
+    }
     function setBone(name, target) {
       if (!open || !name) return;
       activeBone = name;
@@ -340,7 +359,7 @@ const SkeletonFitFleshUI = (() => {
       });
     }
     return {
-      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint,
+      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint,
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }

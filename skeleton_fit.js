@@ -396,8 +396,10 @@ function bindUI() {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
+    // with the flesh panel open a left click picks a point, it must never orbit the camera
+    const picking = fleshUI.isOpen() && event.button === 0 && !event.shiftKey;
     const mode = event.button === 1 || (!camera.freecam && !selectionMode && event.shiftKey && event.button === 0)
-      ? 'pan' : selectionMode && event.button === 0 ? 'select' : 'orbit';
+      ? 'pan' : selectionMode && event.button === 0 ? 'select' : picking ? 'pick' : 'orbit';
     drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button, mode, additive: event.shiftKey, moved: false };
     canvas.setPointerCapture(event.pointerId);
   });
@@ -407,6 +409,7 @@ function bindUI() {
     drag.x = event.clientX; drag.y = event.clientY;
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
     if (drag.mode === 'select') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
+    if (drag.mode === 'pick') return;
     if (drag.mode === 'orbit') SkeletonFitCamera.dragRotate(camera, dx, dy);
     else SkeletonFitCamera.dragPan(camera, dx, dy, canvas.clientHeight);
     draw();
@@ -416,7 +419,7 @@ function bindUI() {
     $('selectionBox').hidden = true;
     if (drag.button === 0) {
       if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
-      else if (!drag.moved && !selectMarkerAt(event.clientX, event.clientY)) {
+      else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY) && !selectMarkerAt(event.clientX, event.clientY)) {
         const hit = hitBone(event.clientX, event.clientY);
         if (hit) {
           const ray = SkeletonFitCamera.screenRay(camera, event.clientX, event.clientY, canvas.getBoundingClientRect());

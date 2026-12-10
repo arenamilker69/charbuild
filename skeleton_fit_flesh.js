@@ -4,7 +4,6 @@
 // membranes. Points carry a normalised offset inside their bone's box, so they
 // follow the bone (offset, joint chain, world transform) and scale with it.
 const SkeletonFitFlesh = (() => {
-  const STORAGE_KEY = 'skeleton-studio-flesh-v1';
   const SEXES = ['male', 'female'];
   const MAX_POINTS = 500;
   const LIMIT = 4;
@@ -264,19 +263,6 @@ const SkeletonFitFlesh = (() => {
     if (!store) return 'no flesh';
     return `${store.points.length} pts · ${store.edges.length} links · ${trianglesFor(store).length} faces`;
   }
-  function loadStore(storage) {
-    try {
-      const raw = storage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      const out = {};
-      for (const sex of SEXES) out[sex] = cleanStore(parsed?.[sex], []);
-      return out;
-    } catch { return null; }
-  }
-  function saveStore(storage, store) {
-    try { storage.setItem(STORAGE_KEY, JSON.stringify(store)); return true; } catch { return false; }
-  }
   function serialize(store) {
     const out = {};
     for (const sex of SEXES) {
@@ -291,10 +277,10 @@ const SkeletonFitFlesh = (() => {
   }
 
   return {
-    STORAGE_KEY, SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
+    SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
     findPoint, boneFrame, toFitted, posedPoint, worldPoint, mirrorId, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor,
-    buildDrawData, cleanStore, validateStore, summary, loadStore, saveStore, serialize,
+    buildDrawData, cleanStore, validateStore, summary, serialize,
     worldToBoneLocal, undoJointChain, undoBoneOffset
   };
 })();

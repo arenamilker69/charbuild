@@ -7,8 +7,6 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ALLOWED_PREFIXES = ('standard_blue_male.', 'standard_blue_female.')
 ALLOWED_EXTS = ('.obj', '.json')
-FLESH_FILE = os.path.join(ROOT, 'flesh.json')
-FLESH_KEY = 'SkeletonFitFlesh'
 
 class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -27,37 +25,12 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         if path == '/api/skeleton-files':
             self._send_json(200, {'writable': True})
             return
-        if path == '/api/flesh':
-            self._send_json(200, self._read_flesh())
-            return
         if path == '/api/user-statues':
             self._send_json(200, self._list_user_statues())
             return
         if path == '/':
             self.path = '/skeleton_fit.html'
         super().do_GET()
-
-    def _read_flesh(self):
-        try:
-            with open(FLESH_FILE, 'r', encoding='utf-8') as fh:
-                data = json.load(fh)
-            if isinstance(data, dict) and FLESH_KEY in data:
-                data = data[FLESH_KEY]
-            if not isinstance(data, dict):
-                return {'flesh': None}
-            return {'flesh': data, 'saved': True}
-        except Exception:
-            return {'flesh': None}
-
-    def _write_flesh(self, flesh):
-        if not isinstance(flesh, dict):
-            raise ValueError('Expected a flesh object.')
-        payload = {FLESH_KEY: flesh}
-        text = json.dumps(payload, indent=1, sort_keys=True)
-        tmp = FLESH_FILE + '.tmp'
-        with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
-            fh.write(text + '\n')
-        os.replace(tmp, FLESH_FILE)
 
     def _list_user_statues(self):
         """Scan statues/ for .obj files and return a list of statue specs.
@@ -108,21 +81,6 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split('?', 1)[0]
-        if path == '/api/flesh':
-            try:
-                length = int(self.headers.get('Content-Length') or '0')
-                if length <= 0 or length > 16 * 1024 * 1024:
-                    self._send_json(400, {'error': 'Invalid payload size.'})
-                    return
-                data = json.loads(self.rfile.read(length).decode('utf-8'))
-                if not isinstance(data, dict) or 'flesh' not in data:
-                    self._send_json(400, {'error': 'Expected a flesh payload.'})
-                    return
-                self._write_flesh(data['flesh'])
-                self._send_json(200, {'ok': True, 'file': 'flesh.json'})
-            except Exception as exc:
-                self._send_json(500, {'error': str(exc)})
-            return
         if path != '/api/skeleton-files':
             self._send_json(404, {'error': 'Unknown endpoint.'})
             return

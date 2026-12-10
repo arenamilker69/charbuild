@@ -38,8 +38,9 @@ Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
 to make it the active bone (clicking selects, it does not add), then press
-**Add point**. One press adds one point, placed where you last clicked that
-bone — or at the bone's centre if you only picked it from the dropdown. A point
+**Add point**. Clicking an existing flesh point selects it. One press adds one
+point, placed where you last clicked that bone — or at the bone's centre if you
+only picked it from the dropdown. A point
 is stored as a normalised offset inside that bone's box, so it follows the bone
 when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
@@ -61,10 +62,9 @@ Z forward).
 
 **Male** and **Female** have completely separate flesh stores — the tabs at the
 top of the popup switch which one you are looking at, and points always go to
-the sex of the body you clicked. Flesh is saved automatically: to `flesh.json`
-in the project when the page is served by `serve_skeleton_studio.py` (the
-`/api/flesh` endpoint), with a browser-storage copy as backup. It also rides
-along in **Download scene JSON** and is restored by **Open scene JSON**.
+the sex of the body you clicked. **Nothing is saved automatically.** Flesh stays
+in the page for the session and is only written out when you press **Download
+scene JSON**; **Open scene JSON** brings it back. A reload starts empty.
 
 Click a bone mesh in the 3D view to select it (the nearest visible triangle
 wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer
@@ -188,23 +188,6 @@ optional `.meta.json` sidecar for naming and metadata.
 The viewer compares your statue against the skeleton using the **Skeleton vs
 statue** panel: pick a skeleton and your statue, click **Measure nearest
 surface gap**, and read the gap in metres.
-
-### Run the tests
-
-No dependencies needed — plain Node 20+:
-
-```sh
-node test_symmetry.mjs       # mesh mirror symmetry + fit/pivot/bone-offset math
-node test_flesh.mjs          # flesh points, transforms, mirroring, store persistence
-node test_flesh_ui.mjs       # flesh editor popup, end-to-end
-node test_flesh_server.mjs   # /api/flesh GET + POST against a live dev server
-node test_camera.mjs         # camera, freecam, key controller, rig chains
-node test_templates.mjs      # skeleton templates and scene export/import
-node test_page_runtime.mjs   # the whole page in a fake DOM: spawn, all controls, flesh
-```
-
-Click through the real thing with `python3 serve_skeleton_studio.py 8080 0.0.0.0`
-and open `http://localhost:8080/skeleton_fit.html`.
 
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
