@@ -169,45 +169,56 @@ const SkeletonFitFlesh = (() => {
   }
   function buildDrawData(body, store, activeIds) {
     if (!store || !store.points.length) return null;
-    const posed = new Map();
+    // Every point is drawn twice, once per side, and every triangle and link
+    // with it, so the flesh is one mirrored surface rather than dots that drift.
+    const posed = new Map(), mirrored = new Map();
     for (const point of store.points) {
       const q = posedPoint(point, body);
       if (q) posed.set(point.id, q);
+      const m = mirroredPosed(point, body);
+      if (m) mirrored.set(point.id, m);
     }
     const active = new Set(activeIds || []);
     const tris = trianglesFor(store).filter(tri => tri.every(id => posed.has(id)));
-    const triPositions = new Float32Array(tris.length * 9);
-    const triNormals = new Float32Array(tris.length * 9);
-    const triColors = new Float32Array(tris.length * 9);
+    const triPositions = new Float32Array(tris.length * 18);
+    const triNormals = new Float32Array(tris.length * 18);
+    const triColors = new Float32Array(tris.length * 18);
     let cursor = 0;
     for (const tri of tris) {
-      const q = tri.map(id => posed.get(id));
-      const n = triangleNormal(q[0], q[1], q[2]);
-      for (const p of q) {
-        triPositions.set(p, cursor);
-        triNormals.set(n, cursor);
-        triColors.set(MEMBRANE, cursor);
-        cursor += 3;
+      for (const side of [[posed, 1], [mirrored, -1]]) {
+        const q = tri.map(id => side[0].get(id));
+        if (q.some(p => !p)) continue;
+        const n = triangleNormal(q[0], q[1], q[2]).map((v, i) => i === 0 ? v * side[1] : v);
+        for (const p of q) {
+          triPositions.set(p, cursor);
+          triNormals.set(n, cursor);
+          triColors.set(MEMBRANE, cursor);
+          cursor += 3;
+        }
       }
     }
     const lines = store.edges.filter(([a, b]) => posed.has(a) && posed.has(b));
-    const linePositions = new Float32Array(lines.length * 6);
-    const lineNormals = new Float32Array(lines.length * 6);
-    const lineColors = new Float32Array(lines.length * 6);
+    const linePositions = new Float32Array(lines.length * 12);
+    const lineNormals = new Float32Array(lines.length * 12);
+    const lineColors = new Float32Array(lines.length * 12);
     cursor = 0;
     for (const [a, b] of lines) {
-      for (const p of [posed.get(a), posed.get(b)]) {
-        linePositions.set(p, cursor);
-        lineNormals.set([0, 1, 0], cursor);
-        lineColors.set(LINE, cursor);
-        cursor += 3;
+      for (const side of [posed, mirrored]) {
+        const q = [side.get(a), side.get(b)];
+        if (q.some(p => !p)) continue;
+        for (const p of q) {
+          linePositions.set(p, cursor);
+          lineNormals.set([0, 1, 0], cursor);
+          lineColors.set(LINE, cursor);
+          cursor += 3;
+        }
       }
     }
     const visible = store.points.filter(point => posed.has(point.id));
     const dots = [];
     for (const point of visible) {
       dots.push({ p: posed.get(point.id), on: active.has(point.id), twin: false });
-      const twin = mirroredPosed(point, body);
+      const twin = mirrored.get(point.id);
       if (twin) dots.push({ p: twin, on: active.has(point.id), twin: true });
     }
     const dotPositions = new Float32Array(dots.length * 3);
@@ -221,8 +232,8 @@ const SkeletonFitFlesh = (() => {
       cursor += 3;
     }
     return {
-      triPositions, triNormals, triColors, triCount: tris.length * 3,
-      linePositions, lineNormals, lineColors, lineCount: lines.length * 2,
+      triPositions, triNormals, triColors, triCount: triPositions.length / 3,
+      linePositions, lineNormals, lineColors, lineCount: linePositions.length / 3,
       dotPositions, dotNormals, dotColors, dotCount: dots.length
     };
   }

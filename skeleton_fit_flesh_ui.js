@@ -28,11 +28,15 @@ const SkeletonFitFleshUI = (() => {
       const points = store()?.points || [];
       return points.find(point => point.id === activeId) || null;
     };
-    function prune() {
+    // the only way selection changes: `selected` and `activeId` always agree
+    function setSelection(ids, active = null) {
       const have = new Set((store()?.points || []).map(point => point.id));
-      selected = selected.filter(id => have.has(id));
-      if (activeId != null && !have.has(activeId)) activeId = null;
-      if (activeId == null) activeId = selected[selected.length - 1] ?? null;
+      const next = [...new Set(ids)].filter(id => have.has(id));
+      selected = next;
+      activeId = active != null && next.includes(active) ? active : next[next.length - 1] ?? null;
+    }
+    function prune() {
+      setSelection(selected, activeId);
     }
 
 
@@ -57,7 +61,7 @@ const SkeletonFitFleshUI = (() => {
         b.dataset.sex = s;
         b.addEventListener('click', () => {
           sex = s;
-          selected = [];
+          setSelection([]);
           const current = body();
           message = current && current.sex !== s ? `This is the ${s} flesh store. Spawn a ${s} body to edit it.` : '';
           repaint();
@@ -121,13 +125,13 @@ const SkeletonFitFleshUI = (() => {
       mk('fleshDelete', 'Delete points', 'danger', () => run(() => {
         const s = store();
         const count = SkeletonFitFlesh.deletePoints(s, selected);
-        selected = [];
+        setSelection([]);
         message = `Deleted ${count} point${count === 1 ? '' : 's'}.`;
         return count > 0;
       }), 'Delete selected points and their links');
       mk('fleshClear', 'Clear flesh', 'danger', () => run(() => {
         SkeletonFitFlesh.clearStore(store());
-        selected = [];
+        setSelection([]);
         message = 'Flesh cleared for this sex.';
         return true;
       }), 'Remove all flesh for the current sex');
@@ -213,7 +217,7 @@ const SkeletonFitFleshUI = (() => {
       if (!activeBone) { setMessage('Select a bone in the view first.', 'err'); return; }
       run(() => {
         const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local);
-        selected = [made.id];
+        setSelection([made.id]);
         message = `Added a point on ${activeBone}.`;
         return true;
       });
@@ -233,14 +237,13 @@ const SkeletonFitFleshUI = (() => {
     function selectPoint(id) {
       activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
       if (selected.length === 1 && selected[0] === id) { clearSelection(); return true; }
-      if (selected.includes(id)) { selected = selected.filter(item => item !== id); activeId = selected[selected.length - 1] ?? null; message = ''; repaint(); return true; }
+      if (selected.includes(id)) { setSelection(selected.filter(item => item !== id)); message = ''; repaint(); return true; }
       toggleSelect(id, false);
       return true;
     }
     function toggleSelect(id, additive) {
-      if (!additive) selected = selected.length === 1 && selected[0] === id ? [] : [id];
-      else selected = selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id];
-      activeId = selected.includes(id) ? id : selected[selected.length - 1] ?? null;
+      if (!additive) setSelection(selected.length === 1 && selected[0] === id ? [] : [id], id);
+      else setSelection(selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id], id);
       message = '';
       repaint();
     }
@@ -250,8 +253,7 @@ const SkeletonFitFleshUI = (() => {
     }
     function clearSelection() {
       if (!selected.length) return;
-      selected = [];
-      activeId = null;
+      setSelection([]);
       message = '';
       repaint();
     }
@@ -336,7 +338,7 @@ const SkeletonFitFleshUI = (() => {
       if (open) {
         const b = body();
         if (b) { sex = b.sex; activeBone = b.selectedBone || b.meshes[0]?.name || null; }
-        selected = [];
+        setSelection([]);
       }
       repaint();
       if (open && canvas?.focus) canvas.focus({ preventScroll: true });
@@ -384,7 +386,7 @@ const SkeletonFitFleshUI = (() => {
       const s = b ? getStore(b.sex) : null;
       if (s) {
         const own = s.points.filter(point => point.bone === name);
-        if (own.length) selected = [own[own.length - 1].id];
+        if (own.length) setSelection([own[own.length - 1].id]);
       }
       message = '';
       render();
