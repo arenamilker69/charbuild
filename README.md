@@ -40,24 +40,30 @@ Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
 to make it the active bone (clicking selects, it does not add), then press
 **Add point**. Clicking an existing flesh point selects it. One press adds one
 point, placed where you last clicked that bone — or at the bone's centre if you
-only picked it from the dropdown. A point
+only picked it from the dropdown. With a point selected, a new point starts
+exactly on that selected point. A point
 is stored as a normalised offset inside that bone's box, so it follows the bone
 when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
 point relative to its bone; **Snap to surface** drops it onto the nearest bone
 vertex.
 
-Select two or more points in the list (click, Shift-click to add) and press
+Click a point in the 3D view to select it — selected points turn blue on screen
+and are highlighted in the list. Click it again, or click its list row again, to
+deselect; Shift-click or Ctrl/Cmd-click adds to the selection. Select two or more
+points in the list and press
 **Connect**. Two points make a line, three connected points make a triangle,
 four make a quad — triangulation is automatic wherever a closed loop forms.
 Points on **different bones** connect too: that link stretches and flexes as
 the joints move, so it behaves like skin over a joint. Membranes are filled
 with a skin colour, links draw as dark red lines, points as dots.
 
-**Mirror left / right** (off by default) keeps symmetry when you want it: adding a point to
-`_L` also adds its `_R` twin, nudging one nudges the other, and connecting
-mirrors the links. Midline bones stay single. Leave the switch off for
-asymmetric flesh. Flesh uses the same axes as the bone editor (X right, Y up,
+**Mirror left / right** (off by default) keeps exact symmetry when you want it:
+adding a point to `_L` also adds its `_R` twin as a true reflection, so cutting
+the skeleton down the middle gives two equal halves. Midline bones like **Head**
+mirror onto themselves — a point on the right of the head gets its reflected
+partner on the left, and a triangle built on one side is mirrored to the other.
+Nudging a point moves its twin too. Leave the switch off for asymmetric flesh. Flesh uses the same axes as the bone editor (X right, Y up,
 Z forward).
 
 **Male** and **Female** have completely separate flesh stores — the tabs at the

@@ -127,12 +127,18 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    flesh point selects that point instead.
 3. Click **+ Add point on bone**. One press adds **one** point, placed where you
    last clicked that bone (or the bone's centre if you haven't clicked it yet).
-4. Tick **Mirror left / right** if you want the opposite-side twin added at the
-   same time. It is off by default, so a press never adds more than one point.
-5. Click rows in the point list to select them. The **X / Y / Z** fields show the
-   selected point's offsets inside its bone — type a value and press Enter to
-   move the point. With two or more points selected, press **Connect** to link
-   them: 2 points make a line, 3 make a triangle.
+   If a point is already selected, the new point starts exactly on it.
+4. Tick **Mirror left / right** for exact symmetry: the twin is a true
+   reflection, so the two halves of the skeleton match. Midline bones like
+   **Head** mirror onto themselves, so a triangle on the right of the head also
+   appears on the left. It is off by default, so a press never adds more than
+   one point.
+5. Click a point in the 3D view or its row in the list to select it — selected
+   points draw blue and the row highlights. Click it again to deselect;
+   Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
+   show the selected point's offsets inside its bone — type a value and press
+   Enter to move the point. With two or more points selected, press **Connect**
+   to link them: 2 points make a line, 3 make a triangle.
 6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
    steps, or **Snap to surface** to pull it back onto the bone.
 7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**

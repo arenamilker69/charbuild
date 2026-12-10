@@ -85,6 +85,17 @@ const SkeletonFitFlesh = (() => {
     store.points.push(point);
     return point;
   }
+  function mirrorTwinLocal(local, body, fromBone, toBone) {
+    const a = boneFrame(body, fromBone), b = boneFrame(body, toBone);
+    if (!a || !b) return [-local[0], local[1], local[2]];
+    const worldX = a.center[0] + local[0] * a.half[0];
+    return [(-worldX - b.center[0]) / b.half[0], local[1], local[2]];
+  }
+  function twinFor(store, point, body) {
+    if (point.pair != null) return findPoint(store, point.pair);
+    const other = counterpart(point.bone);
+    return other ? store.points.find(item => item.bone === other && Math.abs(item.local[0] + point.local[0]) < 1e-6) || null : null;
+  }
   function addPoint(store, body, bone, local, mirror) {
     if (store.points.length + 1 >= MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     const names = body.meshes.map(mesh => mesh.name);
@@ -92,20 +103,26 @@ const SkeletonFitFlesh = (() => {
     const offset = [0, 1, 2].map(i => clamp(Number(local?.[i]) || 0, -LIMIT, LIMIT));
     const point = pushPoint(store, bone, offset, null);
     const other = counterpart(bone);
-    if (mirror && other && names.includes(other)) {
-      const twin = pushPoint(store, other, [offset[0] === 0 ? 0 : -offset[0], offset[1], offset[2]], point.id);
-      point.pair = twin.id;
+    // a midline bone mirrors onto itself, so the reflection is still an exact half-swap
+    const twinBone = other && names.includes(other) ? other : (!other && names.includes(bone) ? bone : null);
+    if (mirror && twinBone) {
+      const twinLocal = mirrorTwinLocal(offset, body, bone, twinBone);
+      const distinct = twinBone !== bone || Math.abs(twinLocal[0] - offset[0]) > 1e-6;
+      if (distinct && store.points.length < MAX_POINTS) {
+        const twin = pushPoint(store, twinBone, twinLocal, point.id);
+        point.pair = twin.id;
+      }
     }
     return { id: point.id, pair: point.pair };
   }
-  function movePoint(store, id, local, mirror) {
+  function movePoint(store, id, local, mirror, body) {
     const point = findPoint(store, id);
     if (!point) return;
     const offset = [0, 1, 2].map(i => clamp(Number(local?.[i]) || 0, -LIMIT, LIMIT));
     point.local = offset;
     if (mirror && point.pair != null) {
       const twin = findPoint(store, point.pair);
-      if (twin) twin.local = [offset[0] === 0 ? 0 : -offset[0], offset[1], offset[2]];
+      if (twin) twin.local = mirrorTwinLocal(offset, body, point.bone, twin.bone);
     }
   }
   function hasEdge(store, a, b) {
@@ -281,7 +298,7 @@ const SkeletonFitFlesh = (() => {
     findPoint, boneFrame, toFitted, posedPoint, worldPoint, mirrorId, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor,
     buildDrawData, cleanStore, validateStore, summary, serialize,
-    worldToBoneLocal, undoJointChain, undoBoneOffset
+    worldToBoneLocal, undoJointChain, undoBoneOffset, mirrorTwinLocal, twinFor
   };
 })();
 

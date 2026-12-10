@@ -54,7 +54,7 @@ const SkeletonFitFleshUI = (() => {
           selected = [];
           const current = body();
           message = current && current.sex !== s ? `This is the ${s} flesh store. Spawn a ${s} body to edit it.` : '';
-          render();
+          repaint();
         });
         tabs.append(b);
       }
@@ -171,7 +171,7 @@ const SkeletonFitFleshUI = (() => {
           const value = Number(nodes.input(i).value);
           return Number.isFinite(value) ? value : point.local[i];
         });
-        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn());
+        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn(), body());
         return true;
       });
     }
@@ -181,7 +181,7 @@ const SkeletonFitFleshUI = (() => {
       run(() => {
         const local = point.local.slice();
         local[index] = clamp(local[index] + delta, -SkeletonFitFlesh.LIMIT, SkeletonFitFlesh.LIMIT);
-        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn());
+        SkeletonFitFlesh.movePoint(store(), point.id, local, mirrorOn(), body());
         return true;
       });
     }
@@ -201,7 +201,7 @@ const SkeletonFitFleshUI = (() => {
         }
         if (!best) throw new Error('No surface found on that bone.');
         const half = [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
-        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), mirrorOn());
+        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), mirrorOn(), body());
         return true;
       });
     }
@@ -223,6 +223,9 @@ const SkeletonFitFleshUI = (() => {
       const b = body();
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
+      // a selected point is the anchor: new points start exactly on it
+      const anchor = active();
+      if (anchor) { addPointAt(anchor.local.slice(), anchor.bone); return; }
       if (!activeBone) { setMessage('Click a bone in the view first.', 'err'); return; }
       const picked = getSurfacePoint ? getSurfacePoint(activeBone) : null;
       addPointAt(picked || [0, 0, 0], activeBone);
@@ -230,13 +233,27 @@ const SkeletonFitFleshUI = (() => {
     }
     function selectPoint(id) {
       activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
-      if (!selected.includes(id)) toggleSelect(id, false);
+      if (selected.length === 1 && selected[0] === id) { clearSelection(); return true; }
+      if (selected.includes(id)) { selected = selected.filter(item => item !== id); message = ''; repaint(); return true; }
+      toggleSelect(id, false);
+      return true;
     }
     function toggleSelect(id, additive) {
-      if (!additive) selected = [id];
+      if (!additive) selected = selected.length === 1 && selected[0] === id ? [] : [id];
       else if (selected.includes(id)) selected = selected.filter(item => item !== id);
       else selected = [...selected, id];
+      message = '';
+      repaint();
+    }
+    function repaint() {
       render();
+      onChange();
+    }
+    function clearSelection() {
+      if (!selected.length) return;
+      selected = [];
+      message = '';
+      repaint();
     }
 
     function render() {
@@ -273,7 +290,9 @@ const SkeletonFitFleshUI = (() => {
         })(), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
         row.addEventListener('click', event => {
           activeBone = point.bone;
-          toggleSelect(point.id, Boolean(event.shiftKey));
+          const additive = Boolean(event.shiftKey || event.ctrlKey || event.metaKey);
+          if (!additive && selected.length === 1 && selected[0] === point.id) { clearSelection(); return; }
+          toggleSelect(point.id, additive);
         });
         nodes.list.append(row);
       }
@@ -304,7 +323,7 @@ const SkeletonFitFleshUI = (() => {
         if (b) { sex = b.sex; activeBone = b.selectedBone || b.meshes[0]?.name || null; }
         selected = [];
       }
-      render();
+      repaint();
       if (open && canvas?.focus) canvas.focus({ preventScroll: true });
     }
     function sync() {
@@ -335,7 +354,7 @@ const SkeletonFitFleshUI = (() => {
       const b = target || body();
       if (b) sex = b.sex;
       message = '';
-      render();
+      repaint();
     }
     function noteBone(name) {
       if (!open) return;
@@ -359,7 +378,7 @@ const SkeletonFitFleshUI = (() => {
       });
     }
     return {
-      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint,
+      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, clearSelection,
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }
