@@ -31,7 +31,6 @@ const SkeletonFitFlesh = (() => {
     return [0, 1, 2].map(i => frame.center[i] + point.local[i] * frame.half[i]);
   }
   function mirroredPosed(point, body) {
-    if (!point.mirrored) return null;
     const twin = twinBoneOf(point.bone, body);
     return posedPoint({ bone: twin, local: mirrorLocal(point.local, body, point.bone, twin) }, body);
   }
@@ -93,11 +92,10 @@ const SkeletonFitFlesh = (() => {
     const worldX = from.center[0] + local[0] * from.half[0];
     return [(-worldX - target.center[0]) / target.half[0], local[1], local[2]];
   }
-  function pushPoint(store, bone, local, mirrored) {
+  function pushPoint(store, bone, local) {
     const point = {
       id: store.nextId++, bone,
-      local: local.map(n => clamp(Number(n) || 0, -LIMIT, LIMIT)),
-      mirrored: mirrored !== false
+      local: local.map(n => clamp(Number(n) || 0, -LIMIT, LIMIT))
     };
     store.points.push(point);
     return point;
@@ -107,14 +105,8 @@ const SkeletonFitFlesh = (() => {
   function addPoint(store, body, bone, local) {
     if (store.points.length >= MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     if (!body.meshes.some(mesh => mesh.name === bone)) throw new Error('Select a bone in the 3D view first.');
-    const point = pushPoint(store, bone, local, true);
-    return { id: point.id, mirrored: point.mirrored };
-  }
-  function setMirror(store, id, on) {
-    const point = findPoint(store, id);
-    if (!point) return false;
-    point.mirrored = Boolean(on);
-    return true;
+    const point = pushPoint(store, bone, local);
+    return { id: point.id };
   }
   function movePoint(store, id, local, body) {
     const point = findPoint(store, id);
@@ -215,7 +207,7 @@ const SkeletonFitFlesh = (() => {
     const dots = [];
     for (const point of visible) {
       dots.push({ p: posed.get(point.id), on: active.has(point.id), twin: false });
-      const twin = point.mirrored ? mirroredPosed(point, body) : null;
+      const twin = mirroredPosed(point, body);
       if (twin) dots.push({ p: twin, on: active.has(point.id), twin: true });
     }
     const dotPositions = new Float32Array(dots.length * 3);
@@ -234,55 +226,21 @@ const SkeletonFitFlesh = (() => {
       dotPositions, dotNormals, dotColors, dotCount: dots.length
     };
   }
-  function hasPairData(points) {
-    return Array.isArray(points) && points.some(item => Number(item?.pair) > 0);
-  }
-  // old saves stored two points per mirror; fold each pair back into one mirrored point
-  function collapsePairs(points, rawPoints) {
-    const pairOf = new Map();
-    for (const item of rawPoints) {
-      const id = Number(item?.id), pair = Number(item?.pair);
-      if (Number.isFinite(id) && Number.isFinite(pair) && pair > 0) pairOf.set(id, pair);
-    }
-    const ids = new Set(points.map(point => point.id));
-    const drop = new Set();
-    for (const point of points) {
-      const pair = pairOf.get(point.id);
-      if (pair == null || !ids.has(pair) || drop.has(pair)) continue;
-      point.mirrored = !SkeletonFitBones.counterpart(point.bone);
-      drop.add(pair);
-    }
-    return points.filter(point => !drop.has(point.id));
-  }
   function cleanStore(raw, names) {
     const store = emptyStore();
     if (!raw || typeof raw !== 'object') return store;
     let maxId = 0;
     const seen = new Set();
-    const dropped = new Set();
-    if (hasPairData(raw.points)) {
-      const pairOf = new Map();
-      for (const item of raw.points) {
-        const id = Number(item?.id), pair = Number(item?.pair);
-        if (Number.isFinite(id) && Number.isFinite(pair) && pair > id) pairOf.set(id, pair);
-      }
-      for (const [id, pair] of pairOf) { dropped.add(pair); }
-      store.droppedPairs = pairOf;
-    }
     for (const item of Array.isArray(raw.points) ? raw.points.slice(0, MAX_POINTS) : []) {
       if (!item || typeof item !== 'object') continue;
       const id = Number(item.id);
-      if (!Number.isFinite(id) || id <= 0 || seen.has(id) || dropped.has(id) || !names.includes(item.bone)) continue;
+      if (!Number.isFinite(id) || id <= 0 || seen.has(id) || !names.includes(item.bone)) continue;
       const local = item.local;
       if (!Array.isArray(local) || local.length !== 3 || local.some(n => typeof n !== 'number' || !Number.isFinite(n))) continue;
       seen.add(id);
       maxId = Math.max(maxId, id);
-      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)), mirrored: item.mirrored !== false });
+      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)) });
     }
-    for (const point of store.points) {
-      if (store.droppedPairs?.has(point.id)) point.mirrored = true;
-    }
-    delete store.droppedPairs;
     const ids = new Set(store.points.map(point => point.id));
     const edges = Array.isArray(raw.edges) ? raw.edges : [];
     for (const [a, b] of edges.slice(0, MAX_POINTS * 4)) {
@@ -312,7 +270,7 @@ const SkeletonFitFlesh = (() => {
       const entry = store?.[sex] || emptyStore();
       out[sex] = {
         nextId: entry.nextId,
-        points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice(), mirrored: point.mirrored })),
+        points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice() })),
         edges: entry.edges.map(edge => edge.slice())
       };
     }
@@ -321,10 +279,10 @@ const SkeletonFitFlesh = (() => {
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
-    findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint, setMirror,
+    findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor,
     buildDrawData, cleanStore, validateStore, summary, serialize,
-    worldToBoneLocal, undoJointChain, undoBoneOffset, cleanStore, validateStore
+    worldToBoneLocal, undoJointChain, undoBoneOffset
   };
 })();
 

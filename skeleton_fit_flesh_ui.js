@@ -88,7 +88,7 @@ const SkeletonFitFleshUI = (() => {
           nudge.append(b);
         }
       });
-      const mirrorNote = el('p', 'flesh-check', 'Every point is mirrored by default.');
+      const mirrorNote = el('p', 'flesh-check', 'Every point is mirrored.');
       const actions = el('div', 'flesh-actions');
       const buttons = new Map();
       const mk = (id, text, cls, fn, title) => {
@@ -279,7 +279,7 @@ const SkeletonFitFleshUI = (() => {
         const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
         row.append(el('span', 'flesh-dot'), (() => {
           const meta = el('span');
-          meta.append(el('b', '', `P${point.id} `), el('small', '', `· ${point.bone}${point.mirrored ? ' ⇄ mirrored' : ''}`));
+          meta.append(el('b', '', `P${point.id} `), el('small', '', `· ${point.bone} ⇄ mirrored`));
           return meta;
         })(), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
         row.addEventListener('click', event => {

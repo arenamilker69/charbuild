@@ -1,7 +1,6 @@
 'use strict';
 
 const SkeletonFitTemplates = (() => {
-  const TEMPLATE_STORAGE_KEY = 'skeleton-studio-templates-v1';
   const SEXES = ['male', 'female'];
   const { TARGET_NAMES, formulaTargets, parseOBJ, fitVertical, makeBaseFit, transformToFit } = SkeletonFitGeometry;
 
@@ -322,7 +321,7 @@ const SkeletonFitTemplates = (() => {
   }
 
   return {
-    TEMPLATE_STORAGE_KEY, SEXES, isZeroOffset, cloneOffsets, cleanTemplateOffsets,
+    SEXES, isZeroOffset, cloneOffsets, cleanTemplateOffsets,
     applyOffsetsToObjects, stripOffsetsFromObjects, composeAroundRawCenter, invertTransformPoint,
     bakeBodyIntoTemplate, applyTemplateToSource, createSourceEntry, resetSourceToFactory,
     serializeBaselineOBJ, buildBaselineExport, buildTemplatesPayload,
