@@ -3,89 +3,11 @@
 const SkeletonFitScene = (() => {
   const { rotatePoint } = SkeletonFitCamera;
   const { JOINT_NAMES, evaluateReach, serializeOBJ, buildFitJson } = SkeletonFitRig;
-  const BONE_FIELDS = ['TX', 'TY', 'TZ', 'RX', 'RY', 'RZ'];
-  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-
-  function applyBoneEdit(body, eventTargetId, readField, onInvalid) {
-    if (!body || !body.selectedBones.size) return false;
-    const names = body.meshes.map(mesh => mesh.name);
-    if (body.selectedBones.size === 1) {
-      const numbers = BONE_FIELDS.map(key => Number(readField(`bone${key}`)));
-      if (numbers.some(n => !Number.isFinite(n))) { onInvalid(); return false; }
-      const value = {
-        translation: numbers.slice(0, 3).map(n => clamp(n, -1, 1)),
-        rotation: numbers.slice(3).map(n => clamp(n, -180, 180))
-      };
-      SkeletonFitBones.setTransform(body.boneTransforms, body.selectedBone, value, names, body.symmetry);
-      return true;
-    }
-    const key = eventTargetId.slice(-2), axis = 'XYZ'.indexOf(key[1]), delta = Number(readField(eventTargetId));
-    if (!Number.isFinite(delta) || delta === 0) { onInvalid(); return false; }
-    const chosen = [body.selectedBone, ...body.selectedBones].filter((name, i, all) => body.selectedBones.has(name) && all.indexOf(name) === i);
-    const boneCurrentCenter = name => body.partBounds.get(name).center.map((n, i) => n + (body.boneTransforms[name]?.translation[i] || 0));
-    const applyGroupDelta = (name, pivot, dTrans, dRot) => {
-      const old = body.boneTransforms[name] || SkeletonFitBones.zero();
-      const center = body.partBounds.get(name).center;
-      let translation = old.translation.slice();
-      let rotation = old.rotation.slice();
-      if (dTrans) {
-        translation = translation.map((v, i) => clamp(v + dTrans[i], -1, 1));
-      } else {
-        const moved = rotatePoint(center.map((n, i) => n + translation[i]), pivot, dRot);
-        translation = moved.map((n, i) => clamp(n - center[i], -1, 1));
-        rotation = SkeletonFitBones.composeRotation(rotation, dRot);
-      }
-      SkeletonFitBones.setTransform(body.boneTransforms, name, { translation, rotation }, names, body.symmetry);
-    };
-    if (!body.symmetry) {
-      const pivot = [0, 1, 2].map(i => chosen.reduce((sum, name) => sum + boneCurrentCenter(name)[i], 0) / chosen.length);
-      const dTrans = key[0] === 'T' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
-      const dRot = key[0] === 'R' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
-      for (const name of chosen) applyGroupDelta(name, pivot, dTrans, dRot);
-      return true;
-    }
-    const primary = body.selectedBone?.endsWith('_R') ? 'R' : 'L';
-    const seen = new Set(), sources = [];
-    for (const name of chosen) {
-      const other = SkeletonFitBones.counterpart(name);
-      if (!other) {
-        if (!seen.has(name)) { seen.add(name); sources.push(name); }
-        continue;
-      }
-      if (seen.has(name) || seen.has(other)) continue;
-      seen.add(name); seen.add(other);
-      const bothSelected = body.selectedBones.has(name) && body.selectedBones.has(other);
-      sources.push(bothSelected ? (name.endsWith(`_${primary}`) ? name : other) : name);
-    }
-    const sideSign = name => name.endsWith('_L') ? 1 : name.endsWith('_R') ? -1 : 0;
-    const primarySign = primary === 'L' ? 1 : -1;
-    const canonicalCenter = name => {
-      const c = boneCurrentCenter(name);
-      const s = sideSign(name);
-      return s && s !== primarySign ? [-c[0], c[1], c[2]] : c;
-    };
-    const hasPaired = sources.some(name => Boolean(SkeletonFitBones.counterpart(name)));
-    const canonicalPivot = [0, 1, 2].map(i => sources.reduce((sum, name) => sum + canonicalCenter(name)[i], 0) / sources.length);
-    if (!hasPaired) canonicalPivot[0] = 0;
-    const baseTrans = key[0] === 'T' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
-    const baseRot = key[0] === 'R' ? [0, 1, 2].map(i => i === axis ? delta : 0) : null;
-    for (const name of sources) {
-      const s = sideSign(name);
-      if (s === 0) {
-        const midTrans = baseTrans ? [0, baseTrans[1], baseTrans[2]] : null;
-        const midRot = baseRot ? [baseRot[0], 0, 0] : null;
-        if ((midTrans && midTrans.every(v => v === 0)) || (midRot && midRot.every(v => v === 0))) continue;
-        applyGroupDelta(name, [0, canonicalPivot[1], canonicalPivot[2]], midTrans, midRot);
-      } else if (s === primarySign) {
-        applyGroupDelta(name, canonicalPivot, baseTrans, baseRot);
-      } else {
-        const reflPivot = [-canonicalPivot[0], canonicalPivot[1], canonicalPivot[2]];
-        const reflTrans = baseTrans ? [-baseTrans[0], baseTrans[1], baseTrans[2]] : null;
-        const reflRot = baseRot ? [baseRot[0], -baseRot[1], -baseRot[2]] : null;
-        applyGroupDelta(name, reflPivot, reflTrans, reflRot);
-      }
-    }
-    return true;
+  function measurementTable(fit) {
+    const rows = SkeletonFitGeometry.TARGET_NAMES.map((name, i) =>
+      `<span>${name}</span><b>${fit.requestedArray[i].toFixed(3)}</b><b>${fit.fittedArray[i].toFixed(3)}</b>`).join('');
+    return '<div class="measurement-grid"><span class="muted">Measure (m)</span><span class="muted">Target</span>' +
+      `<span class="muted">Fitted</span>${rows}</div>`;
   }
   function saveText(name, content, type) {
     const url = URL.createObjectURL(new Blob([content], { type }));
@@ -109,7 +31,7 @@ const SkeletonFitScene = (() => {
     saveText(out.jsonName, out.jsonText, 'application/json');
     return out;
   }
-  function sceneData(bodies, selectedId, sourceCache) {
+  function sceneData(bodies, selectedId, sourceCache, flesh) {
     const templates = {};
     if (sourceCache) {
       for (const sex of SkeletonFitTemplates.SEXES) {
@@ -124,6 +46,7 @@ const SkeletonFitScene = (() => {
       version: 2,
       selectedIndex: bodies.findIndex(body => body.id === selectedId),
       templates,
+      flesh: flesh || undefined,
       bodies: bodies.map(body => ({
         sex: body.sex, height: body.height,
         world: { x: body.worldX, z: body.worldZ, yaw: body.yaw, tilt: body.tilt },
@@ -147,6 +70,7 @@ const SkeletonFitScene = (() => {
       namesBySex[sex] = sourceCache[sex].rawMesh.objects.map(obj => obj.name);
     }
     const scene = SkeletonFitBones.validateScene(raw, namesBySex, JOINT_NAMES);
+    scene.flesh = raw.flesh ? SkeletonFitFlesh.validateStore(raw.flesh, namesBySex) : null;
     const previousTemplates = {};
     for (const sex of ['male', 'female']) {
       previousTemplates[sex] = {
@@ -176,7 +100,7 @@ const SkeletonFitScene = (() => {
       incoming.forEach(disposeBody);
       throw error;
     }
-    return { bodies: incoming, selectedId: incoming[scene.selectedIndex]?.id ?? null, updatedTemplates: Boolean(scene.templates) };
+    return { bodies: incoming, selectedId: incoming[scene.selectedIndex]?.id ?? null, updatedTemplates: Boolean(scene.templates), flesh: scene.flesh ?? null };
   }
   async function importSkeletonFiles(fileList, loadSource, sourceCache) {
     const files = [...fileList];
@@ -242,6 +166,61 @@ const SkeletonFitScene = (() => {
     return out;
   }
 
+  // joint + bone selection controls live here so the viewer entry file stays lean
+  function createBodyControls(deps) {
+    const { $, uploadBody, draw, onBoneSelected, selectBody } = deps;
+    function jointKey(body) {
+      const picked = $('jointSelect').value;
+      return body.joints[picked] ? picked : Object.keys(body.joints)[0];
+    }
+    function syncJoints(body) {
+      if (!body) return;
+      const angles = body.joints[jointKey(body)] || [0, 0, 0];
+      for (let i = 0; i < 3; i++) {
+        const axis = 'XYZ'[i];
+        $(`joint${axis}`).value = angles[i];
+        $(`joint${axis}Val`).textContent = `${angles[i]}\u00b0`;
+      }
+      uploadBody(body);
+      draw();
+    }
+    function jointFromUI(body) {
+      if (!body) return;
+      body.joints[jointKey(body)] = ['X', 'Y', 'Z'].map(axis => Number($(`joint${axis}`).value));
+      for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}Val`).textContent = `${$(`joint${axis}`).value}\u00b0`;
+      uploadBody(body);
+      draw();
+    }
+    function syncBones(body) {
+      const select = $('boneSelect');
+      if (!body) { select.replaceChildren(); return; }
+      const names = body.meshes.map(mesh => mesh.name);
+      if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
+      if (select.options.length !== names.length || select.options[0]?.value !== names[0]) select.replaceChildren(...names.map(name => new Option(name, name)));
+      select.value = body.selectedBone;
+      $('boneSymmetry').checked = body.symmetry;
+      const count = body.selectedBones.size;
+      $('boneSelectionCount').textContent = count
+        ? `${count} mesh${count === 1 ? '' : 'es'} selected \u00b7 ${count === 1 ? 'absolute offsets' : 'relative group edits'}`
+        : 'Click a bone in the 3D view to select it.';
+      const labels = [...body.selectedBones];
+      $('selectedBones').textContent = labels.slice(0, 5).join(' \u00b7 ') + (labels.length > 5 ? ` \u00b7 +${labels.length - 5} more` : '');
+      $('resetBone').disabled = !count;
+    }
+    function selectBones(body, names, additive = false, toggle = false) {
+      if (!body) return;
+      if (!additive) body.selectedBones.clear();
+      for (const name of names) {
+        if (toggle && body.selectedBones.has(name)) body.selectedBones.delete(name);
+        else body.selectedBones.add(name);
+      }
+      if (names.length && body.selectedBones.size) body.selectedBone = body.selectedBones.has(names[0]) ? names[0] : [...body.selectedBones][0];
+      selectBody(body.id);
+      onBoneSelected(body.selectedBone);
+    }
+    return { syncJoints, jointFromUI, syncBones, selectBones };
+  }
+
   function createTemplateUI(deps) {
     const { $, selectedBody, sourceCache, loadSource, refreshBodiesForSexes, getWritable } = deps;
     function templateMessage(message, good) {
@@ -255,8 +234,6 @@ const SkeletonFitScene = (() => {
       const body = selectedBody();
       $('bakeTemplate').disabled = !body;
       $('resetTemplate').disabled = !body;
-      $('writeRepoFiles').hidden = !getWritable();
-      $('writeRepoFiles').disabled = !body;
       if (body) {
         const label = body.sex === 'male' ? 'Male' : 'Female';
         $('bakeTemplate').textContent = `Save bone edits to ${label} template`;
@@ -292,59 +269,27 @@ const SkeletonFitScene = (() => {
       const out = downloadBaselineSkeleton(sourceCache[sex]);
       if (out) templateMessage(`Downloaded ${out.objName} and ${out.jsonName} with permanent ${sex} bone offsets.`, true);
     }
-    async function writeProjectFiles() {
-      const body = selectedBody();
-      if (!body) return;
-      try {
-        if (Object.keys(body.boneTransforms).length) bakeSelected();
-        const out = await writeBaselineToServer(sourceCache[body.sex]);
-        templateMessage(`Wrote ${out.objName} and ${out.jsonName} directly to project files.`, true);
-      } catch (error) { templateMessage(`Could not write project files: ${error.message}`, false); }
-    }
     function bind() {
       $('bakeTemplate').addEventListener('click', bakeSelected);
       $('saveMaleFiles').addEventListener('click', () => exportSex('male'));
       $('saveFemaleFiles').addEventListener('click', () => exportSex('female'));
-      $('writeRepoFiles').addEventListener('click', writeProjectFiles);
       $('resetTemplate').addEventListener('click', resetSelected);
       $('exportTemplates').addEventListener('click', () => {
         saveText('skeleton_templates.json', JSON.stringify(SkeletonFitTemplates.buildTemplatesPayload(sourceCache), null, 2) + '\n', 'application/json');
         templateMessage('Downloaded combined male & female skeleton templates JSON.', true);
       });
-      $('loadSkeletonFiles').addEventListener('click', () => $('skeletonFilesInput').click());
-      $('skeletonFilesInput').addEventListener('change', async event => {
-        if (!event.target.files.length) return;
-        try {
-          const changed = await importSkeletonFiles(event.target.files, loadSource, sourceCache);
-          refreshBodiesForSexes(changed);
-          templateMessage(`Loaded permanent skeleton data for: ${changed.join(', ')}.`, true);
-        } catch (error) { templateMessage(error.message, false); }
-        event.target.value = '';
-      });
     }
-    return { syncTemplateControls, bakeSelected, resetSelected, exportSex, writeProjectFiles, bind };
+    return { syncTemplateControls, bakeSelected, resetSelected, exportSex, bind };
   }
 
   function createStorageUI(deps) {
-    const { $, getBodies, getSelectedId, sourceCache, loadSceneFn } = deps;
+    const { $, getBodies, getSelectedId, sourceCache, loadSceneFn, getFlesh } = deps;
     const msg = (text, good) => {
       $('storageStatus').className = `status ${good ? 'good' : 'error'}`;
       $('storageStatus').textContent = text;
     };
-    const save = () => {
-      try {
-        msg('Export scene as JSON to save it.', true);
-      } catch (error) { msg(`Could not save scene: ${error.message}`, false); }
-    };
-    const restore = async () => {
-      try {
-        throw new Error('No saved scene in this browser yet.');
-      } catch (error) { msg(`Could not restore scene: ${error.message}`, false); }
-    };
     const bind = () => {
-      $('saveScene').addEventListener('click', save);
-      $('restoreScene').addEventListener('click', restore);
-      $('exportScene').addEventListener('click', () => saveText('skeleton_studio_scene.json', JSON.stringify(sceneData(getBodies(), getSelectedId(), sourceCache), null, 2) + '\n', 'application/json'));
+      $('exportScene').addEventListener('click', () => saveText('skeleton_studio_scene.json', JSON.stringify(sceneData(getBodies(), getSelectedId(), sourceCache, getFlesh ? SkeletonFitFlesh.serialize(getFlesh()) : undefined), null, 2) + '\n', 'application/json'));
       $('importScene').addEventListener('click', () => $('sceneFile').click());
       $('sceneFile').addEventListener('change', async event => {
         const file = event.target.files[0]; if (!file) return;
@@ -357,8 +302,8 @@ const SkeletonFitScene = (() => {
   }
 
   return {
-    BONE_FIELDS, applyBoneEdit, saveText, downloadObj, downloadJson,
+    saveText, measurementTable, downloadObj, downloadJson,
     downloadBaselineSkeleton, writeBaselineToServer, sceneData, reachHtml,
-    parseScenePayload, importSkeletonFiles, createTemplateUI, createStorageUI
+    parseScenePayload, importSkeletonFiles, createBodyControls, createTemplateUI, createStorageUI
   };
 })();

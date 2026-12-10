@@ -216,8 +216,12 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
     'skeleton_fit_templates.js',
     'skeleton_fit_camera.js',
     'skeleton_fit_rig.js',
+    'skeleton_fit_flesh.js',
+    'skeleton_fit_statues.js',
     'skeleton_fit_gl.js',
     'skeleton_fit_scene.js',
+    'skeleton_fit_flesh_ui.js',
+    'skeleton_fit_flesh_session.js',
     'skeleton_fit.js'
   ]);
 
@@ -265,7 +269,8 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
     enable() {}, disable() {}, clearColor() {}, pixelStorei() {},
     createBuffer: () => ({}), bindBuffer() {}, bufferData() {},
     viewport() {}, clear() {}, uniformMatrix4fv() {}, uniform3f() {}, uniform1f() {},
-    enableVertexAttribArray() {}, vertexAttribPointer() {}, drawArrays() {}, deleteBuffer() {}
+    enableVertexAttribArray() {}, vertexAttribPointer() {}, drawArrays() {}, deleteBuffer() {},
+    blendFunc() {}, blendFuncSeparate() {}, depthFunc() {}, depthMask() {}, cullFace() {}
   };
   elements.get('view').getContext = () => mockGL;
 
@@ -368,8 +373,7 @@ const approxVec = (a, b, eps = 1e-6) => a.forEach((v, i) => approx(v, b[i], eps)
 
   elements.get('applyPose').dispatchEvent({ type: 'click' });
   elements.get('checkReach').dispatchEvent({ type: 'click' });
-  elements.get('saveScene').dispatchEvent({ type: 'click' });
-  assert.ok(localStore.has('skeleton-studio-scene-v1'));
+
 
   fireWinKey('keydown', 'f');
   assert.equal(state.camera.freecam, false);

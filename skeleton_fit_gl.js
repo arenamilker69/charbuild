@@ -100,7 +100,33 @@ const SkeletonFitGL = (() => {
       }
       body.markerCount = marker.count;
     }
+    function createFleshBuffers() {
+      return { tri: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() },
+        line: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() },
+        dot: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() } };
+    }
+    function disposeFlesh(body) {
+      if (!gl || !body.fleshBuffers) return;
+      for (const key of ['tri', 'line', 'dot']) for (const name of ['position', 'normal', 'color']) gl.deleteBuffer(body.fleshBuffers[key][name]);
+      body.fleshBuffers = null;
+    }
+    function uploadFlesh(body, data) {
+      if (!gl) return;
+      if (!data) { body.fleshCounts = null; return; }
+      if (!body.fleshBuffers) body.fleshBuffers = createFleshBuffers();
+      const put = (key, positions, normals, colors) => {
+        for (const [name, arr] of [['position', positions], ['normal', normals], ['color', colors]]) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, body.fleshBuffers[key][name]);
+          gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+        }
+      };
+      put('tri', data.triPositions, data.triNormals, data.triColors);
+      put('line', data.linePositions, data.lineNormals, data.lineColors);
+      put('dot', data.dotPositions, data.dotNormals, data.dotColors);
+      body.fleshCounts = { tri: data.triCount, line: data.lineCount, dot: data.dotCount };
+    }
     function disposeBody(body) {
+      disposeFlesh(body);
       if (!gl || !body.buffers) return;
       gl.deleteBuffer(body.buffers.position); gl.deleteBuffer(body.buffers.normal); gl.deleteBuffer(body.buffers.color);
       if (body.markerBuffers) {
@@ -152,6 +178,34 @@ const SkeletonFitGL = (() => {
       gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
       statue.buffers = null;
     }
+    function drawFlesh(body, model, projection, view, selected) {
+      const counts = body.fleshCounts;
+      if (!counts || (!counts.tri && !counts.dot)) return;
+      gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
+      gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
+      gl.uniform3f(uniform.tint, 1, 1, 1);
+      gl.uniform1f(uniform.alpha, 1);
+      if (counts.tri) {
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
+        gl.drawArrays(gl.TRIANGLES, 0, counts.tri);
+      }
+      if (counts.line) {
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
+        gl.drawArrays(gl.LINES, 0, counts.line);
+      }
+      if (counts.dot) {
+        gl.uniform1f(uniform.alpha, selected ? 1 : 0.7);
+        gl.uniform1f(uniform.pointSize, selected ? 11 : 8);
+        gl.uniform1f(uniform.roundPoints, 1);
+        bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
+        gl.drawArrays(gl.POINTS, 0, counts.dot);
+        gl.uniform1f(uniform.alpha, 1);
+      }
+    }
     function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -186,6 +240,7 @@ const SkeletonFitGL = (() => {
           bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
           gl.drawArrays(gl.POINTS, 0, body.markerCount);
         }
+        drawFlesh(body, model, projection, view, body.id === selectedId);
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;
@@ -209,7 +264,7 @@ const SkeletonFitGL = (() => {
       }
     }
 
-    return { init, uploadBody, uploadStatue, disposeBody, disposeStatue, draw };
+    return { init, uploadBody, uploadStatue, uploadFlesh, disposeBody, disposeStatue, draw };
   }
 
   return { createRenderer };

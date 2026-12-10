@@ -323,7 +323,7 @@ const SkeletonFitTemplates = (() => {
 
   return {
     TEMPLATE_STORAGE_KEY, SEXES, isZeroOffset, cloneOffsets, cleanTemplateOffsets,
-    applyOffsetsToObjects, stripOffsetsFromObjects, composeAroundRawCenter,
+    applyOffsetsToObjects, stripOffsetsFromObjects, composeAroundRawCenter, invertTransformPoint,
     bakeBodyIntoTemplate, applyTemplateToSource, createSourceEntry, resetSourceToFactory,
     serializeBaselineOBJ, buildBaselineExport, buildTemplatesPayload,
     parseTemplateImport, saveTemplatesToStorage, loadTemplatesFromStorage

@@ -32,6 +32,39 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
+## Flesh: hack skin on the bones
+
+Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
+
+Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
+to make it the active bone, then **Add point** (or just click any bone mesh
+while the popup is open — the point lands exactly where you clicked). A point
+is stored as a normalised offset inside that bone's box, so it follows the bone
+when you move, turn or pose it, and it scales with the body when you change
+height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
+point relative to its bone; **Snap to surface** drops it onto the nearest bone
+vertex.
+
+Select two or more points in the list (click, Shift-click to add) and press
+**Connect**. Two points make a line, three connected points make a triangle,
+four make a quad — triangulation is automatic wherever a closed loop forms.
+Points on **different bones** connect too: that link stretches and flexes as
+the joints move, so it behaves like skin over a joint. Membranes are filled
+with a skin colour, links draw as dark red lines, points as dots.
+
+**Mirror left / right** (on by default) keeps symmetry: adding a point to
+`_L` also adds its `_R` twin, nudging one nudges the other, and connecting
+mirrors the links. Midline bones stay single. Turn the switch off for
+asymmetric flesh. Flesh uses the same axes as the bone editor (X right, Y up,
+Z forward).
+
+**Male** and **Female** have completely separate flesh stores — the tabs at the
+top of the popup switch which one you are looking at, and points always go to
+the sex of the body you clicked. Flesh is saved automatically: to `flesh.json`
+in the project when the page is served by `serve_skeleton_studio.py` (the
+`/api/flesh` endpoint), with a browser-storage copy as backup. It also rides
+along in **Download scene JSON** and is restored by **Open scene JSON**.
+
 Click a bone mesh in the 3D view to select it (the nearest visible triangle
 wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer
 to switch left-drag from orbit to rectangular selection of projected bone
@@ -64,18 +97,12 @@ Female skeletons independently:
   files with the modified relative bone geometry baked directly into the OBJ
   vertices and recorded in `skeleton_template`, so external programs or other
   skeleton viewers can load the modified files directly.
-- **Write files to project** (available when served via `serve_skeleton_studio.py`)
-  writes the modified `standard_blue_<sex>.obj` and `.json` directly to disk.
-- **Load skeleton files** imports modified `.obj`/`.json` skeleton pairs or a
-  `skeleton_templates.json` file to apply external changes back into Male and/or
-  Female templates; **Reset Male/Female** restores factory bone relationships.
+**Reset Male/Female** restores factory bone relationships.
 
-**Save in browser** stores the entire scene (up to four bodies, world transforms,
-joints, bone edits, symmetry flags, and permanent male/female templates) in this browser's local storage. Use
-**Restore saved** after reloading the page. Download/Open scene JSON transfers
-that state between browsers; invalid imports leave the current scene intact.
-Saving is explicit, not automatic. These scenes are different from the
-single-body fit JSON.
+**Download scene JSON** transfers the entire scene (bodies, world transforms,
+joints, bone edits, symmetry flags, permanent male/female templates and flesh)
+between browsers; **Open scene JSON** loads it back. Invalid imports leave the
+current scene intact. These scenes are different from the single-body fit JSON.
 
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
@@ -160,6 +187,23 @@ optional `.meta.json` sidecar for naming and metadata.
 The viewer compares your statue against the skeleton using the **Skeleton vs
 statue** panel: pick a skeleton and your statue, click **Measure nearest
 surface gap**, and read the gap in metres.
+
+### Run the tests
+
+No dependencies needed — plain Node 20+:
+
+```sh
+node test_symmetry.mjs       # mesh mirror symmetry + fit/pivot/bone-offset math
+node test_flesh.mjs          # flesh points, transforms, mirroring, store persistence
+node test_flesh_ui.mjs       # flesh editor popup, end-to-end
+node test_flesh_server.mjs   # /api/flesh GET + POST against a live dev server
+node test_camera.mjs         # camera, freecam, key controller, rig chains
+node test_templates.mjs      # skeleton templates and scene export/import
+node test_page_runtime.mjs   # the whole page in a fake DOM: spawn, all controls, flesh
+```
+
+Click through the real thing with `python3 serve_skeleton_studio.py 8080 0.0.0.0`
+and open `http://localhost:8080/skeleton_fit.html`.
 
 `exp(x)` means e to the power x. In JavaScript, use `Math.exp(x)`.
 
