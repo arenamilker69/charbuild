@@ -23,7 +23,8 @@ const fleshSession = SkeletonFitFleshSession.create({
   canvas, camera, getBody: () => selectedBody(), getSource: sex => sourceCache[sex],
   uploadFlesh: (body, ids) => renderer.uploadFlesh(body, SkeletonFitFlesh.buildDrawData(body, fleshSession.storeFor(body.sex), ids)),
   draw: () => draw(),
-  getSurfacePoint: bone => (lastBoneHit && lastBoneHit.bone === bone ? lastBoneHit.point : null)
+  getSurfacePoint: bone => (lastBoneHit && lastBoneHit.bone === bone ? lastBoneHit.point : null),
+  getSource: sex => sourceCache[sex]
 });
 const fleshUI = fleshSession.ui;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));

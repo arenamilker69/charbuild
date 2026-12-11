@@ -45,8 +45,12 @@ exactly on that selected point. A point
 is stored as a normalised offset inside that bone's box, so it follows the bone
 when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
-point relative to its bone; **Snap to surface** drops it onto the nearest bone
-vertex.
+point relative to its bone; **Snap to surface** drops it onto the nearest point of the
+bone surface.
+
+**Save flesh JSON** downloads the flesh points for both sexes; **Load flesh JSON**
+reads such a file back and replaces the current flesh. Nothing is saved or loaded
+behind your back.
 
 The point list is grouped by bone: each bone is a collapsible section, so points
 stay together instead of one flat scroll. Click a point in the 3D view — on

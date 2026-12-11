@@ -160,6 +160,43 @@ const SkeletonFitFlesh = (() => {
     }
     return out;
   }
+  // closest point on a triangle (Ericson, Real-Time Collision Detection)
+  function closestOnTriangle(p, a, b, c) {
+    const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
+    const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+    const add = (x, y, k) => [x[0] + y[0] * k, x[1] + y[1] * k, x[2] + y[2] * k];
+    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+    const d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return a.slice();
+    const bp = sub(p, b);
+    const d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return b.slice();
+    const vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) return add(a, ab, d1 / (d1 - d3));
+    const cp = sub(p, c);
+    const d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return c.slice();
+    const vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) return add(a, ac, d2 / (d2 - d6));
+    const va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return add(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    const denom = 1 / (va + vb + vc);
+    const v = vb * denom, w = vc * denom;
+    return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+  }
+  // nearest point on the actual surface, so snapping does not fall into the inside
+  function closestOnMesh(mesh, p) {
+    let best = null, bestDistance = Infinity;
+    const tri = [0, 0, 0];
+    for (const face of mesh.faces) {
+      const q = face.map(index => mesh.vertices[index]);
+      if (q.length < 3) continue;
+      const hit = closestOnTriangle(p, q[0], q[1], q[2]);
+      const d = (hit[0] - p[0]) ** 2 + (hit[1] - p[1]) ** 2 + (hit[2] - p[2]) ** 2;
+      if (d < bestDistance) { bestDistance = d; best = hit; }
+    }
+    return best;
+  }
   function triangleNormal(a, b, c) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -291,7 +328,7 @@ const SkeletonFitFlesh = (() => {
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
-    movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor,
+    movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,
     worldToBoneLocal, undoJointChain, undoBoneOffset
   };

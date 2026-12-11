@@ -7,8 +7,8 @@ const SkeletonFitFleshUI = (() => {
   const AXES = ['X', 'Y', 'Z'];
 
   function createFleshUI(deps) {
-    const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint } = deps;
-    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null;
+    const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
+    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -98,6 +98,24 @@ const SkeletonFitFleshUI = (() => {
           nudge.append(b);
         }
       });
+      const io = el('div', 'flesh-io');
+      const saveBtn = el('button', '', 'Save flesh JSON');
+      saveBtn.id = 'fleshSave';
+      saveBtn.title = 'Download the flesh points for both sexes as JSON';
+      saveBtn.addEventListener('click', saveFlesh);
+      const loadBtn = el('button', '', 'Load flesh JSON');
+      loadBtn.id = 'fleshLoad';
+      loadBtn.title = 'Replace the flesh points with a saved JSON file';
+      loadBtn.addEventListener('click', () => {
+        if (!fileInput) {
+          fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.accept = 'application/json,.json';
+          fileInput.addEventListener('change', loadFlesh);
+        }
+        fileInput.click();
+      });
+      io.append(saveBtn, loadBtn);
       const actions = el('div', 'flesh-actions');
       const buttons = new Map();
       const mk = (id, text, cls, fn, title) => {
@@ -138,7 +156,7 @@ const SkeletonFitFleshUI = (() => {
       const msg = el('div', 'flesh-msg');
       msg.id = 'fleshMsg';
       const hint = el('p', 'flesh-hint', 'Click two or more points to build a line, three for a membrane.');
-      card.append(head, tabs, bone, list, grid, nudge, actions, msg, hint);
+      card.append(head, tabs, bone, list, grid, nudge, actions, io, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
       const widget = id => buttons.get(id);
@@ -188,23 +206,60 @@ const SkeletonFitFleshUI = (() => {
         return true;
       });
     }
+    const allStores = () => ({ male: getStore('male'), female: getStore('female') });
+    const namesFor = target => (target?.meshes || []).map(mesh => mesh.name);
+    function saveFlesh() {
+      try {
+        const payload = { version: 1, flesh: SkeletonFitFlesh.serialize(allStores()) };
+        const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'flesh.json';
+        link.click();
+        URL.revokeObjectURL(url);
+        setMessage('Saved flesh.json.', 'ok');
+      } catch (error) {
+        setMessage(error.message, 'err');
+      }
+    }
+    function loadFlesh(event) {
+      const input = event.target;
+      const file = input?.files?.[0];
+      if (input) input.value = '';
+      if (!file) return;
+      file.text().then(text => {
+        const raw = JSON.parse(text);
+        const flesh = raw && typeof raw === 'object' && raw.flesh ? raw.flesh : raw;
+        // bone names come from the loaded source meshes, one list per sex
+        const names = {};
+        for (const entry of SkeletonFitFlesh.SEXES) {
+          const source = getSource ? getSource(entry) : null;
+          names[entry] = source ? source.rawMesh.objects.map(obj => obj.name) : namesFor(body()) || [];
+        }
+        const stores = SkeletonFitFlesh.validateStore(flesh, names);
+        for (const entry of SkeletonFitFlesh.SEXES) setStore(entry, stores[entry]);
+        setSelection([]);
+        const total = SkeletonFitFlesh.SEXES.reduce((n, entry) => n + stores[entry].points.length, 0);
+        message = `Loaded ${total} flesh point${total === 1 ? '' : 's'}.`;
+        repaint();
+      }).catch(error => setMessage(error.message, 'err'));
+    }
     function snapToSurface() {
       const point = active();
-      if (!point) { setMessage('Select a fleshy point first.', 'err'); return; }
+      if (!point) { setMessage('Select a point first.', 'err'); return; }
       run(() => {
         const b = body();
         const mesh = b.pickMeshes.find(item => item.name === point.bone);
         const box = b.partBounds.get(point.bone);
         if (!mesh || !box) throw new Error('The bone is not available on this body.');
         const fitted = SkeletonFitFlesh.toFitted(point, b);
-        let best = null, bestDistance = Infinity;
-        for (const vertex of mesh.vertices) {
-          const d = (vertex[0] - fitted[0]) ** 2 + (vertex[1] - fitted[1]) ** 2 + (vertex[2] - fitted[2]) ** 2;
-          if (d < bestDistance) { bestDistance = d; best = vertex; }
-        }
+        if (!fitted) throw new Error('Could not place that point on the bone.');
+        const best = SkeletonFitFlesh.closestOnMesh(mesh, fitted);
         if (!best) throw new Error('No surface found on that bone.');
         const half = [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
-        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), body());
+        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), b);
+        message = `Snapped to the surface of ${point.bone}.`;
         return true;
       });
     }
@@ -400,8 +455,14 @@ const SkeletonFitFleshUI = (() => {
       });
     }
     return {
-      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, clearSelection,
-      select: (id, additive) => toggleSelect(id, Boolean(additive)), activeId: () => activeId,
+      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, clearSelection, saveFlesh,
+      // programmatic: make this point the selection's active point without toggling it off
+      select: (id, additive) => {
+        const next = additive ? [...selected, id] : [id];
+        setSelection(next, id);
+        message = '';
+        repaint();
+      }, activeId: () => activeId,
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }

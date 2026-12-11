@@ -139,15 +139,16 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    Enter to move the point. With two or more points selected, press **Connect**
    to link them: 2 points make a line, 3 make a triangle.
 6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
-   steps, or **Snap to surface** to pull it back onto the bone.
+   steps, or **Snap to surface** to pull it onto the nearest point of the bone
+   surface.
 7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
    wipes the current sex only. Close the panel with the **×** or by pressing `B`
    again.
 
 **Nothing is saved automatically.** Flesh lives in the page for the session only,
-and a reload starts empty. To keep it, press **Save scene** — the scene JSON
-carries a `flesh` block, so one file holds skeleton + statue + flesh. **Restore
-scene** brings it back.
+and a reload starts empty. **Save flesh JSON** in the panel writes the flesh for
+both sexes to a file, and **Load flesh JSON** reads one back. **Save scene** also
+carries a `flesh` block, so one file can hold skeleton + statue + flesh.
 
 Notes:
 - Clicking a bone in the view only selects it. It never inserts a point.
