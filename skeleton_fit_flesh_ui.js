@@ -184,25 +184,33 @@ const SkeletonFitFleshUI = (() => {
         setMessage(error.message, 'err');
       }
     }
+    const selectedPoints = () => (store()?.points || []).filter(point => selected.includes(point.id));
     function readFields() {
       const point = active();
       if (!point) return;
       run(() => {
-        const local = AXES.map((axis, i) => {
+        const values = AXES.map((axis, i) => {
           const value = Number(nodes.input(i).value);
           return Number.isFinite(value) ? value : point.local[i];
         });
-        SkeletonFitFlesh.movePoint(store(), point.id, local, body());
+        // the typed value is an absolute position for the active point; the rest
+        // of the selection moves with it by the same delta
+        const delta = values.map((value, i) => value - point.local[i]);
+        if (!delta.some(d => d !== 0)) return false;
+        for (const target of selectedPoints()) {
+          SkeletonFitFlesh.movePoint(store(), target.id, target.local.map((v, i) => v + delta[i]), body());
+        }
         return true;
       });
     }
     function nudgeAxis(index, delta) {
-      const point = active();
-      if (!point) { setMessage('Select a fleshy point first.', 'err'); return; }
+      if (!active()) { setMessage('Select a point first.', 'err'); return; }
       run(() => {
-        const local = point.local.slice();
-        local[index] = clamp(local[index] + delta, -SkeletonFitFlesh.LIMIT, SkeletonFitFlesh.LIMIT);
-        SkeletonFitFlesh.movePoint(store(), point.id, local, body());
+        for (const target of selectedPoints()) {
+          const local = target.local.slice();
+          local[index] = clamp(local[index] + delta, -SkeletonFitFlesh.LIMIT, SkeletonFitFlesh.LIMIT);
+          SkeletonFitFlesh.movePoint(store(), target.id, local, body());
+        }
         return true;
       });
     }

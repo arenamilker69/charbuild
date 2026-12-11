@@ -136,8 +136,9 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    draw blue and the row highlights. Click it again to deselect;
    Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
    show the selected point's offsets inside its bone — type a value and press
-   Enter to move the point. With two or more points selected, press **Connect**
-   to link them: 2 points make a line, 3 make a triangle.
+   Enter to move the point. With several points selected, the fields and the
+   nudge buttons move all of them together. Press **Connect** to link them:
+   2 points make a line, 3 make a triangle.
 6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
    steps, or **Snap to surface** to pull it onto the nearest point of the bone
    surface.

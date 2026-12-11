@@ -38,7 +38,7 @@ const SkeletonFitGL = (() => {
         attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
         uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha; uniform float uDepthBias;
         varying vec3 vNormal; varying vec3 vColor;
-        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_Position.z-=uDepthBias*0.0006*gl_Position.w; gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
+        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_Position.z+=uDepthBias*0.0007*gl_Position.w; gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
       `);
       const fragment = shader(gl.FRAGMENT_SHADER, `
         precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha;
@@ -191,7 +191,7 @@ const SkeletonFitGL = (() => {
       if (counts.tri) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.depthBias, -1);
+        gl.uniform1f(uniform.depthBias, 1);
         bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
         gl.drawArrays(TRIANGLES, 0, counts.tri);
         gl.uniform1f(uniform.depthBias, 0);
@@ -199,7 +199,7 @@ const SkeletonFitGL = (() => {
       if (counts.line) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.depthBias, -2);
+        gl.uniform1f(uniform.depthBias, 2);
         bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
         gl.drawArrays(LINES, 0, counts.line);
         gl.uniform1f(uniform.depthBias, 0);
@@ -208,7 +208,7 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.alpha, selected ? 1 : 0.7);
         gl.uniform1f(uniform.pointSize, selected ? 11 : 8);
         gl.uniform1f(uniform.roundPoints, 1);
-        gl.uniform1f(uniform.depthBias, -3);
+        gl.uniform1f(uniform.depthBias, 3);
         bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
         gl.drawArrays(POINTS, 0, counts.dot);
         gl.uniform1f(uniform.depthBias, 0);

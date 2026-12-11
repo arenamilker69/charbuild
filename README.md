@@ -56,7 +56,9 @@ The point list is grouped by bone: each bone is a collapsible section, so points
 stay together instead of one flat scroll. Click a point in the 3D view — on
 either side — to select it; both dots turn blue and the row highlights. Click it
 again to deselect; Shift-click or Ctrl/Cmd-click adds to the selection. When
-several are selected, the **X / Y / Z** fields edit the one you clicked last.
+several are selected, the **X / Y / Z** fields and the nudges move all of them
+together: the typed value lands on the point you clicked last and the rest follow
+by the same amount.
 Select two or more points and press
 **Connect**. Two points make a line, three connected points make a triangle,
 four make a quad — triangulation is automatic wherever a closed loop forms.

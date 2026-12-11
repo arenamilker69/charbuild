@@ -217,9 +217,9 @@ const SkeletonFitFlesh = (() => {
     }
     const active = new Set(activeIds || []);
     const tris = trianglesFor(store).filter(tri => tri.every(id => posed.has(id)));
-    const triPositions = new Float32Array(tris.length * 18);
-    const triNormals = new Float32Array(tris.length * 18);
-    const triColors = new Float32Array(tris.length * 18);
+    const triPositions = new Float32Array(tris.length * 36);
+    const triNormals = new Float32Array(tris.length * 36);
+    const triColors = new Float32Array(tris.length * 36);
     let cursor = 0;
     for (const tri of tris) {
       for (const side of [[posed, 1], [mirrored, -1]]) {
@@ -235,9 +235,9 @@ const SkeletonFitFlesh = (() => {
       }
     }
     const lines = store.edges.filter(([a, b]) => posed.has(a) && posed.has(b));
-    const linePositions = new Float32Array(lines.length * 12);
-    const lineNormals = new Float32Array(lines.length * 12);
-    const lineColors = new Float32Array(lines.length * 12);
+    const linePositions = new Float32Array(lines.length * 24);
+    const lineNormals = new Float32Array(lines.length * 24);
+    const lineColors = new Float32Array(lines.length * 24);
     cursor = 0;
     for (const [a, b] of lines) {
       for (const side of [posed, mirrored]) {
