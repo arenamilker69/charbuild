@@ -234,6 +234,9 @@ const SkeletonFitGL = (() => {
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(identity()));
       gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, view)));
       gl.uniform3f(uniform.tint, 1, 1, 1);
+      // every pass states its own alpha: the grid is not part of the flesh and
+      // must not inherit the flesh opacity from the previous frame
+      gl.uniform1f(uniform.alpha, 1);
       gl.uniform1f(uniform.pointSize, 1);
       gl.uniform1f(uniform.roundPoints, 0);
       bindAttributes(gridBuffers.position, gridBuffers.normal, gridBuffers.color);
