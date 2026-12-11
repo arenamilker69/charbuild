@@ -8,7 +8,7 @@ const SkeletonFitFleshUI = (() => {
 
   function createFleshUI(deps) {
     const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
-    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null;
+    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null, opacity = 1;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -153,15 +153,30 @@ const SkeletonFitFleshUI = (() => {
         message = 'Flesh cleared for this sex.';
         return true;
       }), 'Remove all flesh for the current sex');
+      const fade = el('label', 'flesh-check');
+      const fadeInput = el('input');
+      fadeInput.type = 'range';
+      fadeInput.id = 'fleshOpacity';
+      fadeInput.min = '0';
+      fadeInput.max = '1';
+      fadeInput.step = '0.05';
+      fadeInput.value = '1';
+      const fadeText = el('span', '', 'Opacity 100%');
+      fadeInput.addEventListener('input', () => {
+        opacity = clamp(Number(fadeInput.value) || 0, 0, 1);
+        fadeText.textContent = `Opacity ${Math.round(opacity * 100)}%`;
+        onChange();
+      });
+      fade.append(fadeInput, fadeText);
       const msg = el('div', 'flesh-msg');
       msg.id = 'fleshMsg';
       const hint = el('p', 'flesh-hint', 'Click two or more points to build a line, three for a membrane.');
-      card.append(head, tabs, bone, list, grid, nudge, actions, io, msg, hint);
+      card.append(head, tabs, bone, fade, list, grid, nudge, actions, io, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
       const widget = id => buttons.get(id);
       nodes = {
-        overlay, bone, list, msg, tabs, hint,
+        overlay, bone, list, msg, tabs, hint, fade: fadeInput, fadeText,
         button: id => widget(id),
         input: axis => boxes[axis]
       };
@@ -271,12 +286,23 @@ const SkeletonFitFleshUI = (() => {
         return true;
       });
     }
+    // The bone a new point lands on when no point is selected: whatever the view
+    // has selected right now, falling back to the body's own default. The panel
+    // used to cache this, so it could keep pointing at a bone from earlier
+    // (the first bone in the skeleton, Head) while the view had moved on.
+    function chosenBone() {
+      const b = body();
+      if (!b) return null;
+      const names = b.meshes.map(mesh => mesh.name);
+      const view = b.selectedBone;
+      return names.includes(view) ? view : (names.includes(activeBone) ? activeBone : names[0] || null);
+    }
     function addPointAt(local, bone, target) {
       const b = target || body();
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       sex = b.sex;
       const names = b.meshes.map(mesh => mesh.name);
-      activeBone = names.includes(bone) ? bone : activeBone;
+      activeBone = names.includes(bone) ? bone : chosenBone();
       if (!activeBone) { setMessage('Select a bone in the view first.', 'err'); return; }
       run(() => {
         const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local);
@@ -292,10 +318,11 @@ const SkeletonFitFleshUI = (() => {
       // a selected point is the anchor: new points start exactly on it
       const anchor = active();
       if (anchor) { addPointAt(anchor.local.slice(), anchor.bone); return; }
-      if (!activeBone) { setMessage('Click a bone in the view first.', 'err'); return; }
-      const picked = getSurfacePoint ? getSurfacePoint(activeBone) : null;
-      addPointAt(picked || [0, 0, 0], activeBone);
-      if (!picked) setMessage(`Added at the centre of ${activeBone}. Click the bone in the view first to start the point where you clicked.`);
+      const bone = chosenBone();
+      if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
+      const picked = getSurfacePoint ? getSurfacePoint(bone) : null;
+      addPointAt(picked || [0, 0, 0], bone);
+      if (!picked) setMessage(`Added at the centre of ${bone}. Click the bone in the view first to start the point where you clicked.`);
     }
     function selectPoint(id) {
       activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
@@ -338,7 +365,7 @@ const SkeletonFitFleshUI = (() => {
         return;
       }
       const boneNames = b.meshes.map(mesh => mesh.name);
-      if (!boneNames.includes(activeBone)) activeBone = b.selectedBone || boneNames[0];
+      activeBone = chosenBone();
       nodes.bone.textContent = canEdit
         ? `Bone: ${activeBone || '—'}`
         : `Editing the ${sex} store — the selected body is ${b.sex}. Spawn a ${sex} body to edit it.`;
@@ -471,6 +498,16 @@ const SkeletonFitFleshUI = (() => {
         message = '';
         repaint();
       }, activeId: () => activeId,
+      // 1 = solid, lower lets the bones show through the flesh
+      opacity: () => opacity,
+      setOpacity: value => {
+        opacity = clamp(Number.isFinite(value) ? value : 1, 0, 1);
+        if (nodes) {
+          nodes.fade.value = String(opacity);
+          nodes.fadeText.textContent = `Opacity ${Math.round(opacity * 100)}%`;
+        }
+        onChange();
+      },
       addPointAt, activeBone: () => activeBone, selected: () => selected.slice(), sex: () => sex, setMessage
     };
   }

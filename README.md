@@ -40,8 +40,12 @@ Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
 to make it the active bone (clicking selects, it does not add), then press
 **Add point**. Clicking an existing flesh point selects it. One press adds one
 point, placed where you last clicked that bone — or at the bone's centre if you
-only picked it from the dropdown. With a point selected, a new point starts
-exactly on that selected point. A point
+only picked it from the dropdown. With no point selected, a new point always
+goes on the bone the view currently has selected. With a point selected, a new point starts
+exactly on that selected point.
+The **Opacity** slider above the point list fades the flesh from solid to
+invisible so you can see the bones underneath; it is a view setting and is not
+saved with the scene. A point
 is stored as a normalised offset inside that bone's box, so it follows the bone
 when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the

@@ -127,7 +127,9 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    flesh point selects that point instead.
 3. Click **+ Add point**. One press adds **one** point, placed where you
    last clicked that bone (or the bone's centre if you haven't clicked it yet).
-   If a point is already selected, the new point starts exactly on it.
+   With nothing selected it goes on the bone the view has selected. If a point
+   is already selected, the new point starts exactly on it.
+   The **Opacity** slider fades the flesh so you can check the bones under it.
 4. Points are mirrored automatically and there is no switch or extra entry. Each
    point is a single entity carrying its own reflection, so deleting or moving it
    affects both sides.

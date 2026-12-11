@@ -179,20 +179,24 @@ const SkeletonFitGL = (() => {
       gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
       statue.buffers = null;
     }
-    function drawFlesh(body, model, projection, view, selected) {
+    function drawFlesh(body, model, projection, view, selected, opacity) {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
+      const alpha = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
       // Plain depth testing against the buffer the bodies filled: flesh is
-      // hidden by bones it is behind and by flesh it is behind. No offsets, no
-      // blending.
-      gl.disable(gl.BLEND);
+      // hidden by bones it is behind and by flesh it is behind.
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(true);
+      // At full opacity flesh is opaque and hides itself; below it, it blends so
+      // you can see the bones through it, and stops writing depth so its own
+      // pieces do not cut holes in each other.
+      const transparent = alpha < 1;
+      if (transparent) { gl.enable(gl.BLEND); gl.depthMask(false); }
+      else { gl.disable(gl.BLEND); gl.depthMask(true); }
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
       gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
       gl.uniform3f(uniform.tint, 1, 1, 1);
-      gl.uniform1f(uniform.alpha, 1);
+      gl.uniform1f(uniform.alpha, alpha);
       if (counts.tri) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
@@ -206,16 +210,17 @@ const SkeletonFitGL = (() => {
         gl.drawArrays(LINES, 0, counts.line);
       }
       if (counts.dot) {
-        gl.uniform1f(uniform.alpha, 1);
+        gl.uniform1f(uniform.alpha, alpha);
         gl.uniform1f(uniform.pointSize, selected ? 12 : 9);
         gl.uniform1f(uniform.roundPoints, 1);
         bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
         gl.drawArrays(POINTS, 0, counts.dot);
       }
       gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
       gl.enable(gl.BLEND);
     }
-    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -249,7 +254,7 @@ const SkeletonFitGL = (() => {
           bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
           gl.drawArrays(POINTS, 0, body.markerCount);
         }
-        drawFlesh(body, model, projection, view, body.id === selectedId);
+        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity);
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;

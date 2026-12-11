@@ -29,7 +29,8 @@ const fleshSession = SkeletonFitFleshSession.create({
 const fleshUI = fleshSession.ui;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-const draw = () => renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera);
+const draw = () => renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera,
+  fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1);
 const uploadBody = body => { renderer.uploadBody(body, $('jointSelect').value); fleshSession.syncBody(body); };
 const disposeBody = body => renderer.disposeBody(body);
 
