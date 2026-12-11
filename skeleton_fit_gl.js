@@ -36,9 +36,9 @@ const SkeletonFitGL = (() => {
       if (!gl) throw new Error('This browser could not create a WebGL context. Try a browser with hardware acceleration enabled.');
       const vertex = shader(gl.VERTEX_SHADER, `
         attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
-        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha; uniform float uDepthBias;
+        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha;
         varying vec3 vNormal; varying vec3 vColor;
-        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_Position.z+=uDepthBias*0.0007*gl_Position.w; gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
+        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
       `);
       const fragment = shader(gl.FRAGMENT_SHADER, `
         precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha;
@@ -59,7 +59,7 @@ const SkeletonFitGL = (() => {
       attribs = { position: gl.getAttribLocation(program, 'aPosition'), normal: gl.getAttribLocation(program, 'aNormal'), color: gl.getAttribLocation(program, 'aColor') };
       uniform = {
         mvp: gl.getUniformLocation(program, 'uMvp'), model: gl.getUniformLocation(program, 'uModel'),
-        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints'), alpha: gl.getUniformLocation(program, 'uAlpha'), depthBias: gl.getUniformLocation(program, 'uDepthBias')
+        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints'), alpha: gl.getUniformLocation(program, 'uAlpha')
       };
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
@@ -182,8 +182,9 @@ const SkeletonFitGL = (() => {
     function drawFlesh(body, model, projection, view, selected) {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
-      // Lines and dots sit exactly on bone surfaces, so they need a depth bias
-      // toward the camera or the skeleton wins the depth test and hides them.
+      // Flesh is an overlay: a link crossing in front of a bone must stay visible,
+      // so the whole pass ignores the depth buffer. It is drawn after the bodies.
+      gl.disable(gl.DEPTH_TEST);
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
       gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
       gl.uniform3f(uniform.tint, 1, 1, 1);
@@ -191,29 +192,24 @@ const SkeletonFitGL = (() => {
       if (counts.tri) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.depthBias, 1);
         bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
         gl.drawArrays(TRIANGLES, 0, counts.tri);
-        gl.uniform1f(uniform.depthBias, 0);
       }
       if (counts.line) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.depthBias, 2);
         bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
         gl.drawArrays(LINES, 0, counts.line);
-        gl.uniform1f(uniform.depthBias, 0);
       }
       if (counts.dot) {
         gl.uniform1f(uniform.alpha, selected ? 1 : 0.7);
         gl.uniform1f(uniform.pointSize, selected ? 11 : 8);
         gl.uniform1f(uniform.roundPoints, 1);
-        gl.uniform1f(uniform.depthBias, 3);
         bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
         gl.drawArrays(POINTS, 0, counts.dot);
-        gl.uniform1f(uniform.depthBias, 0);
         gl.uniform1f(uniform.alpha, 1);
       }
+      gl.enable(gl.DEPTH_TEST);
     }
     function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
       if (!gl || !program) return;
@@ -240,7 +236,6 @@ const SkeletonFitGL = (() => {
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(body.id === selectedId ? [1, 1, 1] : [0.79, 0.84, 0.88]));
         gl.uniform1f(uniform.alpha, 1);
-        gl.uniform1f(uniform.depthBias, 0);
         gl.uniform1f(uniform.pointSize, body.id === selectedId ? 9 : 7);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.buffers.position, body.buffers.normal, body.buffers.color);
@@ -252,7 +247,6 @@ const SkeletonFitGL = (() => {
         }
         drawFlesh(body, model, projection, view, body.id === selectedId);
       }
-      gl.uniform1f(uniform.depthBias, 0);
       for (const statue of statues) {
         if (!statue.drawCount) continue;
         // Vertices are already centered in the buffer (uploadStatue
