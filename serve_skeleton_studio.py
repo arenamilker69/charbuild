@@ -12,13 +12,29 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
-    def _send_json(self, status, payload):
+    def end_headers(self):
+        # Everything is served from disk on every request: no browser cache, no
+        # 304s. A refresh must always produce a full reload of the current files.
+        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+        self.send_header('Pragma', 'no-cache')
+        self.send_header('Expires', '0')
+        super().end_headers()
+
+    def _send_json(self, status, payload, *_ignored):
         body = json.dumps(payload).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def send_head(self):
+        # ignoring the conditional headers means a refresh never gets a 304 with
+        # stale content; the file is always sent in full
+        for header in ('If-Modified-Since', 'If-None-Match'):
+            if header in self.headers:
+                del self.headers[header]
+        return super().send_head()
 
     def do_GET(self):
         path = self.path.split('?', 1)[0]

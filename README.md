@@ -348,3 +348,11 @@ records its source landmarks and saved fit values. Bounds are the exact
 The OBJ has separate mesh pieces, but no skin weights, moving joints, joint
 pivots, or animation. It is a fitted static body. For motion, add a rig in a
 separate tool.
+
+## No caching
+
+`serve_skeleton_studio.py` sends `Cache-Control: no-store`, `Pragma: no-cache`
+and `Expires: 0` on every response and ignores `If-Modified-Since` /
+`If-None-Match`, so a refresh always reloads every file from disk. The page
+keeps nothing in the browser between loads: no localStorage, no session storage.
+
