@@ -4,7 +4,7 @@ const SkeletonFitCamera = (() => {
   const MIN_DISTANCE = 0.15;
   const MAX_DISTANCE = 25;
   const FOV = 0.67;
-  const NEAR = 0.03;
+  const NEAR = 0.1;
   const FAR = 100;
   const BASE_SPEED = 0.75;
   const FAST_MULT = 4;

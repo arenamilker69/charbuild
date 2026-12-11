@@ -8,7 +8,7 @@ const SkeletonFitGL = (() => {
   const scaleMatrix3 = (sx, sy, sz) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance', depth: true });
     let program = null, attribs = null, uniform = null, gridBuffers = null, TRIANGLES = 0, LINES = 1, POINTS = 0;
 
     function shader(type, source) {
@@ -36,9 +36,9 @@ const SkeletonFitGL = (() => {
       if (!gl) throw new Error('This browser could not create a WebGL context. Try a browser with hardware acceleration enabled.');
       const vertex = shader(gl.VERTEX_SHADER, `
         attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
-        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha; uniform float uPull;
+        uniform mat4 uMvp; uniform mat4 uModel; uniform vec3 uTint; uniform float uPointSize; uniform float uAlpha; uniform float uPull; const float PULL_K = 0.06002;
         varying vec3 vNormal; varying vec3 vColor;
-        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_Position.z-=(uPull*gl_Position.w)/1024.0; gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
+        void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_Position.z-=(uPull*PULL_K)/max(gl_Position.w,0.001); gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
       `);
       const fragment = shader(gl.FRAGMENT_SHADER, `
         precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha;
@@ -182,9 +182,11 @@ const SkeletonFitGL = (() => {
     function drawFlesh(body, model, projection, view, selected) {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
-      // The bodies have already filled the depth buffer, so flesh is occluded by
-      // bones it is really behind. It sits on bone surfaces, so a small pull
-      // toward the camera is what stops the surface z-fighting it away.
+      // The bodies have already filled the depth buffer, so flesh is correctly
+      // hidden by bones it is really behind. Flesh does not write depth, so its
+      // own triangles, links and dots never occlude each other. Each piece is
+      // then pulled toward the camera by a few millimetres so it beats the bone
+      // surface it lies on instead of z-fighting with it.
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
@@ -196,14 +198,14 @@ const SkeletonFitGL = (() => {
       if (counts.tri) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.pull, 2);
+        gl.uniform1f(uniform.pull, 0.012);
         bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
         gl.drawArrays(TRIANGLES, 0, counts.tri);
       }
       if (counts.line) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
-        gl.uniform1f(uniform.pull, 4);
+        gl.uniform1f(uniform.pull, 0.006);
         bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
         gl.drawArrays(LINES, 0, counts.line);
       }
@@ -211,7 +213,7 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.alpha, selected ? 1 : 0.7);
         gl.uniform1f(uniform.pointSize, selected ? 11 : 8);
         gl.uniform1f(uniform.roundPoints, 1);
-        gl.uniform1f(uniform.pull, 6);
+        gl.uniform1f(uniform.pull, 0.004);
         bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
         gl.drawArrays(POINTS, 0, counts.dot);
         gl.uniform1f(uniform.alpha, 1);
