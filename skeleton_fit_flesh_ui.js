@@ -7,7 +7,7 @@ const SkeletonFitFleshUI = (() => {
   const AXES = ['X', 'Y', 'Z'];
 
   function createFleshUI(deps) {
-    const { canvas, getBody, carryThrough, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
+    const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
     let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null, opacity = 1;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
@@ -91,9 +91,9 @@ const SkeletonFitFleshUI = (() => {
       });
       const nudge = el('div', 'flesh-nudge');
       AXES.forEach((axis, i) => {
-        for (const step of [-0.01, 0.01]) {
+        for (const step of [-0.05, 0.05]) {
           const b = el('button', '', `${axis}${step > 0 ? '+' : '−'}`);
-          b.title = `Nudge ${axis} ${step > 0 ? 'up' : 'down'} by 1 cm`;
+          b.title = `Nudge ${axis} ${step > 0 ? 'out' : 'in'} by 0.05 of the bone box`;
           b.addEventListener('click', () => nudgeAxis(i, step));
           nudge.append(b);
         }
@@ -281,7 +281,8 @@ const SkeletonFitFleshUI = (() => {
         if (!fitted) throw new Error('Could not place that point on the bone.');
         const best = SkeletonFitFlesh.closestOnMesh(mesh, fitted);
         if (!best) throw new Error('No surface found on that bone.');
-        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => best[i] - box.center[i]), b);
+        const half = [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
+        SkeletonFitFlesh.movePoint(store(), point.id, [0, 1, 2].map(i => (best[i] - box.center[i]) / half[i]), b);
         message = `Snapped to the surface of ${point.bone}.`;
         return true;
       });
@@ -338,7 +339,7 @@ const SkeletonFitFleshUI = (() => {
           const frame = SkeletonFitFlesh.boneFrame(b, target.bone);
           if (!frame) continue;
           const local = target.local.slice();
-          local[0] = -frame.center[0];
+          local[0] = -frame.center[0] / frame.half[0];
           SkeletonFitFlesh.movePoint(store(), target.id, local, b);
           moved++;
         }
@@ -413,7 +414,7 @@ const SkeletonFitFleshUI = (() => {
           const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
           row.append(el('span', 'flesh-dot'), (() => {
             const meta = el('span');
-            meta.append(el('b', '', `P${point.id} `), el('small', '', point.local.map(n => n.toFixed(3)).join(' ')));
+            meta.append(el('b', '', `P${point.id} `), el('small', '', point.local.map(n => n.toFixed(2)).join(' ')));
             return meta;
           })());
           row.addEventListener('click', event => {

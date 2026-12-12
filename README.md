@@ -49,11 +49,10 @@ exactly on that selected point.
 The **Opacity** slider above the point list fades the flesh from solid to
 invisible so you can see the bones underneath; it is a view setting and is not
 saved with the scene. A point
-is stored as an offset in **metres from the middle of that bone**, so `0 0 0` is
-exactly the centre of the bone and one unit is one metre on every axis. The point
-follows the bone when you move, turn or pose it. Changing the body height rescales
-every offset by how much that bone grew, so a point stays at the same place on the
-same bone at any height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
+is stored **relative to that bone**: `0 0 0` is the middle of the bone and `1` is
+its surface, so the point keeps its place on the bone at any body size. It follows
+the bone when you move, turn or pose it, and resizing the body needs no special
+handling — the proportions simply carry. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
 point relative to its bone; **Snap to surface** drops it onto the nearest point of the
 bone surface, and **Onto symmetry axis** moves it onto the plane that cuts the body
 in half — useful for the head and the spine.

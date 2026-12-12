@@ -6,8 +6,8 @@
 const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
   const MAX_POINTS = 500;
-  // bone-local offsets are metres, so this is a sanity bound, not a geometry one
-  const LIMIT = 2;
+  // offsets are fractions of the bone's box, so -1..1 is the box surface
+  const LIMIT = 4;
   const SKIN = [0.93, 0.63, 0.55];
   const MEMBRANE = [0.95, 0.72, 0.62];
   const LINE = [0.55, 0.20, 0.22];
@@ -30,9 +30,9 @@ const SkeletonFitFlesh = (() => {
   function toFitted(point, body) {
     const frame = boneFrame(body, point.bone);
     if (!frame) return null;
-    // bone-local metres: the offset is a real distance from the bone's centre,
-    // so 0,0,0 is the middle of the bone and one unit is one metre on every axis
-    return [0, 1, 2].map(i => frame.center[i] + point.local[i]);
+    // relative to the bone: 0,0,0 is the middle of the bone and 1 is its surface,
+    // so the point keeps its place on the bone at any body size
+    return [0, 1, 2].map(i => frame.center[i] + point.local[i] * frame.half[i]);
   }
   function mirroredPosed(point, body) {
     const twin = twinBoneOf(point.bone, body);
@@ -81,9 +81,9 @@ const SkeletonFitFlesh = (() => {
     const p = world.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i]);
     const local = SkeletonFitCamera.rotatePoint(SkeletonFitCamera.rotatePoint(p, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
     const fitted = undoBoneOffset(undoJointChain(local, body, SkeletonFitRig.boneChain(name)), body, name);
-    // stored coordinates are offsets from the middle of the bone, in metres
+    // stored coordinates are relative to the bone: a fraction of its box
     const frame = boneFrame(body, name);
-    return frame ? fitted.map((v, i) => v - frame.center[i]) : fitted;
+    return frame ? fitted.map((v, i) => (v - frame.center[i]) / frame.half[i]) : fitted;
   }
   const twinBoneOf = (bone, body) => {
     const other = counterpart(bone);
@@ -100,68 +100,19 @@ const SkeletonFitFlesh = (() => {
   const isFleshBone = (bone, body) => paired(bone, body) ? /_R$/.test(bone) : true;
   const fleshBoneLabel = name => String(name || '').replace(/_[LR]$/, '');
   // reflect across world x = 0, then express the result in the twin bone's frame
-  // A point is a metre offset from the middle of its bone, and the body is not
-  // scaled uniformly: the head, the torso and the legs each get their own scale.
-  // So a point is carried to a re-sized body through the very same map the mesh
-  // vertices go through, which puts it back on the same spot with no drift.
-  // Carrying a point to a re-sized body cannot be done by scaling its offset by
-  // the bone box: the vertical map is piecewise along the bone's length, so a
-  // single ratio is wrong somewhere on every bone. Instead the point's offset is
-  // run through the exact same per-vertex map the mesh uses (carryPointToFit),
-  // once to reach source space and once into the new build.
-  // The source-space position of a point: a fraction of its bone's box, which
-  // does not depend on the body's size at all. Every build is derived from this,
-  // so any sequence of height changes is exactly reversible.
-  function toSourceAnchor(point, body) {
-    const frame = boneFrame(body, point.bone);
-    if (!frame) return null;
-    return [0, 1, 2].map(i => point.local[i] / frame.half[i]);
-  }
-  function fromSourceAnchor(anchor, bone, body) {
-    const frame = boneFrame(body, bone);
-    if (!frame) return null;
-    return [0, 1, 2].map(i => clamp(anchor[i] * frame.half[i], -LIMIT, LIMIT));
-  }
-  function captureFit(body) {
-    if (!body || !body.meta || !body.fit) return null;
-    return {
-      base: SkeletonFitGeometry.makeBaseFit(body.meta),
-      fit: { ...body.fit },
-      centres: new Map([...(body.partBounds || new Map())].map(([name, box]) => [name, box.center.slice()]))
-    };
-  }
-  function carryToBody(store, before, after) {
-    if (!store || !after || !store.points.length) return false;
-    let changed = false;
-    for (const point of store.points) {
-      // a point made before anchors existed gets one from the build it is on
-      if (!Array.isArray(point.anchor) && before) {
-        const was = before.centres.get(point.bone);
-        const old = was ? boneFrame(before, point.bone) : null;
-        if (old) point.anchor = [0, 1, 2].map(i => point.local[i] / old.half[i]);
-      }
-      if (!Array.isArray(point.anchor)) continue;
-      const next = fromSourceAnchor(point.anchor, point.bone, after);
-      if (!next) continue;
-      if (next.some((v, i) => v !== point.local[i])) changed = true;
-      point.local = next;
-    }
-    return changed;
-  }
   function mirrorLocal(local, body, bone, twinBone) {
     const to = twinBone || twinBoneOf(bone, body);
     const target = boneFrame(body, to);
     const from = boneFrame(body, bone);
     if (!target || !from) return [-local[0], local[1], local[2]];
-    const worldX = from.center[0] + local[0];
-    return [-worldX - target.center[0], local[1], local[2]];
+    const worldX = from.center[0] + local[0] * from.half[0];
+    return [(-worldX - target.center[0]) / target.half[0], local[1], local[2]];
   }
-  function pushPoint(store, bone, local, body) {
+  function pushPoint(store, bone, local) {
     const point = {
       id: store.nextId++, bone,
       local: local.map(n => clamp(Number(n) || 0, -LIMIT, LIMIT))
     };
-    if (body) point.anchor = toSourceAnchor(point, body);
     store.points.push(point);
     return point;
   }
@@ -170,14 +121,13 @@ const SkeletonFitFlesh = (() => {
   function addPoint(store, body, bone, local) {
     if (store.points.length >= MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     if (!body.meshes.some(mesh => mesh.name === bone)) throw new Error('Select a bone in the 3D view first.');
-    const point = pushPoint(store, fleshBoneOf(bone, body), local, body);
+    const point = pushPoint(store, fleshBoneOf(bone, body), local);
     return { id: point.id };
   }
   function movePoint(store, id, local, body) {
     const point = findPoint(store, id);
     if (!point) return;
     point.local = [0, 1, 2].map(i => clamp(Number(local?.[i]) || 0, -LIMIT, LIMIT));
-    if (body) point.anchor = toSourceAnchor(point, body);
   }
   function hasEdge(store, a, b) {
     return store.edges.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
@@ -359,9 +309,7 @@ const SkeletonFitFlesh = (() => {
       if (!Array.isArray(local) || local.length !== 3 || local.some(n => typeof n !== 'number' || !Number.isFinite(n))) continue;
       seen.add(id);
       maxId = Math.max(maxId, id);
-      const anchor = Array.isArray(item.anchor) && item.anchor.length === 3 && item.anchor.every(n => typeof n === 'number' && Number.isFinite(n))
-        ? item.anchor.slice() : null;
-      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)), anchor });
+      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)) });
     }
     const ids = new Set(store.points.map(point => point.id));
     const edges = Array.isArray(raw.edges) ? raw.edges : [];
@@ -392,7 +340,7 @@ const SkeletonFitFlesh = (() => {
       const entry = store?.[sex] || emptyStore();
       out[sex] = {
         nextId: entry.nextId,
-        points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice(), anchor: (point.anchor || []).slice() })),
+        points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice() })),
         edges: entry.edges.map(edge => edge.slice())
       };
     }
@@ -401,7 +349,7 @@ const SkeletonFitFlesh = (() => {
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
-    fleshBoneOf, isFleshBone, fleshBoneLabel, captureFit, carryToBody,
+    fleshBoneOf, isFleshBone, fleshBoneLabel,
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,

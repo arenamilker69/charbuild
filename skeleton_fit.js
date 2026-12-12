@@ -457,9 +457,7 @@ async function changeHeight(value) {
   body.height = height;
   $('bodyHeight').value = height.toFixed(2); $('bodyHeightRange').value = height;
   $('activeBodyLabel').textContent = `${body.sex} · ${height.toFixed(2)} m`;
-  const rebuild = () => refreshBodyGeometry(body);
-  if (fleshSession.carryThrough) fleshSession.carryThrough(rebuild);
-  else rebuild();
+  refreshBodyGeometry(body);
   renderBodyList(); updateTargets(); updateFitSummary(); draw();
 }
 async function start() {

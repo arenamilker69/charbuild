@@ -138,12 +138,12 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    Click a point in the 3D view (either side) or its row to select it — both dots
    draw blue and the row highlights. Click it again to deselect;
    Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
-   show the selected point's offset from the middle of its bone in metres —
-   0 0 0 is the bone's centre. Type a value and press Enter to move the point. With several points selected, the fields and the
+   show the selected point's offset relative to its bone: 0 0 0 is the bone's
+   centre and 1 is its surface. Type a value and press Enter to move the point. With several points selected, the fields and the
    nudge buttons move all of them together. Press **Connect** to link them:
    2 points make a line, 3 make a triangle.
-6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point 1 cm in
-   steps, **Snap to surface** to pull it onto the nearest point of the bone
+6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
+   steps of 0.05 of the bone box, **Snap to surface** to pull it onto the nearest point of the bone
    surface, or **Onto symmetry axis** to move it onto the plane that cuts the
    body in half (the middle of the head, the spine line).
 7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
