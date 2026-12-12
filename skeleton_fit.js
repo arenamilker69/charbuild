@@ -20,7 +20,7 @@ let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}
 const statues = SkeletonFitStatues;
 let lastBoneHit = null;
 const fleshSession = SkeletonFitFleshSession.create({
-  canvas, camera, getBody: () => selectedBody(), getSource: sex => sourceCache[sex],
+  canvas, camera, getBody: () => selectedBody(), getBodies: () => bodies, getSource: sex => sourceCache[sex],
   uploadFlesh: (body, ids) => renderer.uploadFlesh(body, SkeletonFitFlesh.buildDrawData(body, fleshSession.storeFor(body.sex), ids)),
   draw: () => draw(),
   getSurfacePoint: bone => (lastBoneHit && lastBoneHit.bone === bone ? lastBoneHit.point : null),

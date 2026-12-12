@@ -6,7 +6,8 @@
 const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
   const MAX_POINTS = 500;
-  const LIMIT = 4;
+  // bone-local offsets are metres, so this is a sanity bound, not a geometry one
+  const LIMIT = 2;
   const SKIN = [0.93, 0.63, 0.55];
   const MEMBRANE = [0.95, 0.72, 0.62];
   const LINE = [0.55, 0.20, 0.22];
@@ -29,7 +30,9 @@ const SkeletonFitFlesh = (() => {
   function toFitted(point, body) {
     const frame = boneFrame(body, point.bone);
     if (!frame) return null;
-    return [0, 1, 2].map(i => frame.center[i] + point.local[i] * frame.half[i]);
+    // bone-local metres: the offset is a real distance from the bone's centre,
+    // so 0,0,0 is the middle of the bone and one unit is one metre on every axis
+    return [0, 1, 2].map(i => frame.center[i] + point.local[i]);
   }
   function mirroredPosed(point, body) {
     const twin = twinBoneOf(point.bone, body);
@@ -77,7 +80,10 @@ const SkeletonFitFlesh = (() => {
     if (!body.pivots || !body.joints) return null;
     const p = world.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i]);
     const local = SkeletonFitCamera.rotatePoint(SkeletonFitCamera.rotatePoint(p, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
-    return undoBoneOffset(undoJointChain(local, body, SkeletonFitRig.boneChain(name)), body, name);
+    const fitted = undoBoneOffset(undoJointChain(local, body, SkeletonFitRig.boneChain(name)), body, name);
+    // stored coordinates are offsets from the middle of the bone, in metres
+    const frame = boneFrame(body, name);
+    return frame ? fitted.map((v, i) => v - frame.center[i]) : fitted;
   }
   const twinBoneOf = (bone, body) => {
     const other = counterpart(bone);
@@ -99,8 +105,8 @@ const SkeletonFitFlesh = (() => {
     const target = boneFrame(body, to);
     const from = boneFrame(body, bone);
     if (!target || !from) return [-local[0], local[1], local[2]];
-    const worldX = from.center[0] + local[0] * from.half[0];
-    return [(-worldX - target.center[0]) / target.half[0], local[1], local[2]];
+    const worldX = from.center[0] + local[0];
+    return [-worldX - target.center[0], local[1], local[2]];
   }
   function pushPoint(store, bone, local) {
     const point = {
@@ -290,7 +296,14 @@ const SkeletonFitFlesh = (() => {
       dotPositions, dotNormals, dotColors, dotCount: dotCursor / 3
     };
   }
-  function cleanStore(raw, names) {
+  // A v1 file stored each coordinate as a fraction of the bone's box. Convert it
+  // to the metres-from-centre form on load, or it would open in the wrong place.
+  function upgradeLocal(local, bone, body) {
+    const frame = body && boneFrame(body, bone);
+    if (!frame) return local.slice();
+    return [0, 1, 2].map(i => local[i] * frame.half[i]);
+  }
+  function cleanStore(raw, names, body) {
     const store = emptyStore();
     if (!raw || typeof raw !== 'object') return store;
     let maxId = 0;
@@ -303,7 +316,8 @@ const SkeletonFitFlesh = (() => {
       if (!Array.isArray(local) || local.length !== 3 || local.some(n => typeof n !== 'number' || !Number.isFinite(n))) continue;
       seen.add(id);
       maxId = Math.max(maxId, id);
-      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)) });
+      const stored = Number(raw.version) >= 2 ? local : upgradeLocal(local, item.bone, body);
+      store.points.push({ id, bone: item.bone, local: stored.map(n => clamp(n, -LIMIT, LIMIT)) });
     }
     const ids = new Set(store.points.map(point => point.id));
     const edges = Array.isArray(raw.edges) ? raw.edges : [];
@@ -315,10 +329,10 @@ const SkeletonFitFlesh = (() => {
     store.nextId = Math.max(Number(raw.nextId) || 1, maxId + 1);
     return store;
   }
-  function validateStore(raw, namesBySex) {
+  function validateStore(raw, namesBySex, bodiesBySex) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid flesh data.');
     const out = {};
-    for (const sex of SEXES) out[sex] = cleanStore(raw[sex], namesBySex[sex] || []);
+    for (const sex of SEXES) out[sex] = cleanStore(raw[sex], namesBySex[sex] || [], bodiesBySex?.[sex] || null);
     return out;
   }
   function newStoreForSexes() {
@@ -333,6 +347,7 @@ const SkeletonFitFlesh = (() => {
     for (const sex of SEXES) {
       const entry = store?.[sex] || emptyStore();
       out[sex] = {
+        version: 2,
         nextId: entry.nextId,
         points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice() })),
         edges: entry.edges.map(edge => edge.slice())

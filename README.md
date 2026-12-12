@@ -50,8 +50,9 @@ exactly on that selected point.
 The **Opacity** slider above the point list fades the flesh from solid to
 invisible so you can see the bones underneath; it is a view setting and is not
 saved with the scene. A point
-is stored as a normalised offset inside that bone's box, so it follows the bone
-when you move, turn or pose it, and it scales with the body when you change
+is stored as an offset in **metres from the middle of that bone**, so `0 0 0` is
+exactly the centre of the bone and one unit is one metre on every axis. The point
+follows the bone when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
 point relative to its bone; **Snap to surface** drops it onto the nearest point of the
 bone surface.

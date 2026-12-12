@@ -5,7 +5,7 @@
 // Restore scene.
 const SkeletonFitFleshSession = (() => {
   function create(deps) {
-    const { canvas, camera, getBody, getSource, uploadFlesh, draw, getSurfacePoint } = deps;
+    const { canvas, camera, getBody, getBodies, getSource, uploadFlesh, draw, getSurfacePoint } = deps;
     let ui = null;
     const session = {
       stores: SkeletonFitFlesh.newStoreForSexes(),
@@ -23,7 +23,7 @@ const SkeletonFitFleshSession = (() => {
     };
     session.load = async () => {};
     ui = SkeletonFitFleshUI.createFleshUI({
-      canvas, camera, getBody, getStore: session.storeFor,
+      canvas, camera, getBody, getBodies, getStore: session.storeFor,
       setStore: (sex, store) => { session.stores[sex] = store; },
       onChange: () => {
         const body = getBody();
