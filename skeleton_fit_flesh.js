@@ -100,6 +100,30 @@ const SkeletonFitFlesh = (() => {
   const isFleshBone = (bone, body) => paired(bone, body) ? /_R$/.test(bone) : true;
   const fleshBoneLabel = name => String(name || '').replace(/_[LR]$/, '');
   // reflect across world x = 0, then express the result in the twin bone's frame
+  // A point is a metre offset from the middle of its bone, and the body is not
+  // scaled uniformly: the head, the torso and the legs each get their own scale.
+  // So carrying a point to a re-sized body means scaling its offset by how much
+  // that bone grew, which keeps it at the same spot on the same bone.
+  function captureBoneScales(body) {
+    const scales = new Map();
+    for (const [name, box] of body?.partBounds || new Map()) {
+      scales.set(name, [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5)));
+    }
+    return scales;
+  }
+  function carryToBody(store, beforeScales, after) {
+    if (!store || !beforeScales || !after || !store.points.length) return false;
+    let changed = false;
+    for (const point of store.points) {
+      const was = beforeScales.get(point.bone);
+      const frame = boneFrame(after, point.bone);
+      if (!was || !frame) continue;
+      const next = [0, 1, 2].map(i => clamp(point.local[i] * frame.half[i] / was[i], -LIMIT, LIMIT));
+      if (next.some((v, i) => v !== point.local[i])) changed = true;
+      point.local = next;
+    }
+    return changed;
+  }
   function mirrorLocal(local, body, bone, twinBone) {
     const to = twinBone || twinBoneOf(bone, body);
     const target = boneFrame(body, to);
@@ -349,7 +373,7 @@ const SkeletonFitFlesh = (() => {
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
-    fleshBoneOf, isFleshBone, fleshBoneLabel,
+    fleshBoneOf, isFleshBone, fleshBoneLabel, captureBoneScales, carryToBody,
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,

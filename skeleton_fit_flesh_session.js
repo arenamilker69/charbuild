@@ -22,8 +22,24 @@ const SkeletonFitFleshSession = (() => {
       ui?.sync();
     };
     session.load = async () => {};
+    // The body is about to be rebuilt at a new size. Flesh is stored in metres
+    // from a bone centre, and the body does not scale uniformly, so the offsets
+    // are rescaled by how much each bone grew.
+    session.carryThrough = rebuild => {
+      const before = getBody();
+      const scales = before ? SkeletonFitFlesh.captureBoneScales(before) : null;
+      const result = rebuild();
+      const after = getBody();
+      if (!scales || !after || after.id !== before.id) return result;
+      const store = session.storeFor(after.sex);
+      if (SkeletonFitFlesh.carryToBody(store, scales, after)) {
+        ui?.sync();
+        session.syncBody(after);
+      }
+      return result;
+    };
     ui = SkeletonFitFleshUI.createFleshUI({
-      canvas, camera, getBody, getStore: session.storeFor,
+      canvas, camera, getBody, carryThrough: session.carryThrough, getStore: session.storeFor,
       setStore: (sex, store) => { session.stores[sex] = store; },
       onChange: () => {
         const body = getBody();

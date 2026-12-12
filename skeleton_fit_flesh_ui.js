@@ -7,7 +7,7 @@ const SkeletonFitFleshUI = (() => {
   const AXES = ['X', 'Y', 'Z'];
 
   function createFleshUI(deps) {
-    const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
+    const { canvas, getBody, carryThrough, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
     let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null, opacity = 1;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
