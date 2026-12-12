@@ -276,11 +276,18 @@ function inverseBaseVertex(name, p, base, fit) {
   const z = source.neck_contact_z * fit.heightScale + (p[2] - source.neck_contact_z * base.heightScale) * (scaleZAt(sourceY, fit) / scaleZAt(sourceY, base));
   return [x, y, z];
 }
+// The exact map a point on a bone goes through when the body is re-fitted.
+// This is the same code the mesh vertices use, so a flesh point carried with it
+// lands in precisely the same place on the surface, with no approximation.
+function carryPointToFit(name, p, base, fit) {
+  if (Math.abs(fit.height - base.height) < 1e-12) return p.slice();
+  return inverseBaseVertex(name, p, base, fit);
+}
 function transformToFit(sourceMesh, base, fit) {
   if (Math.abs(fit.height - base.height) < 1e-12) return sourceMesh.objects.map(o => ({ ...o, vertices: o.vertices.map(p => p.slice()) }));
   return sourceMesh.objects.map(o => ({ ...o, vertices: o.vertices.map(p => inverseBaseVertex(o.name, p, base, fit)) }));
 }
 
 
-  return { TARGET_NAMES, formulaTargets, boneCategory, parseOBJ, fitVertical, mapPoint, makeBaseFit, transformToFit };
+  return { TARGET_NAMES, formulaTargets, boneCategory, parseOBJ, fitVertical, mapPoint, makeBaseFit, transformToFit, carryPointToFit };
 })();

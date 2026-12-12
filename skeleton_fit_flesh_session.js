@@ -27,12 +27,12 @@ const SkeletonFitFleshSession = (() => {
     // are rescaled by how much each bone grew.
     session.carryThrough = rebuild => {
       const before = getBody();
-      const scales = before ? SkeletonFitFlesh.captureBoneScales(before) : null;
+      const snapshot = before ? SkeletonFitFlesh.captureFit(before) : null;
       const result = rebuild();
       const after = getBody();
-      if (!scales || !after || after.id !== before.id) return result;
+      if (!snapshot || !after || after.id !== before.id) return result;
       const store = session.storeFor(after.sex);
-      if (SkeletonFitFlesh.carryToBody(store, scales, after)) {
+      if (SkeletonFitFlesh.carryToBody(store, snapshot, after)) {
         ui?.sync();
         session.syncBody(after);
       }
