@@ -296,14 +296,7 @@ const SkeletonFitFlesh = (() => {
       dotPositions, dotNormals, dotColors, dotCount: dotCursor / 3
     };
   }
-  // A v1 file stored each coordinate as a fraction of the bone's box. Convert it
-  // to the metres-from-centre form on load, or it would open in the wrong place.
-  function upgradeLocal(local, bone, body) {
-    const frame = body && boneFrame(body, bone);
-    if (!frame) return local.slice();
-    return [0, 1, 2].map(i => local[i] * frame.half[i]);
-  }
-  function cleanStore(raw, names, body) {
+  function cleanStore(raw, names) {
     const store = emptyStore();
     if (!raw || typeof raw !== 'object') return store;
     let maxId = 0;
@@ -316,8 +309,7 @@ const SkeletonFitFlesh = (() => {
       if (!Array.isArray(local) || local.length !== 3 || local.some(n => typeof n !== 'number' || !Number.isFinite(n))) continue;
       seen.add(id);
       maxId = Math.max(maxId, id);
-      const stored = Number(raw.version) >= 2 ? local : upgradeLocal(local, item.bone, body);
-      store.points.push({ id, bone: item.bone, local: stored.map(n => clamp(n, -LIMIT, LIMIT)) });
+      store.points.push({ id, bone: item.bone, local: local.map(n => clamp(n, -LIMIT, LIMIT)) });
     }
     const ids = new Set(store.points.map(point => point.id));
     const edges = Array.isArray(raw.edges) ? raw.edges : [];
@@ -329,10 +321,10 @@ const SkeletonFitFlesh = (() => {
     store.nextId = Math.max(Number(raw.nextId) || 1, maxId + 1);
     return store;
   }
-  function validateStore(raw, namesBySex, bodiesBySex) {
+  function validateStore(raw, namesBySex) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid flesh data.');
     const out = {};
-    for (const sex of SEXES) out[sex] = cleanStore(raw[sex], namesBySex[sex] || [], bodiesBySex?.[sex] || null);
+    for (const sex of SEXES) out[sex] = cleanStore(raw[sex], namesBySex[sex] || []);
     return out;
   }
   function newStoreForSexes() {
@@ -347,7 +339,6 @@ const SkeletonFitFlesh = (() => {
     for (const sex of SEXES) {
       const entry = store?.[sex] || emptyStore();
       out[sex] = {
-        version: 2,
         nextId: entry.nextId,
         points: entry.points.map(point => ({ id: point.id, bone: point.bone, local: point.local.slice() })),
         edges: entry.edges.map(edge => edge.slice())

@@ -7,7 +7,7 @@ const SkeletonFitFleshUI = (() => {
   const AXES = ['X', 'Y', 'Z'];
 
   function createFleshUI(deps) {
-    const { canvas, getBody, getBodies, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
+    const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
     let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null, opacity = 1;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
@@ -260,12 +260,7 @@ const SkeletonFitFleshUI = (() => {
           const source = getSource ? getSource(entry) : null;
           names[entry] = source ? source.rawMesh.objects.map(obj => obj.name) : namesFor(body()) || [];
         }
-        const bodies = {};
-        for (const entry of SkeletonFitFlesh.SEXES) {
-          const found = getBodies ? getBodies().find(item => item.sex === entry) : null;
-          bodies[entry] = found || null;
-        }
-        const stores = SkeletonFitFlesh.validateStore(flesh, names, bodies);
+        const stores = SkeletonFitFlesh.validateStore(flesh, names);
         for (const entry of SkeletonFitFlesh.SEXES) setStore(entry, stores[entry]);
         setSelection([]);
         const total = SkeletonFitFlesh.SEXES.reduce((n, entry) => n + stores[entry].points.length, 0);

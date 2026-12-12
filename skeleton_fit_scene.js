@@ -70,9 +70,7 @@ const SkeletonFitScene = (() => {
       namesBySex[sex] = sourceCache[sex].rawMesh.objects.map(obj => obj.name);
     }
     const scene = SkeletonFitBones.validateScene(raw, namesBySex, JOINT_NAMES);
-    // the flesh is upgraded after the bodies exist: a v1 file stored fractions of
-    // the bone box, and converting those needs the bone frames
-    const rawFlesh = raw.flesh || null;
+    scene.flesh = raw.flesh ? SkeletonFitFlesh.validateStore(raw.flesh, namesBySex) : null;
     const previousTemplates = {};
     for (const sex of ['male', 'female']) {
       previousTemplates[sex] = {
@@ -102,13 +100,7 @@ const SkeletonFitScene = (() => {
       incoming.forEach(disposeBody);
       throw error;
     }
-    let flesh = null;
-    if (rawFlesh) {
-      const bodiesBySex = {};
-      for (const body of incoming) bodiesBySex[body.sex] = bodiesBySex[body.sex] || body;
-      flesh = SkeletonFitFlesh.validateStore(rawFlesh, namesBySex, bodiesBySex);
-    }
-    return { bodies: incoming, selectedId: incoming[scene.selectedIndex]?.id ?? null, updatedTemplates: Boolean(scene.templates), flesh };
+    return { bodies: incoming, selectedId: incoming[scene.selectedIndex]?.id ?? null, updatedTemplates: Boolean(scene.templates), flesh: scene.flesh ?? null };
   }
   async function importSkeletonFiles(fileList, loadSource, sourceCache) {
     const files = [...fileList];
