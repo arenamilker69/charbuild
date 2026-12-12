@@ -204,3 +204,15 @@ Your statues: `statues/*.obj` (+ optional `*.meta.json`)
 Drop as many `.obj` files as you want directly into `statues/`. Each one
 auto-appears in the dropdown after a page refresh. The program reads them
 via `GET /api/user-statues` from the local server.
+
+## Moving a statue by hand
+
+The statue fields are exact but coarse to nudge. Press **H** to show a handle at
+the selected statue:
+
+- **drag it** to move the statue sideways and up
+- **right-drag it** to rotate it around the vertical and side-to-side axes
+- **scroll over it** to scale it
+- **H** again to hide the handle
+
+The number fields update as you drag, so you can still type an exact value.

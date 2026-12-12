@@ -188,6 +188,94 @@ const SkeletonFitStatues = (() => {
       $('cmpResult').textContent = error.message;
     }
   }
+  // In-view statue gizmo, toggled with H: drag to move, right-drag to turn, wheel
+  // to scale, so the statue can be placed by hand instead of typed into fields.
+  let gizmo = false;
+  const gizmoOn = () => gizmo;
+  function setGizmo(on) {
+    gizmo = Boolean(on);
+    const card = deps.$ && deps.$('statueGizmo');
+    if (card) card.hidden = !gizmo || !selected();
+    if (deps.draw) deps.draw();
+    return gizmo;
+  }
+  const toggleGizmo = () => setGizmo(!gizmo);
+  function anchorOf(statue) { return [statue.worldX, statue.worldY, statue.worldZ]; }
+  function screenOf(statue, camera, canvas) {
+    if (!camera || !canvas || !statue) return null;
+    return SkeletonFitCamera.projectPoint(camera, anchorOf(statue), canvas.getBoundingClientRect());
+  }
+  function hitGizmo(x, y, camera, canvas) {
+    const statue = selected();
+    if (!gizmo || !statue) return false;
+    const at = screenOf(statue, camera, canvas);
+    return Boolean(at) && Math.hypot(x - at[0], y - at[1]) <= 22;
+  }
+  // A drag is turned into world movement at the statue's depth, so pointer travel
+  // and statue travel stay proportional however far the camera is.
+  function moveBy(statue, dx, dy, camera) {
+    if (!statue) return;
+    const step = 0.0016 * Math.max(0.25, camera ? camera.distance : 1);
+    statue.worldX = clamp(statue.worldX + dx * step, -10, 10);
+    statue.worldY = clamp(statue.worldY - dy * step, -10, 10);
+    deps.upload(statue);
+    syncControls();
+    deps.draw();
+  }
+  function wrapDegrees(value) {
+    let v = value % 360;
+    if (v > 180) v -= 360;
+    if (v < -180) v += 360;
+    return Math.round(v * 100) / 100;
+  }
+  function rotateBy(statue, dx, dy) {
+    if (!statue) return;
+    statue.rotY = wrapDegrees(statue.rotY + dx * 0.5);
+    statue.rotX = wrapDegrees(statue.rotX + dy * 0.5);
+    deps.upload(statue);
+    syncControls();
+    deps.draw();
+  }
+  function scaleBy(statue, steps) {
+    if (!statue) return;
+    const factor = Math.pow(1.08, steps);
+    statue.scaleX = clamp(statue.scaleX * factor, 0.01, 20);
+    if (statue.uniformScale) statue.scaleY = statue.scaleZ = statue.scaleX;
+    else {
+      statue.scaleY = clamp(statue.scaleY * factor, 0.01, 20);
+      statue.scaleZ = clamp(statue.scaleZ * factor, 0.01, 20);
+    }
+    deps.upload(statue);
+    syncControls();
+    deps.draw();
+  }
+  function drawGizmo(camera, canvas) {
+    const card = deps.$ && deps.$('statueGizmo');
+    if (!card) return;
+    const statue = selected();
+    card.hidden = !gizmo || !statue;
+    if (card.hidden || !camera || !canvas) return;
+    const ratio = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+    const w = Math.max(1, Math.floor(canvas.clientWidth)), h = Math.max(1, Math.floor(canvas.clientHeight));
+    if (card.width !== Math.floor(w * ratio) || card.height !== Math.floor(h * ratio)) {
+      card.width = Math.floor(w * ratio); card.height = Math.floor(h * ratio);
+    }
+    const ctx = card.getContext && card.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const at = screenOf(statue, camera, canvas);
+    if (!at) return;
+    ctx.save();
+    ctx.strokeStyle = '#1f6fb2';
+    ctx.fillStyle = '#1f6fb2';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(at[0], at[1], 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(at[0], at[1], 3, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '600 11px Inter, system-ui, sans-serif';
+    ctx.fillText('drag move · right-drag rotate · wheel scale · H hide', at[0] + 18, at[1] - 14);
+    ctx.restore();
+  }
   function bind(context) {
     deps = { ...context, $: context.$ , message: context.message || (() => {}) };
     const $ = deps.$;
@@ -213,7 +301,8 @@ const SkeletonFitStatues = (() => {
   return {
     bind, loadIndex, add, select, remove, removeSelected: () => remove(selectedId), renderList,
     syncControls, get: () => statues, selected, selectedId: () => selectedId,
-    setSelected: id => { selectedId = id; }, measureGap
+    setSelected: id => { selectedId = id; }, measureGap,
+    toggleGizmo, setGizmo, gizmoOn, hitGizmo, moveBy, rotateBy, scaleBy, drawGizmo, screenOf
   };
 })();
 

@@ -358,6 +358,13 @@ The OBJ has separate mesh pieces, but no skin weights, moving joints, joint
 pivots, or animation. It is a fitted static body. For motion, add a rig in a
 separate tool.
 
+## Placing a statue by hand
+
+Press **H** to show the statue gizmo: a handle appears at the statue's position.
+Drag it to move the statue, right-drag to rotate it, and use the wheel over the
+handle to scale it. Press **H** again to hide it. The numeric fields still work
+and stay in sync with the gizmo.
+
 ## No caching
 
 `serve_skeleton_studio.py` sends `Cache-Control: no-store`, `Pragma: no-cache`

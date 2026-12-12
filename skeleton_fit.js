@@ -29,8 +29,11 @@ const fleshSession = SkeletonFitFleshSession.create({
 const fleshUI = fleshSession.ui;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-const draw = () => renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera,
-  fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1);
+const draw = () => {
+  renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera,
+    fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1);
+  statues.drawGizmo(camera, canvas);
+};
 const uploadBody = body => { renderer.uploadBody(body, $('jointSelect').value); fleshSession.syncBody(body); };
 const disposeBody = body => renderer.disposeBody(body);
 
@@ -393,11 +396,29 @@ function bindUI() {
   $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.9); });
   $('zoomOut').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(1.11); });
   $('zoomRange').addEventListener('input', () => { camera.distance = Number($('zoomRange').value); updateCameraUI(); draw(); });
+  canvas.addEventListener('wheel', event => {
+    if (!statues.gizmoOn() || !statues.selected()) return;
+    if (!statues.hitGizmo(event.clientX, event.clientY, camera, canvas)) return;
+    event.preventDefault();
+    statues.scaleBy(statues.selected(), event.deltaY > 0 ? -1 : 1);
+  }, { passive: false });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
+    // the statue handle takes precedence over orbiting, so it can be dragged
+    if (statues.gizmoOn() && statues.selected()) {
+      const onHandle = event.button === 0 || event.button === 2
+        ? statues.hitGizmo(event.clientX, event.clientY, camera, canvas)
+        : false;
+      if (onHandle) {
+        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+          button: event.button, mode: event.button === 2 ? 'statue-turn' : 'statue-move', additive: event.shiftKey, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
     // with the flesh panel open a left click picks a point, it must never orbit the camera
     const picking = fleshUI.isOpen() && event.button === 0;
     const mode = event.button === 1 || (!camera.freecam && !selectionMode && event.shiftKey && event.button === 0)
@@ -412,6 +433,8 @@ function bindUI() {
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
     if (drag.mode === 'select') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
     if (drag.mode === 'pick') return;
+    if (drag.mode === 'statue-move') { statues.moveBy(statues.selected(), dx, dy, camera); return; }
+    if (drag.mode === 'statue-turn') { statues.rotateBy(statues.selected(), dx, dy); return; }
     if (drag.mode === 'orbit') SkeletonFitCamera.dragRotate(camera, dx, dy);
     else SkeletonFitCamera.dragPan(camera, dx, dy, canvas.clientHeight);
     draw();
@@ -419,6 +442,8 @@ function bindUI() {
   canvas.addEventListener('pointerup', event => {
     if (!drag) return;
     $('selectionBox').hidden = true;
+    // a statue drag ends here; it must not also count as a bone click
+    if (drag.mode === 'statue-move' || drag.mode === 'statue-turn') { drag = null; return; }
     if (drag.button === 0) {
       if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
       else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY, drag.additive) && !selectMarkerAt(event.clientX, event.clientY)) {
@@ -445,11 +470,29 @@ function bindUI() {
     if (!camera.freecam) updateCameraUI();
     draw();
   }, { passive: false });
+  window.addEventListener('keydown', handleStatueKey);
   window.addEventListener('keydown', keyController.handleKeyDown);
   window.addEventListener('keyup', keyController.handleKeyUp);
   window.addEventListener('blur', keyController.clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) keyController.clear(); });
   window.addEventListener('resize', draw);
+}
+// H shows the statue gizmo so it can be placed by hand
+function handleStatueKey(event) {
+  if (event.metaKey || event.altKey || event.ctrlKey) return;
+  if (SkeletonFitCamera.isTextEditingTarget(event.target)) return;
+  if ((event.key || '').toLowerCase() !== 'h') return;
+  if (event.preventDefault) event.preventDefault();
+  if (event.repeat) return;
+  const on = statues.toggleGizmo();
+  const label = $('fitStatus');
+  if (label) {
+    label.className = 'status';
+    label.textContent = on
+      ? 'Statue gizmo on: drag to move, right-drag to rotate, wheel to scale, H to hide.'
+      : 'Statue gizmo off.';
+  }
+  canvas.focus({ preventScroll: true });
 }
 async function changeHeight(value) {
   const body = selectedBody(); if (!body) return;
