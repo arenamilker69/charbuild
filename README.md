@@ -43,8 +43,7 @@ on that one bone. Everything you draw is mirrored automatically.
 Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
 to make it the active bone (clicking selects, it does not add), then press
 **Add point**. Clicking an existing flesh point selects it. One press adds one
-point, placed where you last clicked that bone — or at the bone's centre if you
-only picked it from the dropdown. With no point selected, a new point always
+point at the **middle of the bone** — `0 0 0` — whatever you clicked. With no point selected, a new point always
 goes on the bone the view currently has selected. With a point selected, a new point starts
 exactly on that selected point.
 The **Opacity** slider above the point list fades the flesh from solid to
@@ -55,7 +54,8 @@ exactly the centre of the bone and one unit is one metre on every axis. The poin
 follows the bone when you move, turn or pose it, and it scales with the body when you change
 height. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
 point relative to its bone; **Snap to surface** drops it onto the nearest point of the
-bone surface.
+bone surface, and **Onto symmetry axis** moves it onto the plane that cuts the body
+in half — useful for the head and the spine.
 
 **Save flesh JSON** downloads the flesh points for both sexes; **Load flesh JSON**
 reads such a file back and replaces the current flesh. Nothing is saved or loaded

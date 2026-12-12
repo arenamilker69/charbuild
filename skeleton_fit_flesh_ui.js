@@ -128,6 +128,7 @@ const SkeletonFitFleshUI = (() => {
       };
       mk('fleshAdd', '＋ Add point', 'primary grow', addAtSelection, 'Click a bone in the view, then add a point on it');
       mk('fleshSurface', 'Snap to surface', '', snapToSurface, 'Move the selected point onto the nearest bone surface');
+      mk('fleshAxis', 'Onto symmetry axis', '', snapToAxis, 'Move the selected point onto the plane that cuts the body in half, for the head and spine');
       mk('fleshConnect', 'Connect', '', () => run(() => {
         const s = store();
         const made = SkeletonFitFlesh.connect(s, selected);
@@ -323,9 +324,27 @@ const SkeletonFitFleshUI = (() => {
       if (anchor) { addPointAt(anchor.local.slice(), anchor.bone); return; }
       const bone = chosenBone();
       if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
-      const picked = getSurfacePoint ? getSurfacePoint(bone) : null;
-      addPointAt(picked || [0, 0, 0], bone);
-      if (!picked) setMessage(`Added at the centre of ${bone}. Click the bone in the view first to start the point where you clicked.`);
+      // 0 0 0 is the middle of the bone, so a new point always starts there
+      addPointAt([0, 0, 0], bone);
+    }
+    // The body is mirrored about x = 0, and a flesh offset is measured from the
+    // middle of its bone, so landing on that plane means local x = -centre.x.
+    function snapToAxis() {
+      const b = body();
+      if (!b || !selected.length) { setMessage('Select a point first.', 'err'); return; }
+      run(() => {
+        let moved = 0;
+        for (const target of selectedPoints()) {
+          const frame = SkeletonFitFlesh.boneFrame(b, target.bone);
+          if (!frame) continue;
+          const local = target.local.slice();
+          local[0] = -frame.center[0];
+          SkeletonFitFlesh.movePoint(store(), target.id, local, b);
+          moved++;
+        }
+        message = moved > 1 ? `Centred ${moved} points on the symmetry axis.` : 'Centred on the symmetry axis.';
+        return moved > 0;
+      });
     }
     function selectPoint(id) {
       const pickedBone = (store()?.points || []).find(point => point.id === id)?.bone;
@@ -361,7 +380,7 @@ const SkeletonFitFleshUI = (() => {
       const s = storeFor(b);
       const canEdit = editable();
       for (const button of [...nodes.tabs.children]) button.setAttribute('aria-pressed', String(button.dataset.sex === sex));
-      const ids = ['fleshAdd', 'fleshSurface', 'fleshConnect', 'fleshDisconnect', 'fleshDelete', 'fleshClear'];
+      const ids = ['fleshAdd', 'fleshSurface', 'fleshAxis', 'fleshConnect', 'fleshDisconnect', 'fleshDelete', 'fleshClear'];
       if (!b) {
         nodes.bone.textContent = 'No body — spawn a skeleton to add flesh.';
         nodes.list.textContent = 'Flesh belongs to a body.';

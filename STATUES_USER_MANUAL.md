@@ -125,10 +125,9 @@ skeleton. It works alongside statues — both ride along in the same scene file.
 2. Click a bone in the 3D view to make it the active bone, or pick one from the
    bone dropdown. The panel shows which bone is active. Clicking an existing
    flesh point selects that point instead.
-3. Click **+ Add point**. One press adds **one** point, placed where you
-   last clicked that bone (or the bone's centre if you haven't clicked it yet).
-   With nothing selected it goes on the bone the view has selected. If a point
-   is already selected, the new point starts exactly on it.
+3. Click **+ Add point**. One press adds **one** point, at the **middle of the
+   bone** (`0 0 0`). With nothing selected it goes on the bone the view has
+   selected. If a point is already selected, the new point starts exactly on it.
    The **Opacity** slider fades the flesh so you can check the bones under it.
 4. Points are mirrored automatically and there is no switch or extra entry. The
    left and right of a bone are one flesh bone: the panel shows `Humerus`, not
@@ -144,8 +143,9 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    nudge buttons move all of them together. Press **Connect** to link them:
    2 points make a line, 3 make a triangle.
 6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point 1 cm in
-   steps, or **Snap to surface** to pull it onto the nearest point of the bone
-   surface.
+   steps, **Snap to surface** to pull it onto the nearest point of the bone
+   surface, or **Onto symmetry axis** to move it onto the plane that cuts the
+   body in half (the middle of the head, the spine line).
 7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
    wipes the current sex only. Close the panel with the **×** or by pressing `B`
    again.
