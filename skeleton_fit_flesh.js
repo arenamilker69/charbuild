@@ -23,7 +23,8 @@ const SkeletonFitFlesh = (() => {
   function boneFrame(body, name) {
     const box = body.partBounds?.get(name);
     if (!box) return null;
-    return { center: box.center.slice(), half: [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5)) };
+    return {
+    center: box.center.slice(), half: [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5)) };
   }
   function toFitted(point, body) {
     const frame = boneFrame(body, point.bone);
@@ -83,6 +84,15 @@ const SkeletonFitFlesh = (() => {
     if (other && body?.partBounds?.get(other)) return other;
     return bone;
   };
+  // "Humerus_L" and "Humerus_R" are the same flesh bone, shown as "Humerus".
+  // A side the mesh has but the body does not read as one bone on its own.
+  const paired = (bone, body) => {
+    const other = counterpart(bone);
+    return Boolean(other) && Boolean(boneFrame(body, bone)) && Boolean(boneFrame(body, other));
+  };
+  const fleshBoneOf = (bone, body) => (paired(bone, body) && /_L$/.test(bone) ? counterpart(bone) : bone);
+  const isFleshBone = (bone, body) => paired(bone, body) ? /_R$/.test(bone) : true;
+  const fleshBoneLabel = name => String(name || '').replace(/_[LR]$/, '');
   // reflect across world x = 0, then express the result in the twin bone's frame
   function mirrorLocal(local, body, bone, twinBone) {
     const to = twinBone || twinBoneOf(bone, body);
@@ -105,7 +115,7 @@ const SkeletonFitFlesh = (() => {
   function addPoint(store, body, bone, local) {
     if (store.points.length >= MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     if (!body.meshes.some(mesh => mesh.name === bone)) throw new Error('Select a bone in the 3D view first.');
-    const point = pushPoint(store, bone, local);
+    const point = pushPoint(store, fleshBoneOf(bone, body), local);
     return { id: point.id };
   }
   function movePoint(store, id, local, body) {
@@ -244,7 +254,7 @@ const SkeletonFitFlesh = (() => {
       // Opposite-side pair: the two dots are already distinct places, so this is
       // one link. Mirroring it would draw a second line back through the body.
       const pa = findPoint(store, a), pb = findPoint(store, b);
-      const crossSide = pa && pb && pa.bone !== pb.bone && twinBoneOf(pa.bone, body) === pb.bone;
+      const crossSide = pa && pb && pa.bone !== pb.bone && twinBoneOf(pa.bone, body) === pb.bone && !paired(pa.bone, body);
       for (const side of crossSide ? [posed] : [posed, mirrored]) {
         const q = [side.get(a), side.get(b)];
         if (q.some(p => !p)) continue;
@@ -333,6 +343,7 @@ const SkeletonFitFlesh = (() => {
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
+    fleshBoneOf, isFleshBone, fleshBoneLabel,
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,

@@ -36,6 +36,10 @@ limb length and separately reports whether the current endpoint is in contact.
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
+A bone and its mirror are **one flesh bone**: the editor shows `Humerus`, never
+`Humerus_L` / `Humerus_R`, and placing a point on either side of the body puts it
+on that one bone. Everything you draw is mirrored automatically.
+
 Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
 to make it the active bone (clicking selects, it does not add), then press
 **Add point**. Clicking an existing flesh point selects it. One press adds one

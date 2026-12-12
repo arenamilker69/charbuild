@@ -130,7 +130,9 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    With nothing selected it goes on the bone the view has selected. If a point
    is already selected, the new point starts exactly on it.
    The **Opacity** slider fades the flesh so you can check the bones under it.
-4. Points are mirrored automatically and there is no switch or extra entry. Each
+4. Points are mirrored automatically and there is no switch or extra entry. The
+   left and right of a bone are one flesh bone: the panel shows `Humerus`, not
+   `Humerus L` and `Humerus R`, so there is never a side to pick. Each
    point is a single entity carrying its own reflection, so deleting or moving it
    affects both sides.
 5. The point list groups points under their bone; click a group to collapse it.

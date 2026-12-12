@@ -290,19 +290,23 @@ const SkeletonFitFleshUI = (() => {
     // has selected right now, falling back to the body's own default. The panel
     // used to cache this, so it could keep pointing at a bone from earlier
     // (the first bone in the skeleton, Head) while the view had moved on.
+    // A bone and its mirror are one flesh bone. Picking the left humerus in the
+    // view is the same as picking the right one here: the flesh is mirrored by
+    // construction, so there is nothing to choose between them.
     function chosenBone() {
       const b = body();
       if (!b) return null;
       const names = b.meshes.map(mesh => mesh.name);
       const view = b.selectedBone;
-      return names.includes(view) ? view : (names.includes(activeBone) ? activeBone : names[0] || null);
+      const raw = names.includes(view) ? view : (names.includes(activeBone) ? activeBone : names[0] || null);
+      return raw ? SkeletonFitFlesh.fleshBoneOf(raw, b) : null;
     }
     function addPointAt(local, bone, target) {
       const b = target || body();
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       sex = b.sex;
       const names = b.meshes.map(mesh => mesh.name);
-      activeBone = names.includes(bone) ? bone : chosenBone();
+      activeBone = names.includes(bone) ? SkeletonFitFlesh.fleshBoneOf(bone, b) : chosenBone();
       if (!activeBone) { setMessage('Select a bone in the view first.', 'err'); return; }
       run(() => {
         const made = SkeletonFitFlesh.addPoint(storeFor(b), b, activeBone, local);
@@ -325,7 +329,8 @@ const SkeletonFitFleshUI = (() => {
       if (!picked) setMessage(`Added at the centre of ${bone}. Click the bone in the view first to start the point where you clicked.`);
     }
     function selectPoint(id) {
-      activeBone = (store()?.points || []).find(point => point.id === id)?.bone || activeBone;
+      const pickedBone = (store()?.points || []).find(point => point.id === id)?.bone;
+      activeBone = pickedBone ? (SkeletonFitFlesh.fleshBoneOf(pickedBone, body()) || activeBone) : activeBone;
       if (selected.length === 1 && selected[0] === id) { clearSelection(); return true; }
       if (selected.includes(id)) { setSelection(selected.filter(item => item !== id)); message = ''; repaint(); return true; }
       toggleSelect(id, false);
@@ -367,7 +372,7 @@ const SkeletonFitFleshUI = (() => {
       const boneNames = b.meshes.map(mesh => mesh.name);
       activeBone = chosenBone();
       nodes.bone.textContent = canEdit
-        ? `Bone: ${activeBone || '—'}`
+        ? `Bone: ${activeBone ? SkeletonFitFlesh.fleshBoneLabel(activeBone) : '—'}`
         : `Editing the ${sex} store — the selected body is ${b.sex}. Spawn a ${sex} body to edit it.`;
       prune();
       nodes.list.textContent = '';
@@ -376,14 +381,15 @@ const SkeletonFitFleshUI = (() => {
       // one collapsible group per bone, so points never have to be fished out of a flat list
       const bones = new Map();
       for (const point of points) {
-        if (!bones.has(point.bone)) bones.set(point.bone, []);
-        bones.get(point.bone).push(point);
+        const key = SkeletonFitFlesh.fleshBoneOf(point.bone, b);
+        if (!bones.has(key)) bones.set(key, []);
+        bones.get(key).push(point);
       }
       for (const [bone, bunch] of bones) {
         const group = el('details', 'flesh-group');
         if (bunch.some(point => selected.includes(point.id)) || bone === activeBone) group.open = true;
         const summary = el('summary', 'flesh-group-head');
-        summary.append(el('b', '', bone), el('small', '', `${bunch.length} pt${bunch.length === 1 ? '' : 's'}`));
+        summary.append(el('b', '', SkeletonFitFlesh.fleshBoneLabel(bone)), el('small', '', `${bunch.length} pt${bunch.length === 1 ? '' : 's'}`));
         const body = el('div', 'flesh-group-body');
         for (const point of bunch) {
           const row = el('div', `flesh-row${selected.includes(point.id) ? ' on' : ''}`);
@@ -393,7 +399,7 @@ const SkeletonFitFleshUI = (() => {
             return meta;
           })());
           row.addEventListener('click', event => {
-            activeBone = point.bone;
+            activeBone = SkeletonFitFlesh.fleshBoneOf(point.bone, b);
             const additive = Boolean(event.shiftKey || event.ctrlKey || event.metaKey);
             if (!additive && selected.length === 1 && selected[0] === point.id) { clearSelection(); return; }
             toggleSelect(point.id, additive);
@@ -427,7 +433,7 @@ const SkeletonFitFleshUI = (() => {
       message = '';
       if (open) {
         const b = body();
-        if (b) { sex = b.sex; activeBone = b.selectedBone || b.meshes[0]?.name || null; }
+        if (b) { sex = b.sex; activeBone = SkeletonFitFlesh.fleshBoneOf(b.selectedBone || b.meshes[0]?.name || null, b) || null; }
         setSelection([]);
       }
       repaint();
@@ -454,7 +460,7 @@ const SkeletonFitFleshUI = (() => {
         }
       }
       if (!best) return false;
-      activeBone = best.point.bone;
+      activeBone = SkeletonFitFlesh.fleshBoneOf(best.point.bone, body());
       // shift keeps what is already selected; it never replaces the selection
       if (additive) toggleSelect(best.point.id, true);
       else selectPoint(best.point.id);
@@ -462,15 +468,16 @@ const SkeletonFitFleshUI = (() => {
     }
     function setBone(name, target) {
       if (!open || !name) return;
-      activeBone = name;
       const b = target || body();
+      activeBone = b ? SkeletonFitFlesh.fleshBoneOf(name, b) : name;
       if (b) sex = b.sex;
       message = '';
       repaint();
     }
     function noteBone(name) {
       if (!open) return;
-      activeBone = name;
+      const nb = body();
+      activeBone = nb ? SkeletonFitFlesh.fleshBoneOf(name, nb) : name;
       const b = body();
       if (b) sex = b.sex;
       const s = b ? getStore(b.sex) : null;
