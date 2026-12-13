@@ -29,6 +29,23 @@ const SkeletonFitFleshFit = (() => {
     }
     return vol;
   }
+  function isDegenerate(pts, minVol) {
+    const c = centroidOf(pts);
+    let vol = 0;
+    for (let t=0; t<HEX_TRIS.length; t++) {
+      const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+      const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      if (Math.hypot(nx,ny,nz) < 1e-9) return true;
+      const ax=a[0]-c[0],ay=a[1]-c[1],az=a[2]-c[2];
+      const bx=b[0]-c[0],by=b[1]-c[1],bz=b[2]-c[2];
+      const dx=d[0]-c[0],dy=d[1]-c[1],dz=d[2]-c[2];
+      vol += Math.abs(ax*(by*dz-bz*dy)+ay*(bz*dx-bx*dz)+az*(bx*dy-by*dx)) / 6;
+    }
+    if (minVol && vol < minVol) return true;
+    return vol < 1e-12;
+  }
   function containsAll(pts, affected, cons, idx, cand) {
     const old=pts[idx]; pts[idx]=cand;
     const c=centroidOf(pts);
@@ -113,8 +130,9 @@ const SkeletonFitFleshFit = (() => {
         if (seam) cand[0]=0;
         pts[idx]=cand;
         const vol = hexVolume(pts);
+        const deg = isDegenerate(pts);
         pts[idx]=p;
-        if (vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; moved = true; }
+        if (!deg && vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; moved = true; }
       }
       pts[idx] = bestPt;
       if (!moved) break;
@@ -122,32 +140,86 @@ const SkeletonFitFleshFit = (() => {
     pts[idx] = bestPt;
     return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2]) > 1e-6;
   }
-  function repairContainment(pts, allCons, midline) {
-    for (let pass = 0; pass < 12; pass++) {
+  function maxViolation(pts, cons) {
+    const c = centroidOf(pts);
+    let worst = 0;
+    for (let vi=0; vi<cons.length; vi++) {
+      const v=cons[vi];
+      for (let t=0; t<HEX_TRIS.length; t++) {
+        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+        const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+        const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+        nx/=len; ny/=len; nz/=len;
+        let dd=nx*a[0]+ny*a[1]+nz*a[2];
+        if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+        const dist = nx*v[0]+ny*v[1]+nz*v[2]-dd;
+        if (dist > worst) worst = dist;
+      }
+    }
+    return worst;
+  }
+  function repairContainment(pts, allCons, midline, locked) {
+    const margin = 1e-5;
+    for (let pass = 0; pass < 40; pass++) {
       const c = centroidOf(pts);
-      let worst = 0, worstTri = -1, worstN = null;
-      for (let vi=0; vi<allCons.length; vi++) {
-        const v = allCons[vi];
-        for (let t = 0; t < HEX_TRIS.length; t++) {
-          const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
-          const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-          const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-          let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-          const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
-          nx/=len; ny/=len; nz/=len;
-          let dd=nx*a[0]+ny*a[1]+nz*a[2];
-          if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+      let anyBad = false;
+      for (let t = 0; t < HEX_TRIS.length; t++) {
+        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+        const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+        const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+        nx/=len; ny/=len; nz/=len;
+        let dd=nx*a[0]+ny*a[1]+nz*a[2];
+        if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+        let worst = margin;
+        for (let vi=0; vi<allCons.length; vi++) {
+          const v=allCons[vi];
           const dist = nx*v[0]+ny*v[1]+nz*v[2]-dd;
-          if (dist > worst) { worst = dist; worstTri = t; worstN = [nx,ny,nz]; }
+          if (dist > worst) worst = dist;
+        }
+        if (worst <= margin) continue;
+        anyBad = true;
+        const push = worst - margin + 0.001;
+        const movable = f.filter(pi => !locked || !locked.has(pi));
+        const targets = movable.length ? movable : f;
+        let bestPi = -1, bestVol = Infinity, bestPt = null;
+        for (const pi of targets) {
+          const old = pts[pi].slice();
+          const cand = [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push];
+          if (midline && HEX_SEAM.has(pi)) cand[0]=0;
+          pts[pi] = cand;
+          const vol = hexVolume(pts);
+          pts[pi] = old;
+          if (vol < bestVol) { bestVol=vol; bestPi=pi; bestPt=cand; }
+        }
+        const oldAll = targets.map(pi => pts[pi].slice());
+        for (let k=0;k<targets.length;k++) {
+          const pi=targets[k], o=oldAll[k];
+          pts[pi] = [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push];
+          if (midline && HEX_SEAM.has(pi)) pts[pi][0]=0;
+        }
+        const volAll = hexVolume(pts);
+        for (let k=0;k<targets.length;k++) pts[targets[k]] = oldAll[k];
+        if (volAll < bestVol) {
+          for (let k=0;k<targets.length;k++) {
+            const pi=targets[k], o=oldAll[k];
+            pts[pi] = [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push];
+            if (midline && HEX_SEAM.has(pi)) pts[pi][0]=0;
+          }
+        } else if (bestPi >= 0) {
+          pts[bestPi] = bestPt;
+        } else {
+          for (let k=0;k<targets.length;k++) {
+            const pi=targets[k], o=oldAll[k];
+            pts[pi] = [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push];
+            if (midline && HEX_SEAM.has(pi)) pts[pi][0]=0;
+          }
         }
       }
-      if (worst <= 1e-5 || worstTri < 0) break;
-      const f = HEX_TRIS[worstTri];
-      const push = worst + 0.001;
-      for (const pi of f) {
-        pts[pi] = [pts[pi][0]+worstN[0]*push, pts[pi][1]+worstN[1]*push, pts[pi][2]+worstN[2]*push];
-        if (midline && HEX_SEAM.has(pi)) pts[pi][0] = 0;
-      }
+      if (!anyBad) return;
     }
   }
   function tryJointMove(pts, indices, cons, midline, dir, maxStep) {
@@ -238,20 +310,21 @@ const SkeletonFitFleshFit = (() => {
     for (const v of allCons) for (let i=0;i<3;i++){ if(v[i]<min[i])min[i]=v[i]; if(v[i]>max[i])max[i]=v[i]; }
     for (let i=0;i<3;i++) if (max[i]-min[i]<1e-4){ min[i]-=0.01; max[i]+=0.01; }
     if (midline) min[0] = 0;
+    const aabbVol = Math.max(1e-12, (max[0]-min[0])*(max[1]-min[1])*(max[2]-min[2]));
     const pts = [
       [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
       [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
     ];
     const order = [0,4,3,7,1,5,2,6];
-    const runPass = (cset, n, jp) => {
+    const runPass = (target, cset, n, jp) => {
       for (let pass=0; pass<n; pass++) {
         let moved=false;
-        for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cset, i, midline, 2)) moved=true; }
-        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(pts, jc, midline)) moved=true; }
+        for (const i of order) { if (shrinkPoint(target, HEX_AFFECTED[i], cset, i, midline, 2)) moved=true; }
+        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline)) moved=true; }
         if (!moved) break;
       }
     };
-    runPass(cons, 10, true);
+    runPass(pts, cons, 10, true);
     repairContainment(pts, allCons, midline);
     for (let round=0; round<3; round++) {
       const viol = [];
@@ -274,11 +347,59 @@ const SkeletonFitFleshFit = (() => {
       for (const v of viol) cons.push(v);
       if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
       repairContainment(pts, allCons, midline);
-      runPass(cons, 6, true);
+      runPass(pts, cons, 6, true);
       repairContainment(pts, allCons, midline);
     }
-    runPass(cons, 6, true);
+    // locked perturbation: push a point inward, force neighbors to adapt
+    let best = pts.map(p=>p.slice());
+    let bestVol = hexVolume(best);
+    const tryPerturb = (idx, dir, step) => {
+      const cand = best.map(p=>p.slice());
+      const p = cand[idx];
+      const dl = Math.hypot(dir[0],dir[1],dir[2]);
+      if (dl < 1e-12) return;
+      cand[idx] = [p[0]+dir[0]/dl*step, p[1]+dir[1]/dl*step, p[2]+dir[2]/dl*step];
+      if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
+      const locked = new Set([idx]);
+      repairContainment(cand, cons, midline, locked);
+      repairContainment(cand, allCons, midline, locked);
+      for (let pass=0; pass<3; pass++) {
+        let moved=false;
+        for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1)) moved=true; }
+        if (!moved) break;
+      }
+      repairContainment(cand, allCons, midline);
+      runPass(cand, cons, 3, false);
+      repairContainment(cand, allCons, midline);
+      const v = hexVolume(cand);
+      if (v < bestVol - 1e-9 && v > aabbVol * 0.02 && maxViolation(cand, allCons) <= 1e-4) {
+        best = cand.map(pp=>pp.slice()); bestVol = v;
+        for (let i=0;i<8;i++) pts[i]=best[i];
+      }
+    };
+    for (let attempt=0; attempt<8; attempt++) {
+      const idx = attempt % 8;
+      const cc = centroidOf(best);
+      const p = best[idx];
+      const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
+      const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
+      tryPerturb(idx, toC, tl * 0.18);
+    }
+
+    const preFinal = pts.map(p=>p.slice());
+    runPass(pts, cons, 4, true);
     repairContainment(pts, allCons, midline);
+    if (isDegenerate(pts, aabbVol * 0.02) || maxViolation(pts, allCons) > 1e-3) {
+      for (let i=0;i<8;i++) pts[i]=preFinal[i];
+      repairContainment(pts, allCons, midline);
+    }
+    if (isDegenerate(pts, aabbVol * 0.02) || maxViolation(pts, allCons) > 1e-3) {
+      const aabb = [
+        [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
+        [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
+      ];
+      for (let i=0;i<8;i++) pts[i]=aabb[i];
+    }
 
     const c = centroidOf(pts);
     const s = 1 + (Number(paddingPct)||0)/100;
