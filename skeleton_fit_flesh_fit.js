@@ -430,9 +430,7 @@ const SkeletonFitFleshFit = (() => {
         repairContainment(cand, allCons, midline);
         uniformShrinkToFit(cand, cons, midline, minVol);
         const v = hexVolume(cand);
-        if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) {
-          bestLocal = cand.map(pp=>pp.slice()); bestVol = v; for (let i=0;i<8;i++) pts[i]=bestLocal[i]; return true;
-        }
+        if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) { bestLocal = cand.map(pp=>pp.slice()); bestVol = v; for (let i=0;i<8;i++) pts[i]=bestLocal[i]; return true; }
         return false;
       };
       for (let round=0; round<2; round++) {
@@ -441,15 +439,19 @@ const SkeletonFitFleshFit = (() => {
           const cc = centroidOf(bestLocal), p = bestLocal[idx];
           const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
           const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-          for (const sc of [-0.08, 0.10, 0.24, 0.40]) {
-            const cand = bestLocal.map(q=>q.slice());
-            cand[idx] = [p[0]+toC[0]/tl*tl*sc, p[1]+toC[1]/tl*tl*sc, p[2]+toC[2]/tl*tl*sc];
-            if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
-            const locked = sc >= 0 ? new Set([idx]) : null;
-            repairContainment(cand, cons, midline, locked);
-            repairContainment(cand, allCons, midline, locked);
-            for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (sc >= 0 && i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
-            accept(cand);
+          const dom = [0,1,2].sort((a,b)=>Math.abs(toC[b])-Math.abs(toC[a]));
+          const axisDir = [0,0,0]; axisDir[dom[0]] = toC[dom[0]];
+          for (const dir of [toC, axisDir]) {
+            const dl = Math.hypot(dir[0],dir[1],dir[2]) || 0.01;
+            for (const sc of [0.04, 0.10, 0.22, 0.40]) {
+              const cand = bestLocal.map(q=>q.slice());
+              cand[idx] = [p[0]+dir[0]/dl*tl*sc, p[1]+dir[1]/dl*tl*sc, p[2]+dir[2]/dl*tl*sc];
+              if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
+              const locked = new Set([idx]);
+              repairContainment(cand, cons, midline, locked); repairContainment(cand, allCons, midline, locked);
+              for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
+              accept(cand);
+            }
           }
         }
       }
