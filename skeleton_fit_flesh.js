@@ -350,15 +350,40 @@ const SkeletonFitFlesh = (() => {
   const SHAPES = {
     hexahedron: {
       label: 'Irregular hexahedron',
-      points: s => [[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],[-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]],
-      faces: [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]]
+      directions: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+      faces: [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]],
+      midlineDirections: [[0,-1,-1],[1,-1,-1],[1,1,-1],[0,1,-1],[0,-1,1],[1,-1,1],[1,1,1],[0,1,1]],
+      midlineFaces: [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[1,5,6,2]]
     },
     octahedron: {
-      label: 'Octahedron',
-      points: s => [[s,0,0],[-s,0,0],[0,s,0],[0,-s,0],[0,0,s],[0,0,-s]],
-      faces: [[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]]
+      label: 'Irregular octahedron',
+      directions: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+      faces: [[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]],
+      midlineDirections: [[1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+      midlineFaces: [[0,1,3],[0,3,2],[0,2,4],[0,4,1]]
     }
   };
+  function shapeLocals(body, boneName, spec, scale, midline) {
+    const mesh = body.meshes.find(m => m.name === boneName);
+    const frame = boneFrame(body, boneName);
+    const dirs = midline ? (spec.midlineDirections || spec.directions) : spec.directions;
+    if (!mesh || !frame) return dirs.map(dir => dir.map(v => v * scale));
+    const center = frame.center;
+    return dirs.map(dir => {
+      const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const nd = [dir[0] / len, dir[1] / len, dir[2] / len];
+      let best = null, bestScore = -Infinity;
+      for (const v of mesh.vertices) {
+        const dx = v[0] - center[0], dy = v[1] - center[1], dz = v[2] - center[2];
+        const proj = dx * nd[0] + dy * nd[1] + dz * nd[2];
+        if (proj > bestScore) { bestScore = proj; best = v; }
+      }
+      if (!best) best = [center[0] + nd[0] * frame.half[0], center[1] + nd[1] * frame.half[1], center[2] + nd[2] * frame.half[2]];
+      const out = [0, 1, 2].map(i => ((best[i] - center[i]) * scale) / frame.half[i]);
+      if (midline && dir[0] === 0) out[0] = clamp(-center[0] / frame.half[0], -LIMIT, LIMIT);
+      return out.map(v => clamp(v, -LIMIT, LIMIT));
+    });
+  }
   function addShape(store, body, bone, shapeId, paddingPct) {
     const spec = SHAPES[shapeId];
     if (!spec) throw new Error('Unknown flesh shape.');
@@ -366,10 +391,12 @@ const SkeletonFitFlesh = (() => {
     const s = Math.max(0.05, Math.min(LIMIT, raw));
     const boneName = fleshBoneOf(bone, body);
     if (!body.meshes.some(mesh => mesh.name === boneName)) throw new Error('Select a bone in the 3D view first.');
-    const locals = spec.points(s);
+    const midline = twinBoneOf(boneName, body) === boneName;
+    const locals = shapeLocals(body, boneName, spec, s, midline);
     if (store.points.length + locals.length > MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     const ids = locals.map(local => pushPoint(store, boneName, local).id);
-    for (const face of spec.faces) {
+    const faces = (midline && spec.midlineFaces) ? spec.midlineFaces : spec.faces;
+    for (const face of faces) {
       for (let i = 0; i < face.length; i++) addEdge(store, ids[face[i]], ids[face[(i + 1) % face.length]]);
       if (face.length === 4) addEdge(store, ids[face[0]], ids[face[2]]);
     }

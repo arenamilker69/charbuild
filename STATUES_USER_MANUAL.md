@@ -130,9 +130,10 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    selected. If a point is already selected, the new point starts exactly on it.
    The **Opacity** slider fades the flesh so you can check the bones under it.
 4. **Auto-shape** (in the same panel) makes a quick volume around the active
-   bone: choose a shape (irregular hexahedron or octahedron), set **Flesh %**
+   bone: choose a shape (irregular hexahedron or irregular octahedron), set **Flesh %**
    (how far outside the bone surface, 10% default), then click **Add shape**.
-   It creates connected points in one go.
+   It creates connected points fitted to the bone in one go (midline bones
+   are handled so the mirror stays clean).
 5. Points are mirrored automatically and there is no switch or extra entry. The
    left and right of a bone are one flesh bone: the panel shows `Humerus`, not
    `Humerus L` and `Humerus R`, so there is never a side to pick. Each
