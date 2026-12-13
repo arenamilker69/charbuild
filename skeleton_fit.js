@@ -407,14 +407,26 @@ function bindUI() {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
-    // the statue handle takes precedence over orbiting, so it can be dragged
-    if (statues.gizmoOn() && statues.selected()) {
-      const onHandle = event.button === 0 || event.button === 2
-        ? statues.hitGizmo(event.clientX, event.clientY, camera, canvas)
-        : false;
-      if (onHandle) {
+    // the statue gismo takes precedence over orbiting: axis arrow first, then a
+    // rotation ring, then the statue body itself
+    if (statues.gizmoOn() && statues.selected() && event.button === 0) {
+      const axis = statues.hitAxis(event.clientX, event.clientY, camera, canvas);
+      if (axis) {
         drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-          button: event.button, mode: event.button === 2 ? 'statue-turn' : 'statue-move', additive: event.shiftKey, moved: false };
+          button: event.button, mode: 'statue-axis', axis, additive: event.shiftKey, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+      const ring = statues.hitRing(event.clientX, event.clientY, camera, canvas);
+      if (ring) {
+        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+          button: event.button, mode: 'statue-ring', axis: ring, additive: event.shiftKey, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (statues.hitGizmo(event.clientX, event.clientY, camera, canvas)) {
+        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+          button: event.button, mode: 'statue-move', additive: event.shiftKey, moved: false };
         canvas.setPointerCapture(event.pointerId);
         return;
       }
@@ -427,12 +439,30 @@ function bindUI() {
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
-    if (!drag) return;
+    if (!drag) {
+      if (statues.gizmoOn()) {
+        const axis = statues.hitAxis(event.clientX, event.clientY, camera, canvas);
+        const ring = axis ? null : statues.hitRing(event.clientX, event.clientY, camera, canvas);
+        statues.setHover(axis ? 'axis-' + axis : ring ? 'ring-' + ring : null);
+        canvas.style.cursor = axis || ring ? 'grab' : statues.hitGizmo(event.clientX, event.clientY, camera, canvas) ? 'move' : 'grab';
+      }
+      return;
+    }
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     drag.x = event.clientX; drag.y = event.clientY;
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
     if (drag.mode === 'select') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
     if (drag.mode === 'pick') return;
+    if (drag.mode === 'statue-axis') {
+      statues.moveAlongAxis(statues.selected(), drag.axis, [drag.x - dx, drag.y - dy], [drag.x, drag.y], camera, canvas);
+      drag.moved = true;
+      return;
+    }
+    if (drag.mode === 'statue-ring') {
+      statues.rotateAboutAxis(statues.selected(), drag.axis, [drag.x - dx, drag.y - dy], [drag.x, drag.y], camera, canvas);
+      drag.moved = true;
+      return;
+    }
     if (drag.mode === 'statue-move') { statues.moveBy(statues.selected(), dx, dy, camera); return; }
     if (drag.mode === 'statue-turn') { statues.rotateBy(statues.selected(), dx, dy); return; }
     if (drag.mode === 'orbit') SkeletonFitCamera.dragRotate(camera, dx, dy);
@@ -443,7 +473,7 @@ function bindUI() {
     if (!drag) return;
     $('selectionBox').hidden = true;
     // a statue drag ends here; it must not also count as a bone click
-    if (drag.mode === 'statue-move' || drag.mode === 'statue-turn') { drag = null; return; }
+    if (drag.mode === 'statue-move' || drag.mode === 'statue-turn' || drag.mode === 'statue-axis' || drag.mode === 'statue-ring') { drag = null; return; }
     if (drag.button === 0) {
       if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
       else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY, drag.additive) && !selectMarkerAt(event.clientX, event.clientY)) {

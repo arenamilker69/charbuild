@@ -290,6 +290,126 @@ const SkeletonFitStatues = (() => {
     syncControls();
     deps.draw();
   }
+  // ---- gizmo geometry -------------------------------------------------------
+  // Handles are described in 3D and projected, so they line up with the statue
+  // from any camera angle instead of being a flat screen overlay.
+  const AXES = [
+    { key: 'x', name: 'X', dir: [1, 0, 0], colour: '#c0392b' },
+    { key: 'y', name: 'Y', dir: [0, 1, 0], colour: '#1e8449' },
+    { key: 'z', name: 'Z', dir: [0, 0, 1], colour: '#2c62b8' }
+  ];
+  const HANDLE_METRES = 0.42;   // axis arm length in world metres
+  const HIT_PIXELS = 12;
+
+  function gizmoFrame(statue) {
+    // arms scale with the statue so they read at any size
+    const arm = HANDLE_METRES * Math.max(0.6, Math.min(4, statue.scaleX || 1));
+    return { origin: anchorOf(statue), arm };
+  }
+  function projectLocal(statue, local, camera, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const page = SkeletonFitCamera.projectPoint(camera, local, rect);
+    return page ? [page[0] - rect.left, page[1] - rect.top] : null;
+  }
+  function axisTips(statue, camera, canvas) {
+    const { origin, arm } = gizmoFrame(statue);
+    return AXES.map(axis => {
+      const tipWorld = [0, 1, 2].map(i => origin[i] + axis.dir[i] * arm);
+      const tip = projectLocal(statue, tipWorld, camera, canvas);
+      const base = projectLocal(statue, origin, camera, canvas);
+      return base && tip ? { ...axis, base, tip, arm } : null;
+    }).filter(Boolean);
+  }
+  // which axis handle is under the pointer, or null
+  function hitAxis(x, y, camera, canvas) {
+    const statue = selected();
+    if (!gizmo || !statue || !camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const px = x - rect.left, py = y - rect.top;
+    let best = null, bestDistance = HIT_PIXELS;
+    for (const axis of axisTips(statue, camera, canvas)) {
+      const d = distanceToSegment(px, py, axis.base, axis.tip);
+      if (d < bestDistance) { bestDistance = d; best = axis.key; }
+    }
+    return best;
+  }
+  function distanceToSegment(px, py, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    if (!len2) return Math.hypot(px - a[0], py - a[1]);
+    let t = ((px - a[0]) * dx + (py - a[1]) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t));
+  }
+  // Dragging along an axis: the pointer travel is projected onto that axis's
+  // screen direction, so the statue follows the arrow rather than the mouse.
+  function moveAlongAxis(statue, axisKey, from, to, camera, canvas) {
+    const statueNow = statue;
+    const { origin, arm } = gizmoFrame(statueNow);
+    const axis = AXES.find(a => a.key === axisKey);
+    if (!axis) return;
+    const rect = canvas.getBoundingClientRect();
+    const basePage = SkeletonFitCamera.projectPoint(camera, origin, rect);
+    const tipPage = SkeletonFitCamera.projectPoint(camera, [0, 1, 2].map(i => origin[i] + axis.dir[i] * arm), rect);
+    if (!basePage || !tipPage) return;
+    const sx = tipPage[0] - basePage[0], sy = tipPage[1] - basePage[1];
+    const len2 = sx * sx + sy * sy;
+    if (len2 < 1) return;
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    const t = (dx * sx + dy * sy) / len2;   // fraction of the arm travelled
+    const metress = t * arm;
+    const prop = axisKey === 'x' ? 'worldX' : axisKey === 'y' ? 'worldY' : 'worldZ';
+    statueNow[prop] = clamp(statueNow[prop] + metress, -10, 10);
+    deps.upload(statueNow);
+    syncControls();
+    deps.draw();
+  }
+  // Rotation rings: one per axis, drawn as a projected circle around the statue.
+  const RING_SEGMENTS = 48;
+  function ringPoints(statue, axisKey, camera, canvas) {
+    const { origin, arm } = gizmoFrame(statue);
+    const radius = arm * 1.25;
+    const pts = [];
+    for (let i = 0; i <= RING_SEGMENTS; i++) {
+      const a = (i / RING_SEGMENTS) * Math.PI * 2;
+      const c = Math.cos(a) * radius, s = Math.sin(a) * radius;
+      const local = axisKey === 'x' ? [origin[0], origin[1] + c, origin[2] + s]
+        : axisKey === 'y' ? [origin[0] + c, origin[1], origin[2] + s]
+        : [origin[0] + c, origin[1] + s, origin[2]];
+      const p = projectLocal(statue, local, camera, canvas);
+      if (p) pts.push(p);
+    }
+    return pts;
+  }
+  function hitRing(x, y, camera, canvas) {
+    const statue = selected();
+    if (!gizmo || !statue || !camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const px = x - rect.left, py = y - rect.top;
+    for (const axis of AXES) {
+      const pts = ringPoints(statue, axis.key, camera, canvas);
+      for (let i = 1; i < pts.length; i++) {
+        if (distanceToSegment(px, py, pts[i - 1], pts[i]) <= 9) return axis.key;
+      }
+    }
+    return null;
+  }
+  function rotateAboutAxis(statue, axisKey, from, to, camera, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const origin = anchorOf(statue);
+    const centre = SkeletonFitCamera.projectPoint(camera, origin, rect);
+    if (!centre) return;
+    const a0 = Math.atan2(from[1] - centre[1], from[0] - centre[0]);
+    const a1 = Math.atan2(to[1] - centre[1], to[0] - centre[0]);
+    let delta = (a1 - a0) * 180 / Math.PI;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    const prop = axisKey === 'x' ? 'rotX' : axisKey === 'y' ? 'rotY' : 'rotZ';
+    statue[prop] = wrapDegrees(statue[prop] + delta);
+    deps.upload(statue);
+    syncControls();
+    deps.draw();
+  }
   function drawGizmo(camera, canvas) {
     const card = deps.$ && deps.$('statueGizmo');
     if (!card) return;
@@ -308,26 +428,47 @@ const SkeletonFitStatues = (() => {
     const at = screenOf(statue, camera, canvas);
     if (!at) return;
     ctx.save();
-    ctx.strokeStyle = '#1f6fb2';
-    ctx.fillStyle = '#1f6fb2';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(at[0], at[1], 12, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(at[0], at[1], 3, 0, Math.PI * 2); ctx.fill();
-    // axis arrows, so the drag directions are unambiguous
-    const reach = 34;
-    const axis = (dx, dy, label, color) => {
-      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(at[0], at[1]); ctx.lineTo(at[0] + dx * reach, at[1] + dy * reach); ctx.stroke();
-      ctx.beginPath(); ctx.arc(at[0] + dx * reach, at[1] + dy * reach, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '700 11px Inter, system-ui, sans-serif';
-      ctx.fillText(label, at[0] + dx * (reach + 7), at[1] + dy * (reach + 7) + 4);
-    };
-    axis(1, 0, 'X', '#c0392b');
-    axis(0, -1, 'Y', '#1e8449');
-    ctx.font = '600 11px Inter, system-ui, sans-serif';
-    ctx.fillStyle = '#33485f';
-    ctx.fillText(`statue ${statues.indexOf(statue) + 1} · drag to move · right-drag to turn`, at[0] + 14, at[1] + reach + 26);
+    // rings first, so the arrows sit on top of them
+    for (const axis of AXES) {
+      const pts = ringPoints(statue, axis.key, camera, canvas);
+      if (pts.length < 2) continue;
+      ctx.strokeStyle = axis.colour;
+      ctx.globalAlpha = hover === 'ring-' + axis.key ? 1 : 0.45;
+      ctx.lineWidth = hover === 'ring-' + axis.key ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // three axis arrows
+    for (const axis of axisTips(statue, camera, canvas)) {
+      const on = hover === 'axis-' + axis.key;
+      ctx.strokeStyle = axis.colour;
+      ctx.fillStyle = axis.colour;
+      ctx.lineWidth = on ? 3.5 : 2.5;
+      ctx.beginPath(); ctx.moveTo(axis.base[0], axis.base[1]); ctx.lineTo(axis.tip[0], axis.tip[1]); ctx.stroke();
+      // arrow head
+      const ang = Math.atan2(axis.tip[1] - axis.base[1], axis.tip[0] - axis.base[0]);
+      const head = on ? 11 : 9;
+      ctx.beginPath();
+      ctx.moveTo(axis.tip[0], axis.tip[1]);
+      ctx.lineTo(axis.tip[0] - Math.cos(ang - 0.4) * head, axis.tip[1] - Math.sin(ang - 0.4) * head);
+      ctx.lineTo(axis.tip[0] - Math.cos(ang + 0.4) * head, axis.tip[1] - Math.sin(ang + 0.4) * head);
+      ctx.closePath(); ctx.fill();
+      ctx.font = '700 12px Inter, system-ui, sans-serif';
+      ctx.fillText(axis.name, axis.tip[0] + 8 * Math.cos(ang), axis.tip[1] + 8 * Math.sin(ang) + 4);
+    }
+    // centre point
+    ctx.fillStyle = '#203044';
+    ctx.beginPath(); ctx.arc(at[0], at[1], 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+  }
+  let hover = null;
+  function setHover(which) {
+    if (hover === which) return;
+    hover = which;
+    if (deps.draw) deps.draw();
   }
   function bind(context) {
     deps = { ...context, $: context.$ , message: context.message || (() => {}) };
@@ -355,7 +496,7 @@ const SkeletonFitStatues = (() => {
     bind, loadIndex, add, select, remove, removeSelected: () => remove(selectedId), renderList,
     syncControls, get: () => statues, selected, selectedId: () => selectedId,
     setSelected: id => { selectedId = id; }, measureGap,
-    toggleGizmo, setGizmo, gizmoOn, hitGizmo, moveBy, rotateBy, scaleBy, drawGizmo, screenOf
+    toggleGizmo, setGizmo, gizmoOn, hitAxis, hitRing, hitGizmo, setHover, moveAlongAxis, rotateAboutAxis, moveBy, rotateBy, scaleBy, drawGizmo, screenOf
   };
 })();
 

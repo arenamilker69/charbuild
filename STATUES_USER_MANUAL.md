@@ -210,9 +210,10 @@ via `GET /api/user-statues` from the local server.
 The statue fields are exact but coarse to nudge. Press **H** to show a handle at
 the selected statue:
 
-- **drag it** to move the statue sideways and up
-- **right-drag it** to rotate it around the vertical and side-to-side axes
-- **scroll over it** to scale it
-- **H** again to hide the handle
+- **X / Y / Z arrows** — dragging an arrow moves the statue along that one axis
+- **rotation rings** — drag around a ring to rotate about its axis
+- **the statue body or the centre** — drag to move it freely
+- **scroll over the statue** — scale it
+- **H** again to hide the handles
 
 The number fields update as you drag, so you can still type an exact value.

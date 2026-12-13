@@ -360,10 +360,15 @@ separate tool.
 
 ## Placing a statue by hand
 
-Press **H** to show the statue gizmo: a handle appears at the statue's position.
-Drag it to move the statue, right-drag to rotate it, and use the wheel over the
-handle to scale it. Press **H** again to hide it. The numeric fields still work
-and stay in sync with the gizmo.
+Press **H** to show the statue gizmo. It is a standard three-axis transform
+gizmo, drawn on the statue in 3D:
+
+- **X / Y / Z arrows** — drag an arrow and the statue moves along that axis only
+- **Rotation rings** — one ring per axis; drag around a ring to rotate about it
+- **The centre / the statue body** — drag to move it freely on screen
+- **Wheel over the statue** — scale it
+
+Press **H** again to hide it. The numeric fields stay in sync while you drag.
 
 ## No caching
 
