@@ -84,7 +84,7 @@ const SkeletonFitFleshFit = (() => {
     }
     return n;
   }
-  function shrinkPoint(pts, affected, cons, idx, midline, passes) {
+  function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol) {
     const seam = midline && HEX_SEAM.has(idx);
     const startPt = pts[idx].slice();
     let bestPt = startPt.slice();
@@ -130,7 +130,7 @@ const SkeletonFitFleshFit = (() => {
         if (seam) cand[0]=0;
         pts[idx]=cand;
         const vol = hexVolume(pts);
-        const deg = isDegenerate(pts);
+        const deg = isDegenerate(pts, minVol);
         pts[idx]=p;
         if (!deg && vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; moved = true; }
       }
@@ -222,7 +222,7 @@ const SkeletonFitFleshFit = (() => {
       if (!anyBad) return;
     }
   }
-  function tryJointMove(pts, indices, cons, midline, dir, maxStep) {
+  function tryJointMove(pts, indices, cons, midline, dir, maxStep, minVol) {
     const before = indices.map(i => pts[i].slice());
     const baseVol = hexVolume(pts);
     let d = dir.slice();
@@ -266,11 +266,11 @@ const SkeletonFitFleshFit = (() => {
       if (testOk()) lo=mid; else hi=mid;
     }
     for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*lo, before[k][1]+perPt[k][1]*lo, before[k][2]+perPt[k][2]*lo];
-    if (hexVolume(pts) < baseVol - 1e-12) return true;
+    if (!isDegenerate(pts, minVol) && hexVolume(pts) < baseVol - 1e-12) return true;
     for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k];
     return false;
   }
-  function jointPass(pts, cons, midline) {
+  function jointPass(pts, cons, midline, minVol) {
     let moved = false;
     const c = centroidOf(pts);
     for (const q of HEX_QUADS) {
@@ -286,121 +286,184 @@ const SkeletonFitFleshFit = (() => {
       const inward = [-nx,-ny,-nz];
       const toC = [c[0]-fc[0], c[1]-fc[1], c[2]-fc[2]];
       const step = Math.max(Math.hypot(toC[0],toC[1],toC[2]), 0.01);
-      if (tryJointMove(pts, q, cons, midline, inward, step*2)) moved=true;
-      if (tryJointMove(pts, q, cons, midline, toC, step*2)) moved=true;
+      if (tryJointMove(pts, q, cons, midline, inward, step*2, minVol)) moved=true;
+      if (tryJointMove(pts, q, cons, midline, toC, step*2, minVol)) moved=true;
     }
     const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
     for (const e of edges) {
       const em=[(pts[e[0]][0]+pts[e[1]][0])/2,(pts[e[0]][1]+pts[e[1]][1])/2,(pts[e[0]][2]+pts[e[1]][2])/2];
       const toC=[c[0]-em[0],c[1]-em[1],c[2]-em[2]];
       const step=Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01);
-      if (tryJointMove(pts, e, cons, midline, toC, step*2)) moved=true;
+      if (tryJointMove(pts, e, cons, midline, toC, step*2, minVol)) moved=true;
     }
     return moved;
   }
+
+  function pcaAxes(verts) {
+    let mx=0,my=0,mz=0; for(const v of verts){mx+=v[0];my+=v[1];mz+=v[2];}
+    const n=verts.length||1; mx/=n; my/=n; mz/=n;
+    let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0;
+    for(const v of verts){ const dx=v[0]-mx,dy=v[1]-my,dz=v[2]-mz; xx+=dx*dx; xy+=dx*dy; xz+=dx*dz; yy+=dy*dy; yz+=dy*dz; zz+=dz*dz; }
+    xx/=n; xy/=n; xz/=n; yy/=n; yz/=n; zz/=n;
+    let a=[[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]];
+    let vv=[[1,0,0],[0,1,0],[0,0,1]];
+    for(let it=0;it<24;it++){
+      let p=0,q=1,maxv=Math.abs(a[0][1]);
+      if(Math.abs(a[0][2])>maxv){maxv=Math.abs(a[0][2]);p=0;q=2;}
+      if(Math.abs(a[1][2])>maxv){maxv=Math.abs(a[1][2]);p=1;q=2;}
+      if(maxv<1e-12) break;
+      const phi=0.5*Math.atan2(2*a[p][q], a[q][q]-a[p][p]);
+      const cs=Math.cos(phi), sn=Math.sin(phi);
+      for(let i=0;i<3;i++){ if(i===p||i===q) continue; const aip=a[i][p],aiq=a[i][q]; a[i][p]=cs*aip-sn*aiq; a[p][i]=a[i][p]; a[i][q]=sn*aip+cs*aiq; a[q][i]=a[i][q]; }
+      const app=a[p][p],aqq=a[q][q],apq=a[p][q];
+      a[p][p]=cs*cs*app-2*sn*cs*apq+sn*sn*aqq; a[q][q]=sn*sn*app+2*sn*cs*apq+cs*cs*aqq; a[p][q]=0; a[q][p]=0;
+      for(let i=0;i<3;i++){ const vip=vv[i][p],viq=vv[i][q]; vv[i][p]=cs*vip-sn*viq; vv[i][q]=sn*vip+cs*viq; }
+    }
+    const axes=[0,1,2].map(i=>({val:a[i][i], ax:[vv[0][i],vv[1][i],vv[2][i]]}));
+    axes.sort((A,B)=>B.val-A.val);
+    return axes.map(x=>x.ax);
+  }
+  function obbStart(cons, axes) {
+    const mins=[Infinity,Infinity,Infinity], maxs=[-Infinity,-Infinity,-Infinity];
+    for (const v of cons) {
+      for (let k=0;k<3;k++){ const d=v[0]*axes[k][0]+v[1]*axes[k][1]+v[2]*axes[k][2]; if(d<mins[k])mins[k]=d; if(d>maxs[k])maxs[k]=d; }
+    }
+    for (let i=0;i<3;i++) if (maxs[i]-mins[i]<1e-4){ mins[i]-=0.01; maxs[i]+=0.01; }
+    const corners = [];
+    for (let mask=0; mask<8; mask++) {
+      const p=[0,0,0];
+      for (let k=0;k<3;k++){ const val=(mask&(1<<k))?maxs[k]:mins[k]; p[0]+=axes[k][0]*val; p[1]+=axes[k][1]*val; p[2]+=axes[k][2]*val; }
+      corners.push(p);
+    }
+    return corners;
+  }
   function fitHex(boneVerts, midline, paddingPct) {
     const allCons = midline ? boneVerts.map(v => [Math.abs(v[0]), v[1], v[2]]) : boneVerts;
-    let cons = allCons.length > 900 ? sampleVerts(allCons, 900) : allCons.slice();
+    const baseCons = allCons.length > 900 ? sampleVerts(allCons, 900) : allCons.slice();
     for (let ax=0; ax<3; ax++) {
       let lo=0, hi=0;
       for (let i=1;i<allCons.length;i++){ if(allCons[i][ax]<allCons[lo][ax]) lo=i; if(allCons[i][ax]>allCons[hi][ax]) hi=i; }
-      cons.push(allCons[lo], allCons[hi]);
+      baseCons.push(allCons[lo], allCons[hi]);
     }
     const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
     for (const v of allCons) for (let i=0;i<3;i++){ if(v[i]<min[i])min[i]=v[i]; if(v[i]>max[i])max[i]=v[i]; }
     for (let i=0;i<3;i++) if (max[i]-min[i]<1e-4){ min[i]-=0.01; max[i]+=0.01; }
     if (midline) min[0] = 0;
     const aabbVol = Math.max(1e-12, (max[0]-min[0])*(max[1]-min[1])*(max[2]-min[2]));
-    const pts = [
+    const aabbPts = [
       [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
       [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
     ];
     const order = [0,4,3,7,1,5,2,6];
+    const minVol = aabbVol * 0.10;
     const runPass = (target, cset, n, jp) => {
       for (let pass=0; pass<n; pass++) {
         let moved=false;
         for (const i of order) { if (shrinkPoint(target, HEX_AFFECTED[i], cset, i, midline, 2)) moved=true; }
-        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline)) moved=true; }
+        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline, minVol)) moved=true; }
         if (!moved) break;
       }
     };
-    runPass(pts, cons, 10, true);
-    repairContainment(pts, allCons, midline);
-    for (let round=0; round<3; round++) {
-      const viol = [];
-      const cc = centroidOf(pts);
-      for (let t=0;t<HEX_TRIS.length;t++) {
-        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
-        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-        const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-        const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
-        nx/=len; ny/=len; nz/=len;
-        let dd=nx*a[0]+ny*a[1]+nz*a[2];
-        if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
-        for (let vi=0; vi<allCons.length; vi++) {
-          const vv=allCons[vi];
-          if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv);
+    const solveFrom = (startPts) => {
+      const pts = startPts.map(p=>p.slice());
+      let cons = baseCons.slice();
+      if (midline) for (const i of HEX_SEAM) pts[i][0]=0;
+      runPass(pts, cons, 10, true);
+      repairContainment(pts, allCons, midline);
+      for (let round=0; round<3; round++) {
+        const viol = [];
+        const cc = centroidOf(pts);
+        for (let t=0;t<HEX_TRIS.length;t++) {
+          const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+          const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+          const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+          let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+          const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+          nx/=len; ny/=len; nz/=len;
+          let dd=nx*a[0]+ny*a[1]+nz*a[2];
+          if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+          for (let vi=0; vi<allCons.length; vi++) {
+            const vv=allCons[vi];
+            if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv);
+          }
         }
+        if (viol.length === 0) break;
+        for (const v of viol) cons.push(v);
+        if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
+        repairContainment(pts, allCons, midline);
+        runPass(pts, cons, 6, true);
+        repairContainment(pts, allCons, midline);
       }
-      if (viol.length === 0) break;
-      for (const v of viol) cons.push(v);
-      if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
+      let best = pts.map(p=>p.slice());
+      let bestVol = hexVolume(best);
+      const tryPerturb = (idx, dir, step) => {
+        const cand = best.map(p=>p.slice());
+        const p = cand[idx];
+        const dl = Math.hypot(dir[0],dir[1],dir[2]);
+        if (dl < 1e-12) return;
+        cand[idx] = [p[0]+dir[0]/dl*step, p[1]+dir[1]/dl*step, p[2]+dir[2]/dl*step];
+        if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
+        const locked = new Set([idx]);
+        repairContainment(cand, cons, midline, locked);
+        repairContainment(cand, allCons, midline, locked);
+        for (let pass=0; pass<3; pass++) {
+          let moved=false;
+          for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; }
+          if (!moved) break;
+        }
+        repairContainment(cand, allCons, midline);
+        runPass(cand, cons, 3, false);
+        repairContainment(cand, allCons, midline);
+        const v = hexVolume(cand);
+        if (v < bestVol - 1e-9 && v > minVol && maxViolation(cand, allCons) <= 1e-4) {
+          best = cand.map(pp=>pp.slice()); bestVol = v;
+          for (let i=0;i<8;i++) pts[i]=best[i];
+        }
+      };
+      for (let attempt=0; attempt<8; attempt++) {
+        const idx = attempt % 8;
+        const cc = centroidOf(best);
+        const p = best[idx];
+        const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
+        const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
+        tryPerturb(idx, toC, tl * 0.18);
+      }
+      const preFinal = pts.map(p=>p.slice());
+      runPass(pts, cons, 4, true);
       repairContainment(pts, allCons, midline);
-      runPass(pts, cons, 6, true);
-      repairContainment(pts, allCons, midline);
-    }
-    // locked perturbation: push a point inward, force neighbors to adapt
-    let best = pts.map(p=>p.slice());
-    let bestVol = hexVolume(best);
-    const tryPerturb = (idx, dir, step) => {
-      const cand = best.map(p=>p.slice());
-      const p = cand[idx];
-      const dl = Math.hypot(dir[0],dir[1],dir[2]);
-      if (dl < 1e-12) return;
-      cand[idx] = [p[0]+dir[0]/dl*step, p[1]+dir[1]/dl*step, p[2]+dir[2]/dl*step];
-      if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
-      const locked = new Set([idx]);
-      repairContainment(cand, cons, midline, locked);
-      repairContainment(cand, allCons, midline, locked);
-      for (let pass=0; pass<3; pass++) {
-        let moved=false;
-        for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1)) moved=true; }
-        if (!moved) break;
+      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) {
+        for (let i=0;i<8;i++) pts[i]=preFinal[i];
+        repairContainment(pts, allCons, midline);
       }
-      repairContainment(cand, allCons, midline);
-      runPass(cand, cons, 3, false);
-      repairContainment(cand, allCons, midline);
-      const v = hexVolume(cand);
-      if (v < bestVol - 1e-9 && v > aabbVol * 0.02 && maxViolation(cand, allCons) <= 1e-4) {
-        best = cand.map(pp=>pp.slice()); bestVol = v;
-        for (let i=0;i<8;i++) pts[i]=best[i];
+      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) {
+        for (let i=0;i<8;i++) pts[i]=aabbPts[i];
       }
+      return { pts, vol: hexVolume(pts), ok: maxViolation(pts, allCons) <= 1e-3 && !isDegenerate(pts, minVol) };
     };
-    for (let attempt=0; attempt<8; attempt++) {
-      const idx = attempt % 8;
-      const cc = centroidOf(best);
-      const p = best[idx];
-      const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
-      const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-      tryPerturb(idx, toC, tl * 0.18);
+
+    let best = solveFrom(aabbPts);
+    const jitters = midline ? [0.08, 0.16] : [0.06, 0.12, 0.18];
+    for (let ji=0; ji<jitters.length; ji++) {
+      const t = jitters[ji];
+      const c = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
+      const jitter = aabbPts.map((p,i) => {
+        const out = [c[0]+(p[0]-c[0])*(1-t), c[1]+(p[1]-c[1])*(1-t), c[2]+(p[2]-c[2])*(1-t)];
+        if (midline && HEX_SEAM.has(i)) out[0]=0;
+        return out;
+      });
+      const cand = solveFrom(jitter);
+      if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
+    }
+    if (!midline) {
+      const axes = pcaAxes(allCons);
+      const starts = [obbStart(allCons, axes, false), obbStart(allCons, [axes[1],axes[2],axes[0]], false), obbStart(allCons, [axes[2],axes[0],axes[1]], false)];
+      for (let si=0; si<starts.length; si++) {
+        const cand = solveFrom(starts[si]);
+        if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
+      }
     }
 
-    const preFinal = pts.map(p=>p.slice());
-    runPass(pts, cons, 4, true);
-    repairContainment(pts, allCons, midline);
-    if (isDegenerate(pts, aabbVol * 0.02) || maxViolation(pts, allCons) > 1e-3) {
-      for (let i=0;i<8;i++) pts[i]=preFinal[i];
-      repairContainment(pts, allCons, midline);
-    }
-    if (isDegenerate(pts, aabbVol * 0.02) || maxViolation(pts, allCons) > 1e-3) {
-      const aabb = [
-        [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
-        [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
-      ];
-      for (let i=0;i<8;i++) pts[i]=aabb[i];
-    }
-
+    const pts = best.pts;
     const c = centroidOf(pts);
     const s = 1 + (Number(paddingPct)||0)/100;
     return pts.map((p,i) => {
