@@ -181,6 +181,19 @@ const SkeletonFitFleshFit = (() => {
       return [c[0]+(p[0]-c[0])*scale, c[1]+(p[1]-c[1])*scale, c[2]+(p[2]-c[2])*scale];
     });
   }
+  function uniformShrinkToFit(pts, cons, midline, minVol) {
+    if (maxViolation(pts, cons) > 1e-5 || isDegenerate(pts, minVol)) return false;
+    let lo = 0.2, hi = 1.0, best = null;
+    for (let it=0; it<22; it++) {
+      const mid = (lo+hi)/2;
+      const cand = uniformExpand(pts, mid, midline);
+      if (!isDegenerate(cand, minVol) && maxViolation(cand, cons) <= 1e-5) { hi=mid; best=cand; }
+      else lo=mid;
+    }
+    if (!best || hexVolume(best) >= hexVolume(pts) - 1e-12) return false;
+    for (let i=0;i<8;i++) pts[i]=best[i];
+    return true;
+  }
   function repairContainment(pts, allCons, midline, locked) {
     const margin = 1e-5;
     for (let pass = 0; pass < 40; pass++) {
@@ -390,79 +403,64 @@ const SkeletonFitFleshFit = (() => {
       const pts = startPts.map(p=>p.slice());
       let cons = baseCons.slice();
       if (midline) for (const i of HEX_SEAM) pts[i][0]=0;
-      runPass(pts, cons, 10, true);
+      const shrinkAll = (n, jp) => { runPass(pts, cons, n, jp); uniformShrinkToFit(pts, cons, midline, minVol); runPass(pts, cons, Math.max(2, n-2), jp); };
+      shrinkAll(10, true);
       repairContainment(pts, allCons, midline);
       for (let round=0; round<3; round++) {
-        const viol = [];
-        const cc = centroidOf(pts);
+        const viol = []; const cc = centroidOf(pts);
         for (let t=0;t<HEX_TRIS.length;t++) {
           const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
-          const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-          const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-          let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-          const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
-          nx/=len; ny/=len; nz/=len;
-          let dd=nx*a[0]+ny*a[1]+nz*a[2];
+          const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+          let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+          nx/=len; ny/=len; nz/=len; let dd=nx*a[0]+ny*a[1]+nz*a[2];
           if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
-          for (let vi=0; vi<allCons.length; vi++) {
-            const vv=allCons[vi];
-            if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv);
-          }
+          for (let vi=0; vi<allCons.length; vi++) { const vv=allCons[vi]; if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv); }
         }
         if (viol.length === 0) break;
         for (const v of viol) cons.push(v);
         if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
-        repairContainment(pts, allCons, midline);
-        runPass(pts, cons, 6, true);
-        repairContainment(pts, allCons, midline);
+        repairContainment(pts, allCons, midline); shrinkAll(6, true); repairContainment(pts, allCons, midline);
       }
-      let best = pts.map(p=>p.slice());
-      let bestVol = hexVolume(best);
-      const tryPerturb = (idx, dir, step) => {
-        const cand = best.map(p=>p.slice());
-        const p = cand[idx];
-        const dl = Math.hypot(dir[0],dir[1],dir[2]);
-        if (dl < 1e-12) return;
-        cand[idx] = [p[0]+dir[0]/dl*step, p[1]+dir[1]/dl*step, p[2]+dir[2]/dl*step];
-        if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
-        const locked = new Set([idx]);
-        repairContainment(cand, cons, midline, locked);
-        repairContainment(cand, allCons, midline, locked);
-        for (let pass=0; pass<3; pass++) {
-          let moved=false;
-          for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; }
-          if (!moved) break;
-        }
+      let bestLocal = pts.map(p=>p.slice());
+      let bestVol = hexVolume(bestLocal);
+      const accept = (cand) => {
+        repairContainment(cand, cons, midline);
+        uniformShrinkToFit(cand, cons, midline, minVol);
+        runPass(cand, cons, 4, false);
         repairContainment(cand, allCons, midline);
-        runPass(cand, cons, 3, false);
-        repairContainment(cand, allCons, midline);
+        uniformShrinkToFit(cand, cons, midline, minVol);
         const v = hexVolume(cand);
         if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) {
-          best = cand.map(pp=>pp.slice()); bestVol = v;
-          for (let i=0;i<8;i++) pts[i]=best[i];
+          bestLocal = cand.map(pp=>pp.slice()); bestVol = v; for (let i=0;i<8;i++) pts[i]=bestLocal[i]; return true;
         }
+        return false;
       };
-      for (let attempt=0; attempt<8; attempt++) {
-        const idx = attempt % 8;
-        const cc = centroidOf(best);
-        const p = best[idx];
-        const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
-        const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-        tryPerturb(idx, toC, tl * 0.18);
+      for (let round=0; round<2; round++) {
+        for (let attempt=0; attempt<8; attempt++) {
+          const idx = (attempt + round*3) % 8;
+          const cc = centroidOf(bestLocal), p = bestLocal[idx];
+          const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
+          const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
+          for (const sc of [0.10, 0.22, 0.38]) {
+            const cand = bestLocal.map(q=>q.slice());
+            cand[idx] = [p[0]+toC[0]/tl*tl*sc, p[1]+toC[1]/tl*tl*sc, p[2]+toC[2]/tl*tl*sc];
+            if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
+            const locked = new Set([idx]);
+            repairContainment(cand, cons, midline, locked);
+            repairContainment(cand, allCons, midline, locked);
+            for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
+            accept(cand);
+          }
+        }
       }
       const preFinal = pts.map(p=>p.slice());
-      runPass(pts, cons, 4, true);
-      repairContainment(pts, allCons, midline);
-      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) {
-        for (let i=0;i<8;i++) pts[i]=preFinal[i];
-        repairContainment(pts, allCons, midline);
-      }
-      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) {
-        for (let i=0;i<8;i++) pts[i]=aabbPts[i];
-      }
+      runPass(pts, cons, 6, true); repairContainment(pts, allCons, midline);
+      uniformShrinkToFit(pts, cons, midline, minVol);
+      runPass(pts, cons, 4, true); repairContainment(pts, allCons, midline);
+      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline); }
+      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=aabbPts[i]; }
       return { pts, vol: hexVolume(pts), ok: maxViolation(pts, allCons) <= 1e-3 && !isDegenerate(pts, minVol) };
     };
-
     let best = solveFrom(aabbPts);
     const jitters = midline ? [0.08, 0.16] : [0.06, 0.12, 0.18];
     for (let ji=0; ji<jitters.length; ji++) {
