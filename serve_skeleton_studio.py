@@ -100,10 +100,19 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         verts = data.get('verts') or data.get('boneVerts')
         midline = bool(data.get('midline'))
         padding_pct = data.get('paddingPct', 0)
+        point_count = data.get('pointCount')
         if not isinstance(verts, list) or len(verts) < 8:
             return 400, {'ok': False, 'error': 'Expected verts array with at least 8 points.'}
+        try:
+            if point_count is not None:
+                point_count = max(4, int(point_count))
+        except Exception:
+            point_count = None
         script = os.path.join(ROOT, 'skeleton_fit_flesh_fit.js')
-        payload = json.dumps({'verts': verts, 'midline': midline, 'paddingPct': padding_pct})
+        payload_obj = {'verts': verts, 'midline': midline, 'paddingPct': padding_pct}
+        if point_count is not None:
+            payload_obj['pointCount'] = point_count
+        payload = json.dumps(payload_obj)
         try:
             proc = subprocess.run(
                 ['node', script, '--solve'],

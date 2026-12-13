@@ -46,7 +46,7 @@ to make it the active bone (clicking selects, it does not add), then press
 point at the **middle of the bone** — `0 0 0` — whatever you clicked. With no point selected, a new point always
 goes on the bone the view currently has selected. With a point selected, a new point starts
 exactly on that selected point.
-**Auto-shape** builds a quick flesh volume around the active bone: select **Irregular hexahedron**, set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It places 8 points around the bone and shrinks the hexahedron point-by-point to the tightest fit that still contains the bone, then expands it by the chosen %. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
+**Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It places N points around the bone and shrinks the convex hull point-by-point to the tightest fit that still contains the bone, then expands it by the chosen %. More points can fit complex bones more tightly. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
 The **Opacity** slider above the point list fades the flesh from solid to
 invisible so you can see the bones underneath; it is a view setting and is not
 saved with the scene. A point

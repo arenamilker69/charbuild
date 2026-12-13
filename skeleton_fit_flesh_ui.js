@@ -121,11 +121,21 @@ const SkeletonFitFleshUI = (() => {
       padInput.step = '5';
       padInput.value = '10';
       padWrap.append(padInput);
+      const ptsWrap = el('div');
+      ptsWrap.append(el('label', '', 'Points'));
+      const ptsInput = el('input');
+      ptsInput.id = 'fleshPointCount';
+      ptsInput.type = 'number';
+      ptsInput.min = '4';
+      ptsInput.step = '1';
+      ptsInput.value = '8';
+      ptsInput.title = 'How many points the flesh shape may use (min 4, no maximum)';
+      ptsWrap.append(ptsInput);
       const addShapeBtn = el('button', '', 'Add shape');
       addShapeBtn.id = 'fleshAddShape';
       addShapeBtn.title = 'Auto-create flesh points around the selected bone (or all selected bones)';
       addShapeBtn.addEventListener('click', addAutoShape);
-      autoRow.append(shapeWrap, padWrap, addShapeBtn);
+      autoRow.append(shapeWrap, padWrap, ptsWrap, addShapeBtn);
       auto.append(autoRow);
       const io = el('div', 'flesh-io');
       const saveBtn = el('button', '', 'Save flesh JSON');
@@ -209,7 +219,7 @@ const SkeletonFitFleshUI = (() => {
         overlay, bone, list, msg, tabs, hint, fade: fadeInput, fadeText,
         button: id => widget(id),
         input: axis => boxes[axis],
-        shape: shapeSelect, pad: padInput, addShape: addShapeBtn
+        shape: shapeSelect, pad: padInput, pts: ptsInput, addShape: addShapeBtn
       };
     }
 
@@ -365,6 +375,9 @@ const SkeletonFitFleshUI = (() => {
       const anchor = active();
       const shape = nodes?.shape?.value || 'hexahedron';
       const pad = Number(nodes?.pad?.value);
+      const pointCountRaw = Number(nodes?.pts?.value);
+      const pointCount = Number.isFinite(pointCountRaw) ? Math.max(4, Math.floor(pointCountRaw)) : 8;
+      if (nodes?.pts) nodes.pts.value = String(pointCount);
       const st = storeFor(b);
       if (!st) { setMessage('Spawn a body first.', 'err'); return; }
       if (!editable()) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
@@ -400,7 +413,7 @@ const SkeletonFitFleshUI = (() => {
             : 'Fitting shape… (uses server multi-core when available)', '');
           await new Promise(r => setTimeout(r, 20));
           try {
-            const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10);
+            const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10, pointCount);
             allIds.push(...ids);
             onChange(); render();
           } catch (err) {
@@ -408,7 +421,8 @@ const SkeletonFitFleshUI = (() => {
           }
         }
         if (allIds.length) {
-          setSelection(allIds.slice(-8));
+          const lastCount = Math.max(4, pointCount);
+          setSelection(allIds.slice(-lastCount));
           const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
           const label = spec?.label || 'shape';
           if (total === 1) {
