@@ -358,17 +358,26 @@ const SkeletonFitFlesh = (() => {
       midlineFaces: [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[1,5,6,2]]
     }
   };
-  function addShape(store, body, bone, shapeId, paddingPct) {
+  async function fitHexRemote(mesh, midline, paddingPct) {
+    const res = await fetch('/api/fit-hex', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verts: mesh.vertices, midline, paddingPct })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok || !Array.isArray(data.points)) {
+      throw new Error((data && data.error) || 'Flesh fit server failed.');
+    }
+    return data.points;
+  }
+
+  function applyShape(store, body, boneName, shapeId, paddingPct, fittedPts) {
     const spec = SHAPES[shapeId];
     if (!spec) throw new Error('Unknown flesh shape.');
-    const boneName = fleshBoneOf(bone, body);
-    if (!body.meshes.some(mesh => mesh.name === boneName)) throw new Error('Select a bone in the 3D view first.');
-    const midline = twinBoneOf(boneName, body) === boneName;
-    const mesh = body.meshes.find(m => m.name === boneName);
     const frame = boneFrame(body, boneName);
-    if (!mesh || !frame) throw new Error('Bone mesh not available.');
-    const fittedPts = fitHex(mesh.vertices, midline, paddingPct);
+    if (!frame) throw new Error('Bone mesh not available.');
     if (store.points.length + fittedPts.length > MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
+    const midline = twinBoneOf(boneName, body) === boneName;
     const locals = fittedPts.map(p => [0,1,2].map(i => clamp((p[i] - frame.center[i]) / frame.half[i], -LIMIT, LIMIT)));
     if (midline) {
       for (let i=0;i<locals.length;i++) if (HEX_SEAM.has(i)) locals[i][0] = clamp(-frame.center[0] / frame.half[0], -LIMIT, LIMIT);
@@ -382,6 +391,35 @@ const SkeletonFitFlesh = (() => {
     return ids;
   }
 
+  function resolveShapeCtx(body, bone, shapeId) {
+    const spec = SHAPES[shapeId];
+    if (!spec) throw new Error('Unknown flesh shape.');
+    const boneName = fleshBoneOf(bone, body);
+    if (!body.meshes.some(mesh => mesh.name === boneName)) throw new Error('Select a bone in the 3D view first.');
+    const midline = twinBoneOf(boneName, body) === boneName;
+    const mesh = body.meshes.find(m => m.name === boneName);
+    const frame = boneFrame(body, boneName);
+    if (!mesh || !frame) throw new Error('Bone mesh not available.');
+    return { boneName, midline, mesh, spec };
+  }
+
+  function addShape(store, body, bone, shapeId, paddingPct) {
+    const ctx = resolveShapeCtx(body, bone, shapeId);
+    const fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct);
+    return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
+  }
+
+  async function addShapeAsync(store, body, bone, shapeId, paddingPct) {
+    const ctx = resolveShapeCtx(body, bone, shapeId);
+    let fittedPts;
+    try {
+      fittedPts = await fitHexRemote(ctx.mesh, ctx.midline, paddingPct);
+    } catch (e) {
+      fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct);
+    }
+    return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
+  }
+
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
     fleshBoneOf, isFleshBone, fleshBoneLabel,
@@ -389,7 +427,7 @@ const SkeletonFitFlesh = (() => {
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,
     worldToBoneLocal, undoJointChain, undoBoneOffset,
-    SHAPES, addShape
+    SHAPES, addShape, addShapeAsync
   };
 })();
 

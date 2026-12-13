@@ -358,7 +358,7 @@ const SkeletonFitFleshUI = (() => {
       // 0 0 0 is the middle of the bone, so a new point always starts there
       addPointAt([0, 0, 0], bone);
     }
-    function addAutoShape() {
+    async function addAutoShape() {
       const b = body();
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
@@ -367,13 +367,25 @@ const SkeletonFitFleshUI = (() => {
       if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
       const shape = nodes?.shape?.value || 'hexahedron';
       const pad = Number(nodes?.pad?.value);
-      run(() => {
-        const ids = SkeletonFitFlesh.addShape(storeFor(b), b, bone, shape, Number.isFinite(pad) ? pad : 10);
+      const st = storeFor(b);
+      if (!st) { setMessage('Spawn a body first.', 'err'); return; }
+      if (!editable()) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
+      const btn = nodes?.addShape;
+      if (btn) btn.disabled = true;
+      setMessage('Fitting shape… (uses server multi-core when available)', '');
+      await new Promise(r => setTimeout(r, 20));
+      try {
+        const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10);
         setSelection(ids);
         const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
         message = `Added ${spec?.label || 'shape'} (${ids.length} points) on ${SkeletonFitFlesh.fleshBoneLabel(SkeletonFitFlesh.fleshBoneOf(bone, b))}.`;
-        return true;
-      });
+        onChange();
+        render();
+      } catch (error) {
+        setMessage(error.message, 'err');
+      } finally {
+        if (btn) btn.disabled = !editable();
+      }
     }
     // The body is mirrored about x = 0, and a flesh offset is measured from the
     // middle of its bone, so landing on that plane means local x = -centre.x.

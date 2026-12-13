@@ -375,7 +375,7 @@ const SkeletonFitFleshFit = (() => {
       return p;
     });
   }
-  function fitHex(boneVerts, midline, paddingPct) {
+  function buildCtx(boneVerts, midline) {
     const allCons = midline ? boneVerts.map(v => [Math.abs(v[0]), v[1], v[2]]) : boneVerts;
     const baseCons = allCons.length > 900 ? sampleVerts(allCons, 900) : allCons.slice();
     for (let ax=0; ax<3; ax++) {
@@ -389,8 +389,30 @@ const SkeletonFitFleshFit = (() => {
     if (midline) min[0] = 0;
     const aabbVol = Math.max(1e-12, (max[0]-min[0])*(max[1]-min[1])*(max[2]-min[2]));
     const aabbPts = [[min[0],min[1],min[2]],[max[0],min[1],min[2]],[max[0],max[1],min[2]],[min[0],max[1],min[2]],[min[0],min[1],max[2]],[max[0],min[1],max[2]],[max[0],max[1],max[2]],[min[0],max[1],max[2]]];
-    const order = [0,4,3,7,1,5,2,6];
     const minVol = aabbVol * 0.10;
+    const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
+    const jitters = midline ? [0.06, 0.12, 0.20, 0.30] : [0.05, 0.10, 0.16, 0.24, 0.32];
+    const starts = [aabbPts];
+    for (const t of jitters) {
+      starts.push(aabbPts.map((p,i) => {
+        const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)];
+        if (midline && HEX_SEAM.has(i)) out[0]=0;
+        return out;
+      }));
+    }
+    const axes = pcaAxes(allCons);
+    const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]],[axes[2],axes[0],axes[1]]];
+    for (const axSet of axisSets) {
+      let obb = obbStart(allCons, axSet);
+      if (midline) obb = obb.map((p,i) => { const o=p.slice(); if (HEX_SEAM.has(i)) o[0]=0; return o; });
+      starts.push(obb);
+    }
+    return { allCons, baseCons, minVol, aabbPts, starts };
+  }
+
+  function solveFrom(startPts, ctx) {
+    const { allCons, baseCons, minVol, aabbPts, midline } = ctx;
+    const order = [0,4,3,7,1,5,2,6];
     const runPass = (target, cset, n, jp) => {
       for (let pass=0; pass<n; pass++) {
         let moved=false;
@@ -399,92 +421,71 @@ const SkeletonFitFleshFit = (() => {
         if (!moved) break;
       }
     };
-    const solveFrom = (startPts) => {
-      const pts = startPts.map(p=>p.slice());
-      let cons = baseCons.slice();
-      if (midline) for (const i of HEX_SEAM) pts[i][0]=0;
-      const shrinkAll = (n, jp) => { runPass(pts, cons, n, jp); uniformShrinkToFit(pts, cons, midline, minVol); runPass(pts, cons, Math.max(2, n-2), jp); };
-      shrinkAll(10, true);
-      repairContainment(pts, allCons, midline);
-      for (let round=0; round<3; round++) {
-        const viol = []; const cc = centroidOf(pts);
-        for (let t=0;t<HEX_TRIS.length;t++) {
-          const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
-          const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-          let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
-          nx/=len; ny/=len; nz/=len; let dd=nx*a[0]+ny*a[1]+nz*a[2];
-          if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
-          for (let vi=0; vi<allCons.length; vi++) { const vv=allCons[vi]; if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv); }
-        }
-        if (viol.length === 0) break;
-        for (const v of viol) cons.push(v);
-        if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
-        repairContainment(pts, allCons, midline); shrinkAll(6, true); repairContainment(pts, allCons, midline);
+    const pts = startPts.map(p=>p.slice());
+    let cons = baseCons.slice();
+    if (midline) for (const i of HEX_SEAM) pts[i][0]=0;
+    const shrinkAll = (n, jp) => { runPass(pts, cons, n, jp); uniformShrinkToFit(pts, cons, midline, minVol); runPass(pts, cons, Math.max(2, n-2), jp); };
+    shrinkAll(10, true);
+    repairContainment(pts, allCons, midline);
+    for (let round=0; round<3; round++) {
+      const viol = []; const cc = centroidOf(pts);
+      for (let t=0;t<HEX_TRIS.length;t++) {
+        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+        nx/=len; ny/=len; nz/=len; let dd=nx*a[0]+ny*a[1]+nz*a[2];
+        if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+        for (let vi=0; vi<allCons.length; vi++) { const vv=allCons[vi]; if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv); }
       }
-      let bestLocal = pts.map(p=>p.slice());
-      let bestVol = hexVolume(bestLocal);
-      const accept = (cand) => {
-        repairContainment(cand, cons, midline);
-        uniformShrinkToFit(cand, cons, midline, minVol);
-        runPass(cand, cons, 4, false);
-        repairContainment(cand, allCons, midline);
-        uniformShrinkToFit(cand, cons, midline, minVol);
-        const v = hexVolume(cand);
-        if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) { bestLocal = cand.map(pp=>pp.slice()); bestVol = v; for (let i=0;i<8;i++) pts[i]=bestLocal[i]; return true; }
-        return false;
-      };
-      for (let round=0; round<2; round++) {
-        for (let attempt=0; attempt<8; attempt++) {
-          const idx = (attempt + round*3) % 8;
-          const cc = centroidOf(bestLocal), p = bestLocal[idx];
-          const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
-          const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-          const dom = [0,1,2].sort((a,b)=>Math.abs(toC[b])-Math.abs(toC[a]));
-          const axisDir = [0,0,0]; axisDir[dom[0]] = toC[dom[0]];
-          for (const dir of [toC, axisDir]) {
-            const dl = Math.hypot(dir[0],dir[1],dir[2]) || 0.01;
-            for (const sc of [0.04, 0.10, 0.22, 0.40]) {
-              const cand = bestLocal.map(q=>q.slice());
-              cand[idx] = [p[0]+dir[0]/dl*tl*sc, p[1]+dir[1]/dl*tl*sc, p[2]+dir[2]/dl*tl*sc];
-              if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
-              const locked = new Set([idx]);
-              repairContainment(cand, cons, midline, locked); repairContainment(cand, allCons, midline, locked);
-              for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
-              accept(cand);
-            }
+      if (viol.length === 0) break;
+      for (const v of viol) cons.push(v);
+      if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
+      repairContainment(pts, allCons, midline); shrinkAll(6, true); repairContainment(pts, allCons, midline);
+    }
+    let bestLocal = pts.map(p=>p.slice());
+    let bestVol = hexVolume(bestLocal);
+    const accept = (cand) => {
+      repairContainment(cand, cons, midline);
+      uniformShrinkToFit(cand, cons, midline, minVol);
+      runPass(cand, cons, 4, false);
+      repairContainment(cand, allCons, midline);
+      uniformShrinkToFit(cand, cons, midline, minVol);
+      const v = hexVolume(cand);
+      if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) { bestLocal = cand.map(pp=>pp.slice()); bestVol = v; for (let i=0;i<8;i++) pts[i]=bestLocal[i]; return true; }
+      return false;
+    };
+    for (let round=0; round<2; round++) {
+      for (let attempt=0; attempt<8; attempt++) {
+        const idx = (attempt + round*3) % 8;
+        const cc = centroidOf(bestLocal), p = bestLocal[idx];
+        const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
+        const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
+        const dom = [0,1,2].sort((a,b)=>Math.abs(toC[b])-Math.abs(toC[a]));
+        const axisDir = [0,0,0]; axisDir[dom[0]] = toC[dom[0]];
+        for (const dir of [toC, axisDir]) {
+          const dl = Math.hypot(dir[0],dir[1],dir[2]) || 0.01;
+          for (const sc of [0.04, 0.10, 0.22, 0.40]) {
+            const cand = bestLocal.map(q=>q.slice());
+            cand[idx] = [p[0]+dir[0]/dl*tl*sc, p[1]+dir[1]/dl*tl*sc, p[2]+dir[2]/dl*tl*sc];
+            if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
+            const locked = new Set([idx]);
+            repairContainment(cand, cons, midline, locked); repairContainment(cand, allCons, midline, locked);
+            for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
+            accept(cand);
           }
         }
       }
-      const preFinal = pts.map(p=>p.slice());
-      runPass(pts, cons, 6, true); repairContainment(pts, allCons, midline);
-      uniformShrinkToFit(pts, cons, midline, minVol);
-      runPass(pts, cons, 4, true); repairContainment(pts, allCons, midline);
-      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline); }
-      if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=aabbPts[i]; }
-      return { pts, vol: hexVolume(pts), ok: maxViolation(pts, allCons) <= 1e-3 && !isDegenerate(pts, minVol) };
-    };
-    let best = solveFrom(aabbPts);
-    const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
-    const jitters = midline ? [0.06, 0.12, 0.20, 0.30] : [0.05, 0.10, 0.16, 0.24, 0.32];
-    for (let ji=0; ji<jitters.length; ji++) {
-      const t = jitters[ji];
-      const jitter = aabbPts.map((p,i) => {
-        const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)];
-        if (midline && HEX_SEAM.has(i)) out[0]=0;
-        return out;
-      });
-      const cand = solveFrom(jitter);
-      if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
     }
-    const axes = pcaAxes(allCons);
-    const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]],[axes[2],axes[0],axes[1]]];
-    for (const axSet of axisSets) {
-      let obb = obbStart(allCons, axSet);
-      if (midline) obb = obb.map((p,i) => { const o=p.slice(); if (HEX_SEAM.has(i)) o[0]=0; return o; });
-      const cand = solveFrom(obb);
-      if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
-    }
+    const preFinal = pts.map(p=>p.slice());
+    runPass(pts, cons, 6, true); repairContainment(pts, allCons, midline);
+    uniformShrinkToFit(pts, cons, midline, minVol);
+    runPass(pts, cons, 4, true); repairContainment(pts, allCons, midline);
+    if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline); }
+    if (isDegenerate(pts, minVol) || maxViolation(pts, allCons) > 1e-3) { for (let i=0;i<8;i++) pts[i]=aabbPts[i]; }
+    return { pts, vol: hexVolume(pts), ok: maxViolation(pts, allCons) <= 1e-3 && !isDegenerate(pts, minVol) };
+  }
 
+  function finalizeBest(best, midline, paddingPct) {
     const pts = best.pts;
     const c = centroidOf(pts);
     const s = 1 + (Number(paddingPct)||0)/100;
@@ -494,6 +495,100 @@ const SkeletonFitFleshFit = (() => {
       return out;
     });
   }
-  return { fitHex, HEX_SEAM };
+
+  function fitHex(boneVerts, midline, paddingPct) {
+    const ctx = buildCtx(boneVerts, midline);
+    ctx.midline = midline;
+    let best = null;
+    for (const s of ctx.starts) {
+      const cand = solveFrom(s, ctx);
+      if (!best || (cand.ok && cand.vol < best.vol - 1e-9)) best = cand;
+    }
+    return finalizeBest(best, midline, paddingPct);
+  }
+
+  async function fitHexParallel(boneVerts, midline, paddingPct) {
+    const wt = (() => { try { return require('worker_threads'); } catch (e) { return null; } })();
+    const os = (() => { try { return require('os'); } catch (e) { return null; } })();
+    if (!wt || !os || !wt.isMainThread) return fitHex(boneVerts, midline, paddingPct);
+    const ctx = buildCtx(boneVerts, midline);
+    const starts = ctx.starts;
+    const cores = Math.max(1, Math.min(starts.length, (os.cpus().length || 2)));
+    const chunks = Array.from({length: cores}, () => []);
+    starts.forEach((s, i) => chunks[i % cores].push(s));
+    const runChunk = (chunk) => new Promise((resolve, reject) => {
+      const worker = new wt.Worker(__filename, {
+        workerData: { mode: 'solveStarts', boneVerts, midline, starts: chunk }
+      });
+      let out = null;
+      worker.on('message', (msg) => { out = msg; });
+      worker.on('error', reject);
+      worker.on('exit', (code) => { if (code !== 0) reject(new Error('worker exit ' + code)); else resolve(out); });
+    });
+    const results = await Promise.all(chunks.map(runChunk));
+    let best = null;
+    for (const r of results) {
+      if (!r || !r.best) continue;
+      if (!best || (r.best.ok && r.best.vol < best.vol - 1e-9)) best = r.best;
+    }
+    if (!best) return fitHex(boneVerts, midline, paddingPct);
+    return finalizeBest(best, midline, paddingPct);
+  }
+
+  const api = { fitHex, fitHexParallel, HEX_SEAM };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (typeof module !== 'undefined') {
+    module.exports = api;
+  }
+  // Node worker entry
+  if (typeof require !== 'undefined') {
+    try {
+      const wt = require('worker_threads');
+      if (wt && !wt.isMainThread && wt.workerData && wt.workerData.mode === 'solveStarts') {
+        const { boneVerts, midline, starts } = wt.workerData;
+        const ctx = buildCtx(boneVerts, midline);
+        ctx.midline = midline;
+        let best = null;
+        for (const s of starts) {
+          const cand = solveFrom(s, ctx);
+          if (!best || (cand.ok && cand.vol < best.vol - 1e-9)) best = cand;
+        }
+        wt.parentPort.postMessage({ best });
+      }
+    } catch (e) { /* browser/no worker_threads */ }
+  }
+
+  return api;
 })();
+
 if (typeof module !== 'undefined') module.exports = SkeletonFitFleshFit;
+if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
+  (async () => {
+    const arg = process.argv[2];
+    if (arg !== '--solve') return;
+    try {
+      const wt = require('worker_threads');
+      if (wt && !wt.isMainThread) return;
+    } catch (e) {}
+    let buf = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', chunk => { buf += chunk; });
+    process.stdin.on('end', async () => {
+      try {
+        const input = JSON.parse(buf);
+        const verts = input.verts || input.boneVerts;
+        const midline = Boolean(input.midline);
+        const paddingPct = Number(input.paddingPct) || 0;
+        const pts = await SkeletonFitFleshFit.fitHexParallel(verts, midline, paddingPct);
+        process.stdout.write(JSON.stringify({ ok: true, points: pts }));
+      } catch (e) {
+        process.stdout.write(JSON.stringify({ ok: false, error: String(e && e.message || e) }));
+        process.exit(1);
+      }
+    });
+  })();
+}
+
