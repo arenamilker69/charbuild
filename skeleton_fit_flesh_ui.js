@@ -365,7 +365,7 @@ const SkeletonFitFleshUI = (() => {
       const anchor = active();
       const bone = chosenBone() || (anchor ? anchor.bone : null);
       if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
-      const shape = nodes?.shape?.value || 'wrap8';
+      const shape = nodes?.shape?.value || 'hexahedron';
       const pad = Number(nodes?.pad?.value);
       run(() => {
         const ids = SkeletonFitFlesh.addShape(storeFor(b), b, bone, shape, Number.isFinite(pad) ? pad : 10);
