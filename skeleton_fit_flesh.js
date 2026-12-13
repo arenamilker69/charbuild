@@ -171,8 +171,9 @@ const SkeletonFitFlesh = (() => {
     }
     const out = [];
     for (const [a, b] of store.edges) {
-      const shared = [...(neighbours.get(a) || [])].filter(id => id > b && neighbours.get(b).has(id));
-      for (const c of shared) out.push([a, b, c]);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const shared = [...(neighbours.get(lo) || [])].filter(id => id > hi && neighbours.get(hi).has(id));
+      for (const c of shared) out.push([lo, hi, c]);
     }
     return out;
   }
@@ -346,6 +347,34 @@ const SkeletonFitFlesh = (() => {
     }
     return out;
   }
+  const SHAPES = {
+    hexahedron: {
+      label: 'Irregular hexahedron',
+      points: s => [[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],[-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]],
+      faces: [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]]
+    },
+    octahedron: {
+      label: 'Octahedron',
+      points: s => [[s,0,0],[-s,0,0],[0,s,0],[0,-s,0],[0,0,s],[0,0,-s]],
+      faces: [[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]]
+    }
+  };
+  function addShape(store, body, bone, shapeId, paddingPct) {
+    const spec = SHAPES[shapeId];
+    if (!spec) throw new Error('Unknown flesh shape.');
+    const raw = 1 + (Number(paddingPct) || 0) / 100;
+    const s = Math.max(0.05, Math.min(LIMIT, raw));
+    const boneName = fleshBoneOf(bone, body);
+    if (!body.meshes.some(mesh => mesh.name === boneName)) throw new Error('Select a bone in the 3D view first.');
+    const locals = spec.points(s);
+    if (store.points.length + locals.length > MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
+    const ids = locals.map(local => pushPoint(store, boneName, local).id);
+    for (const face of spec.faces) {
+      for (let i = 0; i < face.length; i++) addEdge(store, ids[face[i]], ids[face[(i + 1) % face.length]]);
+      if (face.length === 4) addEdge(store, ids[face[0]], ids[face[2]]);
+    }
+    return ids;
+  }
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
@@ -353,7 +382,8 @@ const SkeletonFitFlesh = (() => {
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,
-    worldToBoneLocal, undoJointChain, undoBoneOffset
+    worldToBoneLocal, undoJointChain, undoBoneOffset,
+    SHAPES, addShape
   };
 })();
 

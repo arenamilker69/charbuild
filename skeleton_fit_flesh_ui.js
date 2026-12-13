@@ -98,6 +98,35 @@ const SkeletonFitFleshUI = (() => {
           nudge.append(b);
         }
       });
+      const auto = el('div', 'flesh-auto');
+      auto.append(el('div', 'flesh-auto-title', 'Auto-shape around bone'));
+      const autoRow = el('div', 'flesh-auto-row');
+      const shapeWrap = el('div');
+      shapeWrap.append(el('label', '', 'Shape'));
+      const shapeSelect = el('select');
+      shapeSelect.id = 'fleshShape';
+      for (const [id, spec] of Object.entries(SkeletonFitFlesh.SHAPES || {})) {
+        const opt = el('option', '', spec.label);
+        opt.value = id;
+        shapeSelect.append(opt);
+      }
+      shapeWrap.append(shapeSelect);
+      const padWrap = el('div');
+      padWrap.append(el('label', '', 'Flesh %'));
+      const padInput = el('input');
+      padInput.id = 'fleshPad';
+      padInput.type = 'number';
+      padInput.min = '-50';
+      padInput.max = '300';
+      padInput.step = '5';
+      padInput.value = '10';
+      padWrap.append(padInput);
+      const addShapeBtn = el('button', '', 'Add shape');
+      addShapeBtn.id = 'fleshAddShape';
+      addShapeBtn.title = 'Auto-create flesh points around the selected bone';
+      addShapeBtn.addEventListener('click', addAutoShape);
+      autoRow.append(shapeWrap, padWrap, addShapeBtn);
+      auto.append(autoRow);
       const io = el('div', 'flesh-io');
       const saveBtn = el('button', '', 'Save flesh JSON');
       saveBtn.id = 'fleshSave';
@@ -172,14 +201,15 @@ const SkeletonFitFleshUI = (() => {
       const msg = el('div', 'flesh-msg');
       msg.id = 'fleshMsg';
       const hint = el('p', 'flesh-hint', 'Click two or more points to build a line, three for a membrane.');
-      card.append(head, tabs, bone, fade, list, grid, nudge, actions, io, msg, hint);
+      card.append(head, tabs, bone, fade, list, grid, nudge, auto, actions, io, msg, hint);
       overlay.append(card);
       if (document.body) document.body.append(overlay);
       const widget = id => buttons.get(id);
       nodes = {
         overlay, bone, list, msg, tabs, hint, fade: fadeInput, fadeText,
         button: id => widget(id),
-        input: axis => boxes[axis]
+        input: axis => boxes[axis],
+        shape: shapeSelect, pad: padInput, addShape: addShapeBtn
       };
     }
 
@@ -328,6 +358,23 @@ const SkeletonFitFleshUI = (() => {
       // 0 0 0 is the middle of the bone, so a new point always starts there
       addPointAt([0, 0, 0], bone);
     }
+    function addAutoShape() {
+      const b = body();
+      if (!b) { setMessage('Spawn a body first.', 'err'); return; }
+      if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
+      const anchor = active();
+      const bone = chosenBone() || (anchor ? anchor.bone : null);
+      if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
+      const shape = nodes?.shape?.value || 'hexahedron';
+      const pad = Number(nodes?.pad?.value);
+      run(() => {
+        const ids = SkeletonFitFlesh.addShape(storeFor(b), b, bone, shape, Number.isFinite(pad) ? pad : 10);
+        setSelection(ids);
+        const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
+        message = `Added ${spec?.label || 'shape'} (${ids.length} points) on ${SkeletonFitFlesh.fleshBoneLabel(SkeletonFitFlesh.fleshBoneOf(bone, b))}.`;
+        return true;
+      });
+    }
     // The body is mirrored about x = 0, and a flesh offset is measured from the
     // middle of its bone, so landing on that plane means local x = -centre.x.
     function snapToAxis() {
@@ -386,6 +433,7 @@ const SkeletonFitFleshUI = (() => {
         nodes.bone.textContent = 'No body — spawn a skeleton to add flesh.';
         nodes.list.textContent = 'Flesh belongs to a body.';
         for (const id of ids) nodes.button(id).disabled = true;
+        if (nodes.addShape) { nodes.addShape.disabled = true; nodes.shape.disabled = true; nodes.pad.disabled = true; }
         return;
       }
       const boneNames = b.meshes.map(mesh => mesh.name);
@@ -443,6 +491,7 @@ const SkeletonFitFleshUI = (() => {
       nodes.button('fleshDisconnect').disabled = !canEdit || count < 2;
       nodes.button('fleshDelete').disabled = !canEdit || count < 1;
       nodes.button('fleshClear').disabled = !canEdit || !(s?.points.length);
+      if (nodes.addShape) { nodes.addShape.disabled = !canEdit; nodes.shape.disabled = !canEdit; nodes.pad.disabled = !canEdit; }
       if (!message) setMessage(`${count} selected${ready} · ${SkeletonFitFlesh.summary(s || SkeletonFitFlesh.emptyStore())}`);
       else setMessage(message);
     }
