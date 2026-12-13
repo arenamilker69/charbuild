@@ -315,12 +315,34 @@ const SkeletonFitStatues = (() => {
     }
     return null;
   }
+  // Angle of the pointer about the gizmo, measured in the WORLD plane of the
+  // ring rather than on screen. Screen angles flip meaning as the camera moves
+  // and when the plane is near edge-on, which reads as an inverted axis. Casting
+  // a ray onto the plane gives one consistent direction of rotation.
+  function rayAngleOnPlane(camera, x, y, origin, axisKey, rect) {
+    const ray = SkeletonFitCamera.screenRay(camera, x, y, rect);
+    if (!ray) return null;
+    const normal = axisKey === 'x' ? [1, 0, 0] : axisKey === 'y' ? [0, 1, 0] : [0, 0, 1];
+    const denom = ray.dir[0] * normal[0] + ray.dir[1] * normal[1] + ray.dir[2] * normal[2];
+    if (Math.abs(denom) < 1e-6) return null;   // ray runs along the plane
+    const t = ((origin[0] - ray.eye[0]) * normal[0] + (origin[1] - ray.eye[1]) * normal[1]
+      + (origin[2] - ray.eye[2]) * normal[2]) / denom;
+    if (!Number.isFinite(t)) return null;
+    const hit = [ray.eye[0] + ray.dir[0] * t, ray.eye[1] + ray.dir[1] * t, ray.eye[2] + ray.dir[2] * t];
+    // build the two in-plane basis vectors for this axis
+    const u = axisKey === 'x' ? [0, 1, 0] : axisKey === 'y' ? [0, 0, 1] : [1, 0, 0];
+    const v = axisKey === 'x' ? [0, 0, 1] : axisKey === 'y' ? [1, 0, 0] : [0, 1, 0];
+    const d = [hit[0] - origin[0], hit[1] - origin[1], hit[2] - origin[2]];
+    const a = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+    const b = d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
+    return Math.atan2(b, a);
+  }
   function rotateAboutAxis(statue, axisKey, from, to, camera, canvas) {
     const rect = canvas.getBoundingClientRect();
-    const centre = SkeletonFitCamera.projectPoint(camera, anchorOf(statue), rect);
-    if (!centre) return;
-    const a0 = Math.atan2(from[1] - centre[1], from[0] - centre[0]);
-    const a1 = Math.atan2(to[1] - centre[1], to[0] - centre[0]);
+    const origin = anchorOf(statue);
+    const a0 = rayAngleOnPlane(camera, from[0], from[1], origin, axisKey, rect);
+    const a1 = rayAngleOnPlane(camera, to[0], to[1], origin, axisKey, rect);
+    if (a0 === null || a1 === null) return;
     let delta = (a1 - a0) * 180 / Math.PI;
     if (delta > 180) delta -= 360;
     if (delta < -180) delta += 360;
