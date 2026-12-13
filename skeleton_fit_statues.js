@@ -200,14 +200,11 @@ const SkeletonFitStatues = (() => {
     return gizmo;
   }
   const toggleGizmo = () => setGizmo(!gizmo);
-  // the statue's own middle in world space, so the handle sits on the statue
+  // The statue's middle in world space. uploadStatue already subtracts
+  // statue.center from every vertex, so the model matrix translation *is* the
+  // centre: it must not be added again.
   function anchorOf(statue) {
-    const c = statue.center || [0, 0, 0];
-    return [
-      statue.worldX + c[0] * statue.scaleX,
-      statue.worldY + c[1] * statue.scaleY,
-      statue.worldZ + c[2] * statue.scaleZ
-    ];
+    return [statue.worldX, statue.worldY, statue.worldZ];
   }
   // projectPoint returns page coordinates (canvas rect plus the projected
   // position). The overlay canvas sits at the top-left of the stage, which is
@@ -220,96 +217,27 @@ const SkeletonFitStatues = (() => {
     if (!page) return null;
     return [page[0] - rect.left, page[1] - rect.top];
   }
-  // Hit test: the handle itself, or anywhere on the statue's projected bounds,
-  // so you can grab the statue rather than having to find a small target.
-  function hitGizmo(x, y, camera, canvas) {
-    const statue = selected();
-    if (!gizmo || !statue || !canvas || !camera) return false;
+  function projectLocal(statue, local, camera, canvas) {
     const rect = canvas.getBoundingClientRect();
-    const local = screenOf(statue, camera, canvas);
-    if (local && Math.hypot(x - rect.left - local[0], y - rect.top - local[1]) <= 24) return true;
-    // project the statue's box corners and test the screen box
-    const box = statue.meshBounds;
-    if (!box) return false;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const corner of [box.min, box.max]) {
-      for (let i = 0; i < 8; i++) {
-        const p = [
-          (i & 1 ? box.max : box.min)[0],
-          (i & 2 ? box.max : box.min)[1],
-          (i & 4 ? box.max : box.min)[2]
-        ];
-        const page = SkeletonFitCamera.projectPoint(camera, [
-          statue.worldX + p[0] * statue.scaleX,
-          statue.worldY + p[1] * statue.scaleY,
-          statue.worldZ + p[2] * statue.scaleZ
-        ], rect);
-        if (!page) continue;
-        minX = Math.min(minX, page[0] - rect.left); maxX = Math.max(maxX, page[0] - rect.left);
-        minY = Math.min(minY, page[1] - rect.top); maxY = Math.max(maxY, page[1] - rect.top);
-      }
-    }
-    if (!Number.isFinite(minX)) return false;
-    return x - rect.left >= minX - 6 && x - rect.left <= maxX + 6 && y - rect.top >= minY - 6 && y - rect.top <= maxY + 6;
+    const page = SkeletonFitCamera.projectPoint(camera, local, rect);
+    return page ? [page[0] - rect.left, page[1] - rect.top] : null;
   }
-  // A drag is turned into world movement at the statue's depth, so pointer travel
-  // and statue travel stay proportional however far the camera is.
-  function moveBy(statue, dx, dy, camera) {
-    if (!statue) return;
-    const step = 0.0016 * Math.max(0.25, camera ? camera.distance : 1);
-    statue.worldX = clamp(statue.worldX + dx * step, -10, 10);
-    statue.worldY = clamp(statue.worldY - dy * step, -10, 10);
-    deps.upload(statue);
-    syncControls();
-    deps.draw();
-  }
-  function wrapDegrees(value) {
-    let v = value % 360;
-    if (v > 180) v -= 360;
-    if (v < -180) v += 360;
-    return Math.round(v * 100) / 100;
-  }
-  function rotateBy(statue, dx, dy) {
-    if (!statue) return;
-    statue.rotY = wrapDegrees(statue.rotY + dx * 0.5);
-    statue.rotX = wrapDegrees(statue.rotX + dy * 0.5);
-    deps.upload(statue);
-    syncControls();
-    deps.draw();
-  }
-  function scaleBy(statue, steps) {
-    if (!statue) return;
-    const factor = Math.pow(1.08, steps);
-    statue.scaleX = clamp(statue.scaleX * factor, 0.01, 20);
-    if (statue.uniformScale) statue.scaleY = statue.scaleZ = statue.scaleX;
-    else {
-      statue.scaleY = clamp(statue.scaleY * factor, 0.01, 20);
-      statue.scaleZ = clamp(statue.scaleZ * factor, 0.01, 20);
-    }
-    deps.upload(statue);
-    syncControls();
-    deps.draw();
-  }
-  // ---- gizmo geometry -------------------------------------------------------
-  // Handles are described in 3D and projected, so they line up with the statue
-  // from any camera angle instead of being a flat screen overlay.
   const AXES = [
     { key: 'x', name: 'X', dir: [1, 0, 0], colour: '#c0392b' },
     { key: 'y', name: 'Y', dir: [0, 1, 0], colour: '#1e8449' },
     { key: 'z', name: 'Z', dir: [0, 0, 1], colour: '#2c62b8' }
   ];
-  const HANDLE_METRES = 0.42;   // axis arm length in world metres
+  const HANDLE_FRACTION = 0.11;  // axis arm as a fraction of the statue's height
   const HIT_PIXELS = 12;
-
-  function gizmoFrame(statue) {
-    // arms scale with the statue so they read at any size
-    const arm = HANDLE_METRES * Math.max(0.6, Math.min(4, statue.scaleX || 1));
-    return { origin: anchorOf(statue), arm };
+  // The arm is a small fraction of the statue's own height, so the gizmo is
+  // proportional to the asset instead of a fixed size that dwarfs small ones.
+  function statueHeight(statue) {
+    const box = statue.meshBounds;
+    const local = box ? Math.max(1e-4, box.max[1] - box.min[1]) : 1;
+    return local * Math.abs(statue.scaleY || statue.scaleX || 1);
   }
-  function projectLocal(statue, local, camera, canvas) {
-    const rect = canvas.getBoundingClientRect();
-    const page = SkeletonFitCamera.projectPoint(camera, local, rect);
-    return page ? [page[0] - rect.left, page[1] - rect.top] : null;
+  function gizmoFrame(statue) {
+    return { origin: anchorOf(statue), arm: Math.max(0.02, statueHeight(statue) * HANDLE_FRACTION) };
   }
   function axisTips(statue, camera, canvas) {
     const { origin, arm } = gizmoFrame(statue);
@@ -320,7 +248,13 @@ const SkeletonFitStatues = (() => {
       return base && tip ? { ...axis, base, tip, arm } : null;
     }).filter(Boolean);
   }
-  // which axis handle is under the pointer, or null
+  function distanceToSegment(px, py, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    if (!len2) return Math.hypot(px - a[0], py - a[1]);
+    const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2));
+    return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t));
+  }
   function hitAxis(x, y, camera, canvas) {
     const statue = selected();
     if (!gizmo || !statue || !camera || !canvas) return null;
@@ -333,21 +267,10 @@ const SkeletonFitStatues = (() => {
     }
     return best;
   }
-  function distanceToSegment(px, py, a, b) {
-    const dx = b[0] - a[0], dy = b[1] - a[1];
-    const len2 = dx * dx + dy * dy;
-    if (!len2) return Math.hypot(px - a[0], py - a[1]);
-    let t = ((px - a[0]) * dx + (py - a[1]) * dy) / len2;
-    t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t));
-  }
-  // Dragging along an axis: the pointer travel is projected onto that axis's
-  // screen direction, so the statue follows the arrow rather than the mouse.
   function moveAlongAxis(statue, axisKey, from, to, camera, canvas) {
-    const statueNow = statue;
-    const { origin, arm } = gizmoFrame(statueNow);
     const axis = AXES.find(a => a.key === axisKey);
     if (!axis) return;
+    const { origin, arm } = gizmoFrame(statue);
     const rect = canvas.getBoundingClientRect();
     const basePage = SkeletonFitCamera.projectPoint(camera, origin, rect);
     const tipPage = SkeletonFitCamera.projectPoint(camera, [0, 1, 2].map(i => origin[i] + axis.dir[i] * arm), rect);
@@ -356,15 +279,13 @@ const SkeletonFitStatues = (() => {
     const len2 = sx * sx + sy * sy;
     if (len2 < 1) return;
     const dx = to[0] - from[0], dy = to[1] - from[1];
-    const t = (dx * sx + dy * sy) / len2;   // fraction of the arm travelled
-    const metress = t * arm;
+    const metress = ((dx * sx + dy * sy) / len2) * arm;
     const prop = axisKey === 'x' ? 'worldX' : axisKey === 'y' ? 'worldY' : 'worldZ';
-    statueNow[prop] = clamp(statueNow[prop] + metress, -10, 10);
-    deps.upload(statueNow);
+    statue[prop] = clamp(statue[prop] + metress, -10, 10);
+    deps.upload(statue);
     syncControls();
     deps.draw();
   }
-  // Rotation rings: one per axis, drawn as a projected circle around the statue.
   const RING_SEGMENTS = 48;
   function ringPoints(statue, axisKey, camera, canvas) {
     const { origin, arm } = gizmoFrame(statue);
@@ -372,10 +293,10 @@ const SkeletonFitStatues = (() => {
     const pts = [];
     for (let i = 0; i <= RING_SEGMENTS; i++) {
       const a = (i / RING_SEGMENTS) * Math.PI * 2;
-      const c = Math.cos(a) * radius, s = Math.sin(a) * radius;
-      const local = axisKey === 'x' ? [origin[0], origin[1] + c, origin[2] + s]
-        : axisKey === 'y' ? [origin[0] + c, origin[1], origin[2] + s]
-        : [origin[0] + c, origin[1] + s, origin[2]];
+      const c = Math.cos(a) * radius, sn = Math.sin(a) * radius;
+      const local = axisKey === 'x' ? [origin[0], origin[1] + c, origin[2] + sn]
+        : axisKey === 'y' ? [origin[0] + c, origin[1], origin[2] + sn]
+        : [origin[0] + c, origin[1] + sn, origin[2]];
       const p = projectLocal(statue, local, camera, canvas);
       if (p) pts.push(p);
     }
@@ -396,8 +317,7 @@ const SkeletonFitStatues = (() => {
   }
   function rotateAboutAxis(statue, axisKey, from, to, camera, canvas) {
     const rect = canvas.getBoundingClientRect();
-    const origin = anchorOf(statue);
-    const centre = SkeletonFitCamera.projectPoint(camera, origin, rect);
+    const centre = SkeletonFitCamera.projectPoint(camera, anchorOf(statue), rect);
     if (!centre) return;
     const a0 = Math.atan2(from[1] - centre[1], from[0] - centre[0]);
     const a1 = Math.atan2(to[1] - centre[1], to[0] - centre[0]);
@@ -409,6 +329,12 @@ const SkeletonFitStatues = (() => {
     deps.upload(statue);
     syncControls();
     deps.draw();
+  }
+  function wrapDegrees(value) {
+    let v = value % 360;
+    if (v > 180) v -= 360;
+    if (v < -180) v += 360;
+    return Math.round(v * 100) / 100;
   }
   function drawGizmo(camera, canvas) {
     const card = deps.$ && deps.$('statueGizmo');
@@ -496,7 +422,7 @@ const SkeletonFitStatues = (() => {
     bind, loadIndex, add, select, remove, removeSelected: () => remove(selectedId), renderList,
     syncControls, get: () => statues, selected, selectedId: () => selectedId,
     setSelected: id => { selectedId = id; }, measureGap,
-    toggleGizmo, setGizmo, gizmoOn, hitAxis, hitRing, hitGizmo, setHover, moveAlongAxis, rotateAboutAxis, moveBy, rotateBy, scaleBy, drawGizmo, screenOf
+    toggleGizmo, setGizmo, gizmoOn, hitAxis, hitRing, setHover, moveAlongAxis, rotateAboutAxis, drawGizmo, screenOf
   };
 })();
 

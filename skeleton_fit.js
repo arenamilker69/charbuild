@@ -396,12 +396,6 @@ function bindUI() {
   $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.9); });
   $('zoomOut').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(1.11); });
   $('zoomRange').addEventListener('input', () => { camera.distance = Number($('zoomRange').value); updateCameraUI(); draw(); });
-  canvas.addEventListener('wheel', event => {
-    if (!statues.gizmoOn() || !statues.selected()) return;
-    if (!statues.hitGizmo(event.clientX, event.clientY, camera, canvas)) return;
-    event.preventDefault();
-    statues.scaleBy(statues.selected(), event.deltaY > 0 ? -1 : 1);
-  }, { passive: false });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
@@ -424,12 +418,6 @@ function bindUI() {
         canvas.setPointerCapture(event.pointerId);
         return;
       }
-      if (statues.hitGizmo(event.clientX, event.clientY, camera, canvas)) {
-        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-          button: event.button, mode: 'statue-move', additive: event.shiftKey, moved: false };
-        canvas.setPointerCapture(event.pointerId);
-        return;
-      }
     }
     // with the flesh panel open a left click picks a point, it must never orbit the camera
     const picking = fleshUI.isOpen() && event.button === 0;
@@ -444,7 +432,7 @@ function bindUI() {
         const axis = statues.hitAxis(event.clientX, event.clientY, camera, canvas);
         const ring = axis ? null : statues.hitRing(event.clientX, event.clientY, camera, canvas);
         statues.setHover(axis ? 'axis-' + axis : ring ? 'ring-' + ring : null);
-        canvas.style.cursor = axis || ring ? 'grab' : statues.hitGizmo(event.clientX, event.clientY, camera, canvas) ? 'move' : 'grab';
+        canvas.style.cursor = axis || ring ? 'grab' : '';
       }
       return;
     }
@@ -463,8 +451,6 @@ function bindUI() {
       drag.moved = true;
       return;
     }
-    if (drag.mode === 'statue-move') { statues.moveBy(statues.selected(), dx, dy, camera); return; }
-    if (drag.mode === 'statue-turn') { statues.rotateBy(statues.selected(), dx, dy); return; }
     if (drag.mode === 'orbit') SkeletonFitCamera.dragRotate(camera, dx, dy);
     else SkeletonFitCamera.dragPan(camera, dx, dy, canvas.clientHeight);
     draw();
@@ -473,7 +459,7 @@ function bindUI() {
     if (!drag) return;
     $('selectionBox').hidden = true;
     // a statue drag ends here; it must not also count as a bone click
-    if (drag.mode === 'statue-move' || drag.mode === 'statue-turn' || drag.mode === 'statue-axis' || drag.mode === 'statue-ring') { drag = null; return; }
+    if (drag.mode === 'statue-axis' || drag.mode === 'statue-ring') { drag = null; return; }
     if (drag.button === 0) {
       if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
       else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY, drag.additive) && !selectMarkerAt(event.clientX, event.clientY)) {

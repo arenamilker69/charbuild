@@ -365,8 +365,8 @@ gizmo, drawn on the statue in 3D:
 
 - **X / Y / Z arrows** — drag an arrow and the statue moves along that axis only
 - **Rotation rings** — one ring per axis; drag around a ring to rotate about it
-- **The centre / the statue body** — drag to move it freely on screen
-- **Wheel over the statue** — scale it
+The arrows and rings are sized to the statue and centred on it. Scale and free
+dragging are not part of the gizmo: use the **Scale** fields.
 
 Press **H** again to hide it. The numeric fields stay in sync while you drag.
 
