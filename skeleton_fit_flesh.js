@@ -7,7 +7,7 @@ const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
   const MAX_POINTS = 500;
   // offsets are fractions of the bone's box, so -1..1 is the box surface
-  const LIMIT = 4;
+  const LIMIT = 50;
   const SKIN = [0.93, 0.63, 0.55];
   const MEMBRANE = [0.95, 0.72, 0.62];
   const LINE = [0.55, 0.20, 0.22];
