@@ -4,7 +4,6 @@
 // bounding-box center BEFORE its articulated joint chain and world transform.
 // The sagittal symmetry plane is X=0 (X right, Y up, Z forward).
 const SkeletonFitBones = (() => {
-  const STORAGE_KEY = 'skeleton-studio-scene-v1';
   const zero = () => ({ translation: [0, 0, 0], rotation: [0, 0, 0] });
   const counterpart = name => /_[LR]$/.test(name) ? name.slice(0, -1) + (name.endsWith('L') ? 'R' : 'L') : null;
   const negate = n => n === 0 ? 0 : -n;
@@ -89,7 +88,7 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || (scene.version !== 1 && scene.version !== 2) || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || scene.version !== 2 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
     const templates = {};
     if (scene.templates !== undefined) {
@@ -99,8 +98,8 @@ const SkeletonFitBones = (() => {
         if (!entry) continue;
         if (typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`Invalid ${sex} skeleton template.`);
         const sym = typeof entry.symmetry === 'boolean' ? entry.symmetry : true;
-        const map = entry.bone_transforms || entry.bones || {};
-        if (typeof map !== 'object' || Array.isArray(map)) throw new Error(`Invalid ${sex} template bones.`);
+        if (!entry.bone_transforms || typeof entry.bone_transforms !== 'object' || Array.isArray(entry.bone_transforms)) throw new Error(`Invalid ${sex} template bones.`);
+        const map = entry.bone_transforms;
         const names = namesBySex[sex];
         const out = {};
         for (const [name, value] of Object.entries(map)) {
@@ -134,6 +133,6 @@ const SkeletonFitBones = (() => {
       return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones: offsets };
     }) };
   }
-  return { STORAGE_KEY, zero, counterpart, mirrored, transformPoint, composeRotation, setTransform, enforceSymmetry, validateScene };
+  return { zero, counterpart, mirrored, transformPoint, composeRotation, setTransform, enforceSymmetry, validateScene };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitBones;

@@ -32,6 +32,61 @@ camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
 
+## Flesh: hack skin on the bones
+
+Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
+
+A bone and its mirror are **one flesh bone**: the editor shows `Humerus`, never
+`Humerus_L` / `Humerus_R`, and placing a point on either side of the body puts it
+on that one bone. Everything you draw is mirrored automatically.
+
+Flesh is a set of points that live **on a bone**. Click a bone mesh in the view
+to make it the active bone (clicking selects, it does not add), then press
+**Add point**. Clicking an existing flesh point selects it. One press adds one
+point at the **middle of the bone** — `0 0 0` — whatever you clicked. With no point selected, a new point always
+goes on the bone the view currently has selected. With a point selected, a new point starts
+exactly on that selected point.
+The **Opacity** slider above the point list fades the flesh from solid to
+invisible so you can see the bones underneath; it is a view setting and is not
+saved with the scene. A point
+is stored **relative to that bone**: `0 0 0` is the middle of the bone and `1` is
+its surface, so the point keeps its place on the bone at any body size. It follows
+the bone when you move, turn or pose it, and resizing the body needs no special
+handling — the proportions simply carry. **X / Y / Z** fields and the **X− X+ Y− Y+ Z− Z+** nudges move the
+point relative to its bone; **Snap to surface** drops it onto the nearest point of the
+bone surface, and **Onto symmetry axis** moves it onto the plane that cuts the body
+in half — useful for the head and the spine.
+
+**Save flesh JSON** downloads the flesh points for both sexes; **Load flesh JSON**
+reads such a file back and replaces the current flesh. Nothing is saved or loaded
+behind your back.
+
+The point list is grouped by bone: each bone is a collapsible section, so points
+stay together instead of one flat scroll. Click a point in the 3D view — on
+either side — to select it; both dots turn blue and the row highlights. Click it
+again to deselect; Shift-click or Ctrl/Cmd-click adds to the selection. When
+several are selected, the **X / Y / Z** fields and the nudges move all of them
+together: the typed value lands on the point you clicked last and the rest follow
+by the same amount.
+Select two or more points and press
+**Connect**. Two points make a line, three connected points make a triangle,
+four make a quad — triangulation is automatic wherever a closed loop forms.
+Points on **different bones** connect too: that link stretches and flexes as
+the joints move, so it behaves like skin over a joint. Membranes are filled
+with a skin colour, links draw as dark red lines, points as dots.
+
+Flesh is **mirrored and there is no mirror switch**. There is no separate left
+and right point: each point is one entity that owns its reflection, so a point on
+`Humerus_L` draws a dot on `Humerus_R` and a point on the **Head** is reflected
+across its midline. Moving it moves both sides, so the two halves stay equal. Flesh uses the same axes as the bone editor (X right, Y up,
+Z forward).
+
+**Male** and **Female** have completely separate flesh stores — the tabs at the
+top of the popup switch which one you are looking at, and points always go to
+the sex of the body you clicked. **Nothing is saved automatically.** Flesh stays
+in the page for the session and is only written out when you press **Download
+scene JSON**; **Open scene JSON** brings it back. A reload starts empty.
+
 Click a bone mesh in the 3D view to select it (the nearest visible triangle
 wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer
 to switch left-drag from orbit to rectangular selection of projected bone
@@ -64,18 +119,12 @@ Female skeletons independently:
   files with the modified relative bone geometry baked directly into the OBJ
   vertices and recorded in `skeleton_template`, so external programs or other
   skeleton viewers can load the modified files directly.
-- **Write files to project** (available when served via `serve_skeleton_studio.py`)
-  writes the modified `standard_blue_<sex>.obj` and `.json` directly to disk.
-- **Load skeleton files** imports modified `.obj`/`.json` skeleton pairs or a
-  `skeleton_templates.json` file to apply external changes back into Male and/or
-  Female templates; **Reset Male/Female** restores factory bone relationships.
+**Reset Male/Female** restores factory bone relationships.
 
-**Save in browser** stores the entire scene (up to four bodies, world transforms,
-joints, bone edits, symmetry flags, and permanent male/female templates) in this browser's local storage. Use
-**Restore saved** after reloading the page. Download/Open scene JSON transfers
-that state between browsers; invalid imports leave the current scene intact.
-Saving is explicit, not automatic. These scenes are different from the
-single-body fit JSON.
+**Download scene JSON** transfers the entire scene (bodies, world transforms,
+joints, bone edits, symmetry flags, permanent male/female templates and flesh)
+between browsers; **Open scene JSON** loads it back. Invalid imports leave the
+current scene intact. These scenes are different from the single-body fit JSON.
 
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
@@ -308,3 +357,23 @@ records its source landmarks and saved fit values. Bounds are the exact
 The OBJ has separate mesh pieces, but no skin weights, moving joints, joint
 pivots, or animation. It is a fitted static body. For motion, add a rig in a
 separate tool.
+
+## Placing a statue by hand
+
+Press **H** to show the statue gizmo. It is a standard three-axis transform
+gizmo, drawn on the statue in 3D:
+
+- **X / Y / Z arrows** — drag an arrow and the statue moves along that axis only
+- **Rotation rings** — one ring per axis; drag around a ring to rotate about it
+The arrows and rings are sized to the statue and centred on it. Scale and free
+dragging are not part of the gizmo: use the **Scale** fields.
+
+Press **H** again to hide it. The numeric fields stay in sync while you drag.
+
+## No caching
+
+`serve_skeleton_studio.py` sends `Cache-Control: no-store`, `Pragma: no-cache`
+and `Expires: 0` on every response and ignores `If-Modified-Since` /
+`If-None-Match`, so a refresh always reloads every file from disk. The page
+keeps nothing in the browser between loads: no localStorage, no session storage.
+

@@ -8,8 +8,8 @@ const SkeletonFitGL = (() => {
   const scaleMatrix3 = (sx, sy, sz) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
 
   function createRenderer(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance' });
-    let program = null, attribs = null, uniform = null, gridBuffers = null;
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance', depth: true });
+    let program = null, attribs = null, uniform = null, gridBuffers = null, TRIANGLES = 0, LINES = 1, POINTS = 0;
 
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -54,6 +54,7 @@ const SkeletonFitGL = (() => {
       program = gl.createProgram();
       gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      TRIANGLES = gl.TRIANGLES; LINES = gl.LINES; POINTS = gl.POINTS;
       gl.useProgram(program);
       attribs = { position: gl.getAttribLocation(program, 'aPosition'), normal: gl.getAttribLocation(program, 'aNormal'), color: gl.getAttribLocation(program, 'aColor') };
       uniform = {
@@ -100,7 +101,33 @@ const SkeletonFitGL = (() => {
       }
       body.markerCount = marker.count;
     }
+    function createFleshBuffers() {
+      return { tri: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() },
+        line: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() },
+        dot: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() } };
+    }
+    function disposeFlesh(body) {
+      if (!gl || !body.fleshBuffers) return;
+      for (const key of ['tri', 'line', 'dot']) for (const name of ['position', 'normal', 'color']) gl.deleteBuffer(body.fleshBuffers[key][name]);
+      body.fleshBuffers = null;
+    }
+    function uploadFlesh(body, data) {
+      if (!gl) return;
+      if (!data) { body.fleshCounts = null; return; }
+      if (!body.fleshBuffers) body.fleshBuffers = createFleshBuffers();
+      const put = (key, positions, normals, colors) => {
+        for (const [name, arr] of [['position', positions], ['normal', normals], ['color', colors]]) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, body.fleshBuffers[key][name]);
+          gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+        }
+      };
+      put('tri', data.triPositions, data.triNormals, data.triColors);
+      put('line', data.linePositions, data.lineNormals, data.lineColors);
+      put('dot', data.dotPositions, data.dotNormals, data.dotColors);
+      body.fleshCounts = { tri: data.triCount, line: data.lineCount, dot: data.dotCount };
+    }
     function disposeBody(body) {
+      disposeFlesh(body);
       if (!gl || !body.buffers) return;
       gl.deleteBuffer(body.buffers.position); gl.deleteBuffer(body.buffers.normal); gl.deleteBuffer(body.buffers.color);
       if (body.markerBuffers) {
@@ -152,7 +179,48 @@ const SkeletonFitGL = (() => {
       gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
       statue.buffers = null;
     }
-    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera) {
+    function drawFlesh(body, model, projection, view, selected, opacity) {
+      const counts = body.fleshCounts;
+      if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
+      const alpha = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
+      // Plain depth testing against the buffer the bodies filled: flesh is
+      // hidden by bones it is behind and by flesh it is behind.
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      // At full opacity flesh is opaque and hides itself; below it, it blends so
+      // you can see the bones through it, and stops writing depth so its own
+      // pieces do not cut holes in each other.
+      const transparent = alpha < 1;
+      if (transparent) { gl.enable(gl.BLEND); gl.depthMask(false); }
+      else { gl.disable(gl.BLEND); gl.depthMask(true); }
+      gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
+      gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
+      gl.uniform3f(uniform.tint, 1, 1, 1);
+      gl.uniform1f(uniform.alpha, alpha);
+      if (counts.tri) {
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
+        gl.drawArrays(TRIANGLES, 0, counts.tri);
+      }
+      if (counts.line) {
+        gl.uniform1f(uniform.pointSize, 1);
+        gl.uniform1f(uniform.roundPoints, 0);
+        bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
+        gl.drawArrays(LINES, 0, counts.line);
+      }
+      if (counts.dot) {
+        gl.uniform1f(uniform.alpha, alpha);
+        gl.uniform1f(uniform.pointSize, selected ? 12 : 9);
+        gl.uniform1f(uniform.roundPoints, 1);
+        bindAttributes(body.fleshBuffers.dot.position, body.fleshBuffers.dot.normal, body.fleshBuffers.dot.color);
+        gl.drawArrays(POINTS, 0, counts.dot);
+      }
+      gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
+      gl.enable(gl.BLEND);
+    }
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -166,10 +234,13 @@ const SkeletonFitGL = (() => {
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(identity()));
       gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, view)));
       gl.uniform3f(uniform.tint, 1, 1, 1);
+      // every pass states its own alpha: the grid is not part of the flesh and
+      // must not inherit the flesh opacity from the previous frame
+      gl.uniform1f(uniform.alpha, 1);
       gl.uniform1f(uniform.pointSize, 1);
       gl.uniform1f(uniform.roundPoints, 0);
       bindAttributes(gridBuffers.position, gridBuffers.normal, gridBuffers.color);
-      gl.drawArrays(gl.LINES, 0, gridBuffers.count);
+      gl.drawArrays(LINES, 0, gridBuffers.count);
       for (const body of bodies) {
         if (!body.drawCount) continue;
         const model = multiply(translate(body.worldX, body.worldY, body.worldZ), multiply(rotateY(body.yaw * Math.PI / 180), rotateX(body.tilt * Math.PI / 180)));
@@ -180,12 +251,13 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.pointSize, body.id === selectedId ? 9 : 7);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.buffers.position, body.buffers.normal, body.buffers.color);
-        gl.drawArrays(gl.TRIANGLES, 0, body.drawCount);
+        gl.drawArrays(TRIANGLES, 0, body.drawCount);
         if (body.id === selectedId && showJoints && body.markerCount) {
           gl.uniform1f(uniform.roundPoints, 1);
           bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
-          gl.drawArrays(gl.POINTS, 0, body.markerCount);
+          gl.drawArrays(POINTS, 0, body.markerCount);
         }
+        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity);
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;
@@ -205,11 +277,11 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(statue.buffers.position, statue.buffers.normal, statue.buffers.color);
-        gl.drawArrays(gl.TRIANGLES, 0, statue.drawCount);
+        gl.drawArrays(TRIANGLES, 0, statue.drawCount);
       }
     }
 
-    return { init, uploadBody, uploadStatue, disposeBody, disposeStatue, draw };
+    return { init, uploadBody, uploadStatue, uploadFlesh, disposeBody, disposeStatue, draw };
   }
 
   return { createRenderer };

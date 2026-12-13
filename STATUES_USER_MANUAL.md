@@ -116,6 +116,53 @@ Use **Skeleton vs statue** → pick a skeleton and your statue → **Measure nea
 
 ---
 
+## Bonus: the flesh overlay on your skeletons
+
+The flesh editor lets you build soft-tissue volumes (muscle, fat) on top of a
+skeleton. It works alongside statues — both ride along in the same scene file.
+
+1. Select a skeleton, then click **Flesh (B)** in the toolbar (or press `B`).
+2. Click a bone in the 3D view to make it the active bone, or pick one from the
+   bone dropdown. The panel shows which bone is active. Clicking an existing
+   flesh point selects that point instead.
+3. Click **+ Add point**. One press adds **one** point, at the **middle of the
+   bone** (`0 0 0`). With nothing selected it goes on the bone the view has
+   selected. If a point is already selected, the new point starts exactly on it.
+   The **Opacity** slider fades the flesh so you can check the bones under it.
+4. Points are mirrored automatically and there is no switch or extra entry. The
+   left and right of a bone are one flesh bone: the panel shows `Humerus`, not
+   `Humerus L` and `Humerus R`, so there is never a side to pick. Each
+   point is a single entity carrying its own reflection, so deleting or moving it
+   affects both sides.
+5. The point list groups points under their bone; click a group to collapse it.
+   Click a point in the 3D view (either side) or its row to select it — both dots
+   draw blue and the row highlights. Click it again to deselect;
+   Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
+   show the selected point's offset relative to its bone: 0 0 0 is the bone's
+   centre and 1 is its surface. Type a value and press Enter to move the point. With several points selected, the fields and the
+   nudge buttons move all of them together. Press **Connect** to link them:
+   2 points make a line, 3 make a triangle.
+6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
+   steps of 0.05 of the bone box, **Snap to surface** to pull it onto the nearest point of the bone
+   surface, or **Onto symmetry axis** to move it onto the plane that cuts the
+   body in half (the middle of the head, the spine line).
+7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
+   wipes the current sex only. Close the panel with the **×** or by pressing `B`
+   again.
+
+**Nothing is saved automatically.** Flesh lives in the page for the session only,
+and a reload starts empty. **Save flesh JSON** in the panel writes the flesh for
+both sexes to a file, and **Load flesh JSON** reads one back. **Save scene** also
+carries a `flesh` block, so one file can hold skeleton + statue + flesh.
+
+Notes:
+- Clicking a bone in the view only selects it. It never inserts a point.
+- Points are stored bone-relative, so posing, resizing or swapping the skeleton
+  keeps each point stuck to the bone; links between different bones stretch.
+- Up to 500 points per sex.
+
+---
+
 ## Rules / what works
 
 | Needs | Yes / No |
@@ -157,3 +204,17 @@ Your statues: `statues/*.obj` (+ optional `*.meta.json`)
 Drop as many `.obj` files as you want directly into `statues/`. Each one
 auto-appears in the dropdown after a page refresh. The program reads them
 via `GET /api/user-statues` from the local server.
+
+## Moving a statue by hand
+
+The statue fields are exact but coarse to nudge. Press **H** to show a handle at
+the selected statue:
+
+- **X / Y / Z arrows** — dragging an arrow moves the statue along that one axis
+- **rotation rings** — drag around a ring to rotate about its axis
+- **H** again to hide the handles
+
+The handles are centred on the statue and sized to it. Scaling is done with the
+**Scale** fields.
+
+The number fields update as you drag, so you can still type an exact value.
