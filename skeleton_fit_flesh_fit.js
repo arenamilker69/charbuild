@@ -150,31 +150,136 @@ const SkeletonFitFleshFit = (() => {
       }
     }
   }
+  function tryJointMove(pts, indices, cons, midline, dir, maxStep) {
+    const before = indices.map(i => pts[i].slice());
+    const baseVol = hexVolume(pts);
+    let d = dir.slice();
+    const dl = Math.hypot(d[0],d[1],d[2]);
+    if (dl < 1e-12) return false;
+    d = [d[0]/dl*maxStep, d[1]/dl*maxStep, d[2]/dl*maxStep];
+    const perPt = indices.map(i => {
+      const dd = d.slice();
+      if (midline && HEX_SEAM.has(i)) dd[0] = 0;
+      return dd;
+    });
+    const testOk = () => {
+      const c = centroidOf(pts);
+      for (let t=0;t<HEX_TRIS.length;t++) {
+        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], dv=pts[f[2]];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+        const vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
+        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+        const len=Math.hypot(nx,ny,nz);
+        if (len<1e-12) return false;
+        nx/=len; ny/=len; nz/=len;
+        let pd=nx*a[0]+ny*a[1]+nz*a[2];
+        if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; pd=-pd; }
+        for (let i=0;i<cons.length;i++) {
+          const v=cons[i];
+          if (nx*v[0]+ny*v[1]+nz*v[2]-pd > 1e-5) return false;
+        }
+      }
+      return true;
+    };
+    for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*0.002, before[k][1]+perPt[k][1]*0.002, before[k][2]+perPt[k][2]*0.002];
+    if (!testOk()) { for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k]; return false; }
+    let lo=0, hi=1;
+    for (let g=0; g<5; g++) {
+      for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*hi*2, before[k][1]+perPt[k][1]*hi*2, before[k][2]+perPt[k][2]*hi*2];
+      if (testOk()) hi*=2; else { break; }
+    }
+    for (let it=0; it<14; it++) {
+      const mid=(lo+hi)/2;
+      for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*mid, before[k][1]+perPt[k][1]*mid, before[k][2]+perPt[k][2]*mid];
+      if (testOk()) lo=mid; else hi=mid;
+    }
+    for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*lo, before[k][1]+perPt[k][1]*lo, before[k][2]+perPt[k][2]*lo];
+    if (hexVolume(pts) < baseVol - 1e-12) return true;
+    for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k];
+    return false;
+  }
+  function jointPass(pts, cons, midline) {
+    let moved = false;
+    const c = centroidOf(pts);
+    for (const q of HEX_QUADS) {
+      const fc = [0,0,0]; for (const i of q) { fc[0]+=pts[i][0]; fc[1]+=pts[i][1]; fc[2]+=pts[i][2]; }
+      fc[0]/=4; fc[1]/=4; fc[2]/=4;
+      const a=pts[q[0]], b=pts[q[1]], dv=pts[q[2]];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
+      let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      const len=Math.hypot(nx,ny,nz)||1; nx/=len; ny/=len; nz/=len;
+      let pd=nx*a[0]+ny*a[1]+nz*a[2];
+      if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; }
+      const inward = [-nx,-ny,-nz];
+      const toC = [c[0]-fc[0], c[1]-fc[1], c[2]-fc[2]];
+      const step = Math.max(Math.hypot(toC[0],toC[1],toC[2]), 0.01);
+      if (tryJointMove(pts, q, cons, midline, inward, step*2)) moved=true;
+      if (tryJointMove(pts, q, cons, midline, toC, step*2)) moved=true;
+    }
+    const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    for (const e of edges) {
+      const em=[(pts[e[0]][0]+pts[e[1]][0])/2,(pts[e[0]][1]+pts[e[1]][1])/2,(pts[e[0]][2]+pts[e[1]][2])/2];
+      const toC=[c[0]-em[0],c[1]-em[1],c[2]-em[2]];
+      const step=Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01);
+      if (tryJointMove(pts, e, cons, midline, toC, step*2)) moved=true;
+    }
+    return moved;
+  }
   function fitHex(boneVerts, midline, paddingPct) {
-    const verts = boneVerts.length > 300 ? sampleVerts(boneVerts, 300) : boneVerts;
-    const cons = midline ? verts.map(v => [Math.abs(v[0]), v[1], v[2]]) : verts;
     const allCons = midline ? boneVerts.map(v => [Math.abs(v[0]), v[1], v[2]]) : boneVerts;
+    let cons = allCons.length > 900 ? sampleVerts(allCons, 900) : allCons.slice();
+    for (let ax=0; ax<3; ax++) {
+      let lo=0, hi=0;
+      for (let i=1;i<allCons.length;i++){ if(allCons[i][ax]<allCons[lo][ax]) lo=i; if(allCons[i][ax]>allCons[hi][ax]) hi=i; }
+      cons.push(allCons[lo], allCons[hi]);
+    }
     const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
-    for (const v of cons) for (let i=0;i<3;i++){ if(v[i]<min[i])min[i]=v[i]; if(v[i]>max[i])max[i]=v[i]; }
+    for (const v of allCons) for (let i=0;i<3;i++){ if(v[i]<min[i])min[i]=v[i]; if(v[i]>max[i])max[i]=v[i]; }
     for (let i=0;i<3;i++) if (max[i]-min[i]<1e-4){ min[i]-=0.01; max[i]+=0.01; }
     if (midline) min[0] = 0;
     const pts = [
       [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
       [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
     ];
-    const order = [0,1,2,3,4,5,6,7];
-    for (let pass=0; pass<8; pass++) {
-      let moved=false;
-      for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cons, i, midline, 2)) moved=true; }
-      if (!moved) break;
-    }
+    const order = [0,4,3,7,1,5,2,6];
+    const runPass = (cset, n, jp) => {
+      for (let pass=0; pass<n; pass++) {
+        let moved=false;
+        for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cset, i, midline, 2)) moved=true; }
+        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(pts, jc, midline)) moved=true; }
+        if (!moved) break;
+      }
+    };
+    runPass(cons, 10, true);
     repairContainment(pts, allCons, midline);
-    for (let pass=0; pass<4; pass++) {
-      let moved=false;
-      for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cons, i, midline, 1)) moved=true; }
-      if (!moved) break;
+    for (let round=0; round<3; round++) {
+      const viol = [];
+      const cc = centroidOf(pts);
+      for (let t=0;t<HEX_TRIS.length;t++) {
+        const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+        const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+        const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
+        nx/=len; ny/=len; nz/=len;
+        let dd=nx*a[0]+ny*a[1]+nz*a[2];
+        if (nx*cc[0]+ny*cc[1]+nz*cc[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+        for (let vi=0; vi<allCons.length; vi++) {
+          const vv=allCons[vi];
+          if (nx*vv[0]+ny*vv[1]+nz*vv[2]-dd > 1e-5) viol.push(vv);
+        }
+      }
+      if (viol.length === 0) break;
+      for (const v of viol) cons.push(v);
+      if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
+      repairContainment(pts, allCons, midline);
+      runPass(cons, 6, true);
+      repairContainment(pts, allCons, midline);
     }
+    runPass(cons, 6, true);
     repairContainment(pts, allCons, midline);
+
     const c = centroidOf(pts);
     const s = 1 + (Number(paddingPct)||0)/100;
     return pts.map((p,i) => {
