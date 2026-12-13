@@ -441,14 +441,14 @@ const SkeletonFitFleshFit = (() => {
           const cc = centroidOf(bestLocal), p = bestLocal[idx];
           const toC = [cc[0]-p[0], cc[1]-p[1], cc[2]-p[2]];
           const tl = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-          for (const sc of [0.10, 0.22, 0.38]) {
+          for (const sc of [-0.08, 0.10, 0.24, 0.40]) {
             const cand = bestLocal.map(q=>q.slice());
             cand[idx] = [p[0]+toC[0]/tl*tl*sc, p[1]+toC[1]/tl*tl*sc, p[2]+toC[2]/tl*tl*sc];
             if (midline && HEX_SEAM.has(idx)) cand[idx][0]=0;
-            const locked = new Set([idx]);
+            const locked = sc >= 0 ? new Set([idx]) : null;
             repairContainment(cand, cons, midline, locked);
             repairContainment(cand, allCons, midline, locked);
-            for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
+            for (let pass=0; pass<4; pass++) { let moved=false; for (const i of order) { if (sc >= 0 && i===idx) continue; if (shrinkPoint(cand, HEX_AFFECTED[i], cons, i, midline, 1, minVol)) moved=true; } if (!moved) break; }
             accept(cand);
           }
         }
@@ -462,25 +462,25 @@ const SkeletonFitFleshFit = (() => {
       return { pts, vol: hexVolume(pts), ok: maxViolation(pts, allCons) <= 1e-3 && !isDegenerate(pts, minVol) };
     };
     let best = solveFrom(aabbPts);
-    const jitters = midline ? [0.08, 0.16] : [0.06, 0.12, 0.18];
+    const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
+    const jitters = midline ? [0.06, 0.12, 0.20, 0.30] : [0.05, 0.10, 0.16, 0.24, 0.32];
     for (let ji=0; ji<jitters.length; ji++) {
       const t = jitters[ji];
-      const c = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
       const jitter = aabbPts.map((p,i) => {
-        const out = [c[0]+(p[0]-c[0])*(1-t), c[1]+(p[1]-c[1])*(1-t), c[2]+(p[2]-c[2])*(1-t)];
+        const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)];
         if (midline && HEX_SEAM.has(i)) out[0]=0;
         return out;
       });
       const cand = solveFrom(jitter);
       if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
     }
-    if (!midline) {
-      const axes = pcaAxes(allCons);
-      const starts = [obbStart(allCons, axes, false), obbStart(allCons, [axes[1],axes[2],axes[0]], false), obbStart(allCons, [axes[2],axes[0],axes[1]], false)];
-      for (let si=0; si<starts.length; si++) {
-        const cand = solveFrom(starts[si]);
-        if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
-      }
+    const axes = pcaAxes(allCons);
+    const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]],[axes[2],axes[0],axes[1]]];
+    for (const axSet of axisSets) {
+      let obb = obbStart(allCons, axSet);
+      if (midline) obb = obb.map((p,i) => { const o=p.slice(); if (HEX_SEAM.has(i)) o[0]=0; return o; });
+      const cand = solveFrom(obb);
+      if (cand.ok && cand.vol < best.vol - 1e-9) best = cand;
     }
 
     const pts = best.pts;
