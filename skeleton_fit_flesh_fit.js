@@ -31,17 +31,31 @@ const SkeletonFitFleshFit = (() => {
   }
   function isDegenerate(pts, minVol) {
     const c = centroidOf(pts);
-    let vol = 0;
+    let vol = 0, sign = 0;
     for (let t=0; t<HEX_TRIS.length; t++) {
       const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
       const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
       const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-      const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-      if (Math.hypot(nx,ny,nz) < 1e-9) return true;
+      let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      const nlen=Math.hypot(nx,ny,nz);
+      if (nlen < 1e-9) return true;
       const ax=a[0]-c[0],ay=a[1]-c[1],az=a[2]-c[2];
       const bx=b[0]-c[0],by=b[1]-c[1],bz=b[2]-c[2];
       const dx=d[0]-c[0],dy=d[1]-c[1],dz=d[2]-c[2];
-      vol += Math.abs(ax*(by*dz-bz*dy)+ay*(bz*dx-bx*dz)+az*(bx*dy-by*dx)) / 6;
+      const sv = ax*(by*dz-bz*dy)+ay*(bz*dx-bx*dz)+az*(bx*dy-by*dx);
+      vol += Math.abs(sv) / 6;
+      if (Math.abs(sv) < 1e-12) return true;
+      const s = sv > 0 ? 1 : -1;
+      if (sign === 0) sign = s; else if (s !== sign) return true;
+      nx/=nlen; ny/=nlen; nz/=nlen;
+      let dd=nx*a[0]+ny*a[1]+nz*a[2];
+      const cdist = nx*c[0]+ny*c[1]+nz*c[2]-dd;
+      if (Math.abs(cdist) < 1e-7) return true;
+      if (cdist > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
+      for (let i=0;i<8;i++) {
+        if (f[0]===i||f[1]===i||f[2]===i) continue;
+        if (nx*pts[i][0]+ny*pts[i][1]+nz*pts[i][2]-dd > 1e-4) return true;
+      }
     }
     if (minVol && vol < minVol) return true;
     return vol < 1e-12;
@@ -160,6 +174,13 @@ const SkeletonFitFleshFit = (() => {
     }
     return worst;
   }
+  function uniformExpand(pts, scale, midline) {
+    const c = centroidOf(pts);
+    return pts.map((p,i) => {
+      if (midline && HEX_SEAM.has(i)) return [0, c[1]+(p[1]-c[1])*scale, c[2]+(p[2]-c[2])*scale];
+      return [c[0]+(p[0]-c[0])*scale, c[1]+(p[1]-c[1])*scale, c[2]+(p[2]-c[2])*scale];
+    });
+  }
   function repairContainment(pts, allCons, midline, locked) {
     const margin = 1e-5;
     for (let pass = 0; pass < 40; pass++) {
@@ -192,8 +213,9 @@ const SkeletonFitFleshFit = (() => {
           if (midline && HEX_SEAM.has(pi)) cand[0]=0;
           pts[pi] = cand;
           const vol = hexVolume(pts);
+          const bad = isDegenerate(pts);
           pts[pi] = old;
-          if (vol < bestVol) { bestVol=vol; bestPi=pi; bestPt=cand; }
+          if (!bad && vol < bestVol) { bestVol=vol; bestPi=pi; bestPt=cand; }
         }
         const oldAll = targets.map(pi => pts[pi].slice());
         for (let k=0;k<targets.length;k++) {
@@ -202,8 +224,9 @@ const SkeletonFitFleshFit = (() => {
           if (midline && HEX_SEAM.has(pi)) pts[pi][0]=0;
         }
         const volAll = hexVolume(pts);
+        const allBad = isDegenerate(pts);
         for (let k=0;k<targets.length;k++) pts[targets[k]] = oldAll[k];
-        if (volAll < bestVol) {
+        if (!allBad && volAll < bestVol) {
           for (let k=0;k<targets.length;k++) {
             const pi=targets[k], o=oldAll[k];
             pts[pi] = [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push];
@@ -211,15 +234,38 @@ const SkeletonFitFleshFit = (() => {
           }
         } else if (bestPi >= 0) {
           pts[bestPi] = bestPt;
-        } else {
+        } else if (!allBad) {
           for (let k=0;k<targets.length;k++) {
             const pi=targets[k], o=oldAll[k];
             pts[pi] = [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push];
             if (midline && HEX_SEAM.has(pi)) pts[pi][0]=0;
           }
+        } else {
+          for (const pi of targets) {
+            const old = pts[pi].slice();
+            const cand = [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push];
+            if (midline && HEX_SEAM.has(pi)) cand[0]=0;
+            pts[pi] = cand;
+            if (!isDegenerate(pts)) { break; }
+            pts[pi] = old;
+          }
         }
       }
-      if (!anyBad) return;
+      if (!anyBad) { if (!isDegenerate(pts)) return; }
+    }
+    if (maxViolation(pts, allCons) > 1e-5 || isDegenerate(pts)) {
+      let hi = 1;
+      for (let g=0; g<30; g++) {
+        const cand = uniformExpand(pts, hi, midline);
+        if (!isDegenerate(cand) && maxViolation(cand, allCons) <= 1e-5) {
+          let lo2=1, hi2=hi;
+          for (let it=0; it<24; it++) { const mv=(lo2+hi2)/2; const c2=uniformExpand(pts,mv,midline); if (!isDegenerate(c2) && maxViolation(c2,allCons)<=1e-5) hi2=mv; else lo2=mv; }
+          const best = uniformExpand(pts, hi2, midline);
+          for(let i=0;i<8;i++) pts[i]=best[i];
+          return;
+        }
+        hi *= 1.4; if (hi > 200) break;
+      }
     }
   }
   function tryJointMove(pts, indices, cons, midline, dir, maxStep, minVol) {
@@ -229,42 +275,26 @@ const SkeletonFitFleshFit = (() => {
     const dl = Math.hypot(d[0],d[1],d[2]);
     if (dl < 1e-12) return false;
     d = [d[0]/dl*maxStep, d[1]/dl*maxStep, d[2]/dl*maxStep];
-    const perPt = indices.map(i => {
-      const dd = d.slice();
-      if (midline && HEX_SEAM.has(i)) dd[0] = 0;
-      return dd;
-    });
+    const perPt = indices.map(i => { const dd=d.slice(); if (midline && HEX_SEAM.has(i)) dd[0]=0; return dd; });
     const testOk = () => {
       const c = centroidOf(pts);
       for (let t=0;t<HEX_TRIS.length;t++) {
         const f=HEX_TRIS[t], a=pts[f[0]], b=pts[f[1]], dv=pts[f[2]];
-        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-        const vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
+        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
         let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-        const len=Math.hypot(nx,ny,nz);
-        if (len<1e-12) return false;
+        const len=Math.hypot(nx,ny,nz); if (len<1e-12) return false;
         nx/=len; ny/=len; nz/=len;
         let pd=nx*a[0]+ny*a[1]+nz*a[2];
         if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; pd=-pd; }
-        for (let i=0;i<cons.length;i++) {
-          const v=cons[i];
-          if (nx*v[0]+ny*v[1]+nz*v[2]-pd > 1e-5) return false;
-        }
+        for (let i=0;i<cons.length;i++) { const v=cons[i]; if (nx*v[0]+ny*v[1]+nz*v[2]-pd > 1e-5) return false; }
       }
       return true;
     };
     for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*0.002, before[k][1]+perPt[k][1]*0.002, before[k][2]+perPt[k][2]*0.002];
     if (!testOk()) { for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k]; return false; }
     let lo=0, hi=1;
-    for (let g=0; g<5; g++) {
-      for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*hi*2, before[k][1]+perPt[k][1]*hi*2, before[k][2]+perPt[k][2]*hi*2];
-      if (testOk()) hi*=2; else { break; }
-    }
-    for (let it=0; it<14; it++) {
-      const mid=(lo+hi)/2;
-      for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*mid, before[k][1]+perPt[k][1]*mid, before[k][2]+perPt[k][2]*mid];
-      if (testOk()) lo=mid; else hi=mid;
-    }
+    for (let g=0; g<5; g++) { for (let k=0;k<indices.length;k++) pts[indices[k]]=[before[k][0]+perPt[k][0]*hi*2, before[k][1]+perPt[k][1]*hi*2, before[k][2]+perPt[k][2]*hi*2]; if (testOk()) hi*=2; else break; }
+    for (let it=0; it<14; it++) { const mid=(lo+hi)/2; for (let k=0;k<indices.length;k++) pts[indices[k]]=[before[k][0]+perPt[k][0]*mid, before[k][1]+perPt[k][1]*mid, before[k][2]+perPt[k][2]*mid]; if (testOk()) lo=mid; else hi=mid; }
     for (let k=0;k<indices.length;k++) pts[indices[k]] = [before[k][0]+perPt[k][0]*lo, before[k][1]+perPt[k][1]*lo, before[k][2]+perPt[k][2]*lo];
     if (!isDegenerate(pts, minVol) && hexVolume(pts) < baseVol - 1e-12) return true;
     for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k];
@@ -277,24 +307,21 @@ const SkeletonFitFleshFit = (() => {
       const fc = [0,0,0]; for (const i of q) { fc[0]+=pts[i][0]; fc[1]+=pts[i][1]; fc[2]+=pts[i][2]; }
       fc[0]/=4; fc[1]/=4; fc[2]/=4;
       const a=pts[q[0]], b=pts[q[1]], dv=pts[q[2]];
-      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-      const vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2];
       let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
       const len=Math.hypot(nx,ny,nz)||1; nx/=len; ny/=len; nz/=len;
       let pd=nx*a[0]+ny*a[1]+nz*a[2];
       if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; }
-      const inward = [-nx,-ny,-nz];
       const toC = [c[0]-fc[0], c[1]-fc[1], c[2]-fc[2]];
       const step = Math.max(Math.hypot(toC[0],toC[1],toC[2]), 0.01);
-      if (tryJointMove(pts, q, cons, midline, inward, step*2, minVol)) moved=true;
+      if (tryJointMove(pts, q, cons, midline, [-nx,-ny,-nz], step*2, minVol)) moved=true;
       if (tryJointMove(pts, q, cons, midline, toC, step*2, minVol)) moved=true;
     }
     const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
     for (const e of edges) {
       const em=[(pts[e[0]][0]+pts[e[1]][0])/2,(pts[e[0]][1]+pts[e[1]][1])/2,(pts[e[0]][2]+pts[e[1]][2])/2];
       const toC=[c[0]-em[0],c[1]-em[1],c[2]-em[2]];
-      const step=Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01);
-      if (tryJointMove(pts, e, cons, midline, toC, step*2, minVol)) moved=true;
+      if (tryJointMove(pts, e, cons, midline, toC, Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01)*2, minVol)) moved=true;
     }
     return moved;
   }
@@ -325,17 +352,15 @@ const SkeletonFitFleshFit = (() => {
   }
   function obbStart(cons, axes) {
     const mins=[Infinity,Infinity,Infinity], maxs=[-Infinity,-Infinity,-Infinity];
-    for (const v of cons) {
-      for (let k=0;k<3;k++){ const d=v[0]*axes[k][0]+v[1]*axes[k][1]+v[2]*axes[k][2]; if(d<mins[k])mins[k]=d; if(d>maxs[k])maxs[k]=d; }
-    }
+    for (const v of cons) for (let k=0;k<3;k++){ const d=v[0]*axes[k][0]+v[1]*axes[k][1]+v[2]*axes[k][2]; if(d<mins[k])mins[k]=d; if(d>maxs[k])maxs[k]=d; }
     for (let i=0;i<3;i++) if (maxs[i]-mins[i]<1e-4){ mins[i]-=0.01; maxs[i]+=0.01; }
-    const corners = [];
-    for (let mask=0; mask<8; mask++) {
+    const bit = (a,b,c) => (a?1:0) | (b?2:0) | (c?4:0);
+    const order = [bit(0,0,0), bit(1,0,0), bit(1,1,0), bit(0,1,0), bit(0,0,1), bit(1,0,1), bit(1,1,1), bit(0,1,1)];
+    return order.map(mask => {
       const p=[0,0,0];
       for (let k=0;k<3;k++){ const val=(mask&(1<<k))?maxs[k]:mins[k]; p[0]+=axes[k][0]*val; p[1]+=axes[k][1]*val; p[2]+=axes[k][2]*val; }
-      corners.push(p);
-    }
-    return corners;
+      return p;
+    });
   }
   function fitHex(boneVerts, midline, paddingPct) {
     const allCons = midline ? boneVerts.map(v => [Math.abs(v[0]), v[1], v[2]]) : boneVerts;
@@ -350,10 +375,7 @@ const SkeletonFitFleshFit = (() => {
     for (let i=0;i<3;i++) if (max[i]-min[i]<1e-4){ min[i]-=0.01; max[i]+=0.01; }
     if (midline) min[0] = 0;
     const aabbVol = Math.max(1e-12, (max[0]-min[0])*(max[1]-min[1])*(max[2]-min[2]));
-    const aabbPts = [
-      [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
-      [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
-    ];
+    const aabbPts = [[min[0],min[1],min[2]],[max[0],min[1],min[2]],[max[0],max[1],min[2]],[min[0],max[1],min[2]],[min[0],min[1],max[2]],[max[0],min[1],max[2]],[max[0],max[1],max[2]],[min[0],max[1],max[2]]];
     const order = [0,4,3,7,1,5,2,6];
     const minVol = aabbVol * 0.10;
     const runPass = (target, cset, n, jp) => {
@@ -415,7 +437,7 @@ const SkeletonFitFleshFit = (() => {
         runPass(cand, cons, 3, false);
         repairContainment(cand, allCons, midline);
         const v = hexVolume(cand);
-        if (v < bestVol - 1e-9 && v > minVol && maxViolation(cand, allCons) <= 1e-4) {
+        if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol) && maxViolation(cand, allCons) <= 1e-4) {
           best = cand.map(pp=>pp.slice()); bestVol = v;
           for (let i=0;i<8;i++) pts[i]=best[i];
         }
