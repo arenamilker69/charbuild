@@ -25,17 +25,16 @@ const SkeletonFitFleshFit = (() => {
       const ax=a[0]-c[0],ay=a[1]-c[1],az=a[2]-c[2];
       const bx=b[0]-c[0],by=b[1]-c[1],bz=b[2]-c[2];
       const dx=d[0]-c[0],dy=d[1]-c[1],dz=d[2]-c[2];
-      const cxp=by*dz-bz*dy, cyp=bz*dx-bx*dz, czp=bx*dy-by*dx;
-      vol += Math.abs(ax*cxp+ay*cyp+az*czp) / 6;
+      vol += Math.abs(ax*(by*dz-bz*dy)+ay*(bz*dx-bx*dz)+az*(bx*dy-by*dx)) / 6;
     }
     return vol;
   }
-  function containsAll(pts, tris, affected, cons, idx, cand) {
+  function containsAll(pts, affected, cons, idx, cand) {
     const old=pts[idx]; pts[idx]=cand;
     const c=centroidOf(pts);
     let ok=true;
     for (let k=0;k<affected.length && ok;k++) {
-      const f=tris[affected[k]], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
+      const f=HEX_TRIS[affected[k]], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
       const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
       const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
       let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
@@ -68,61 +67,65 @@ const SkeletonFitFleshFit = (() => {
     }
     return n;
   }
-  function shrinkPoint(pts, tris, affected, cons, idx, midline) {
-    const c = centroidOf(pts);
-    const p = pts[idx];
+  function shrinkPoint(pts, affected, cons, idx, midline, passes) {
     const seam = midline && HEX_SEAM.has(idx);
-    const baseVol = hexVolume(pts);
-    let bestPt = p.slice();
-    let bestVol = baseVol;
-    const dirs = [];
-    dirs.push([c[0]-p[0], c[1]-p[1], c[2]-p[2]]);
-    dirs.push(cornerInward(pts, idx));
-    for (const q of HEX_QUADS) {
-      const pos = q.indexOf(idx); if (pos === -1) continue;
-      const j1 = q[(pos+1)%4], j2 = q[(pos+3)%4];
-      dirs.push([pts[j1][0]-p[0], pts[j1][1]-p[1], pts[j1][2]-p[2]]);
-      dirs.push([pts[j2][0]-p[0], pts[j2][1]-p[1], pts[j2][2]-p[2]]);
-    }
-    // also try axis nudges for extra irregularity
-    for (let ax=0; ax<3; ax++) {
-      if (seam && ax === 0) continue;
-      const d=[0,0,0]; d[ax]=1; dirs.push(d);
-      const d2=[0,0,0]; d2[ax]=-1; dirs.push(d2);
-    }
-    const toC = [c[0]-p[0], c[1]-p[1], c[2]-p[2]];
-    const step = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-    for (const dir of dirs) {
-      let d = dir.slice();
-      if (seam) d[0] = 0;
-      const dl = Math.hypot(d[0],d[1],d[2]);
-      if (dl < 1e-9) continue;
-      d = [d[0]/dl*step, d[1]/dl*step, d[2]/dl*step];
-      const test = [p[0]+d[0]*0.01, p[1]+d[1]*0.01, p[2]+d[2]*0.01];
-      if (seam) test[0]=0;
-      if (!containsAll(pts,tris,affected,cons,idx,test)) continue;
-      let lo2=0, hi2=3;
-      for (let it=0; it<14; it++) {
-        const mid=(lo2+hi2)/2;
-        const cand=[p[0]+d[0]*mid, p[1]+d[1]*mid, p[2]+d[2]*mid];
-        if (seam) cand[0]=0;
-        if (containsAll(pts,tris,affected,cons,idx,cand)) lo2=mid; else hi2=mid;
+    const startPt = pts[idx].slice();
+    let bestPt = startPt.slice();
+    let bestVol = hexVolume(pts);
+    for (let pass = 0; pass < passes; pass++) {
+      const c = centroidOf(pts);
+      const p = pts[idx];
+      const toC = [c[0]-p[0], c[1]-p[1], c[2]-p[2]];
+      const step = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
+      const dirs = [];
+      dirs.push(toC);
+      dirs.push(cornerInward(pts, idx));
+      const adj = new Set();
+      for (const q of HEX_QUADS) {
+        const pos = q.indexOf(idx); if (pos === -1) continue;
+        adj.add(q[(pos+1)%4]); adj.add(q[(pos+3)%4]);
       }
-      const cand=[p[0]+d[0]*lo2, p[1]+d[1]*lo2, p[2]+d[2]*lo2];
-      if (seam) cand[0]=0;
-      pts[idx]=cand;
-      const vol = hexVolume(pts);
-      pts[idx]=p;
-      if (vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; }
+      for (const j of adj) dirs.push([pts[j][0]-p[0], pts[j][1]-p[1], pts[j][2]-p[2]]);
+      for (let j=0;j<8;j++) if (j!==idx && !adj.has(j)) dirs.push([pts[j][0]-p[0], pts[j][1]-p[1], pts[j][2]-p[2]]);
+      for (let ax=0; ax<3; ax++) {
+        if (seam && ax === 0) continue;
+        const d1=[0,0,0]; d1[ax]=step; dirs.push(d1);
+        const d2=[0,0,0]; d2[ax]=-step; dirs.push(d2);
+      }
+      let moved = false;
+      for (const dir of dirs) {
+        let d = dir.slice();
+        if (seam) d[0] = 0;
+        const dl = Math.hypot(d[0],d[1],d[2]);
+        if (dl < 1e-9) continue;
+        d = [d[0]/dl*step, d[1]/dl*step, d[2]/dl*step];
+        const test = [p[0]+d[0]*0.01, p[1]+d[1]*0.01, p[2]+d[2]*0.01];
+        if (seam) test[0]=0;
+        if (!containsAll(pts,affected,cons,idx,test)) continue;
+        let lo2=0, hi2=4;
+        for (let it=0; it<12; it++) {
+          const mid=(lo2+hi2)/2;
+          const cand=[p[0]+d[0]*mid, p[1]+d[1]*mid, p[2]+d[2]*mid];
+          if (seam) cand[0]=0;
+          if (containsAll(pts,affected,cons,idx,cand)) lo2=mid; else hi2=mid;
+        }
+        const cand=[p[0]+d[0]*lo2, p[1]+d[1]*lo2, p[2]+d[2]*lo2];
+        if (seam) cand[0]=0;
+        pts[idx]=cand;
+        const vol = hexVolume(pts);
+        pts[idx]=p;
+        if (vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; moved = true; }
+      }
+      pts[idx] = bestPt;
+      if (!moved) break;
     }
-    const moved = Math.abs(bestPt[0]-p[0])+Math.abs(bestPt[1]-p[1])+Math.abs(bestPt[2]-p[2]) > 1e-5;
-    pts[idx]=bestPt;
-    return moved;
+    pts[idx] = bestPt;
+    return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2]) > 1e-6;
   }
   function repairContainment(pts, allCons, midline) {
-    for (let pass = 0; pass < 10; pass++) {
+    for (let pass = 0; pass < 12; pass++) {
       const c = centroidOf(pts);
-      let worst = 0;
+      let worst = 0, worstTri = -1, worstN = null;
       for (let vi=0; vi<allCons.length; vi++) {
         const v = allCons[vi];
         for (let t = 0; t < HEX_TRIS.length; t++) {
@@ -135,20 +138,20 @@ const SkeletonFitFleshFit = (() => {
           let dd=nx*a[0]+ny*a[1]+nz*a[2];
           if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
           const dist = nx*v[0]+ny*v[1]+nz*v[2]-dd;
-          if (dist > worst) worst = dist;
+          if (dist > worst) { worst = dist; worstTri = t; worstN = [nx,ny,nz]; }
         }
       }
-      if (worst <= 1e-5) break;
-      const r = Math.max(0.001, Math.hypot(pts[0][0]-c[0], pts[0][1]-c[1], pts[0][2]-c[2]));
-      const scale = 1 + (worst / r) + 0.002;
-      for (let i=0;i<pts.length;i++) {
-        pts[i] = [c[0]+(pts[i][0]-c[0])*scale, c[1]+(pts[i][1]-c[1])*scale, c[2]+(pts[i][2]-c[2])*scale];
-        if (midline && HEX_SEAM.has(i)) pts[i][0] = 0;
+      if (worst <= 1e-5 || worstTri < 0) break;
+      const f = HEX_TRIS[worstTri];
+      const push = worst + 0.001;
+      for (const pi of f) {
+        pts[pi] = [pts[pi][0]+worstN[0]*push, pts[pi][1]+worstN[1]*push, pts[pi][2]+worstN[2]*push];
+        if (midline && HEX_SEAM.has(pi)) pts[pi][0] = 0;
       }
     }
   }
   function fitHex(boneVerts, midline, paddingPct) {
-    const verts = boneVerts.length > 350 ? sampleVerts(boneVerts, 350) : boneVerts;
+    const verts = boneVerts.length > 300 ? sampleVerts(boneVerts, 300) : boneVerts;
     const cons = midline ? verts.map(v => [Math.abs(v[0]), v[1], v[2]]) : verts;
     const allCons = midline ? boneVerts.map(v => [Math.abs(v[0]), v[1], v[2]]) : boneVerts;
     const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
@@ -159,11 +162,16 @@ const SkeletonFitFleshFit = (() => {
       [min[0],min[1],min[2]], [max[0],min[1],min[2]], [max[0],max[1],min[2]], [min[0],max[1],min[2]],
       [min[0],min[1],max[2]], [max[0],min[1],max[2]], [max[0],max[1],max[2]], [min[0],max[1],max[2]]
     ];
-    for (let pass=0; pass<12; pass++) {
+    const order = [0,1,2,3,4,5,6,7];
+    for (let pass=0; pass<8; pass++) {
       let moved=false;
-      for (let i=0;i<8;i++) {
-        if (shrinkPoint(pts, HEX_TRIS, HEX_AFFECTED[i], cons, i, midline)) moved=true;
-      }
+      for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cons, i, midline, 2)) moved=true; }
+      if (!moved) break;
+    }
+    repairContainment(pts, allCons, midline);
+    for (let pass=0; pass<4; pass++) {
+      let moved=false;
+      for (const i of order) { if (shrinkPoint(pts, HEX_AFFECTED[i], cons, i, midline, 1)) moved=true; }
       if (!moved) break;
     }
     repairContainment(pts, allCons, midline);
