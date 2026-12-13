@@ -200,16 +200,57 @@ const SkeletonFitStatues = (() => {
     return gizmo;
   }
   const toggleGizmo = () => setGizmo(!gizmo);
-  function anchorOf(statue) { return [statue.worldX, statue.worldY, statue.worldZ]; }
+  // the statue's own middle in world space, so the handle sits on the statue
+  function anchorOf(statue) {
+    const c = statue.center || [0, 0, 0];
+    return [
+      statue.worldX + c[0] * statue.scaleX,
+      statue.worldY + c[1] * statue.scaleY,
+      statue.worldZ + c[2] * statue.scaleZ
+    ];
+  }
+  // projectPoint returns page coordinates (canvas rect plus the projected
+  // position). The overlay canvas sits at the top-left of the stage, which is
+  // the canvas origin, so page coordinates have to be turned back into
+  // canvas-relative ones or the handle is drawn off to the side.
   function screenOf(statue, camera, canvas) {
     if (!camera || !canvas || !statue) return null;
-    return SkeletonFitCamera.projectPoint(camera, anchorOf(statue), canvas.getBoundingClientRect());
+    const rect = canvas.getBoundingClientRect();
+    const page = SkeletonFitCamera.projectPoint(camera, anchorOf(statue), rect);
+    if (!page) return null;
+    return [page[0] - rect.left, page[1] - rect.top];
   }
+  // Hit test: the handle itself, or anywhere on the statue's projected bounds,
+  // so you can grab the statue rather than having to find a small target.
   function hitGizmo(x, y, camera, canvas) {
     const statue = selected();
-    if (!gizmo || !statue) return false;
-    const at = screenOf(statue, camera, canvas);
-    return Boolean(at) && Math.hypot(x - at[0], y - at[1]) <= 22;
+    if (!gizmo || !statue || !canvas || !camera) return false;
+    const rect = canvas.getBoundingClientRect();
+    const local = screenOf(statue, camera, canvas);
+    if (local && Math.hypot(x - rect.left - local[0], y - rect.top - local[1]) <= 24) return true;
+    // project the statue's box corners and test the screen box
+    const box = statue.meshBounds;
+    if (!box) return false;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const corner of [box.min, box.max]) {
+      for (let i = 0; i < 8; i++) {
+        const p = [
+          (i & 1 ? box.max : box.min)[0],
+          (i & 2 ? box.max : box.min)[1],
+          (i & 4 ? box.max : box.min)[2]
+        ];
+        const page = SkeletonFitCamera.projectPoint(camera, [
+          statue.worldX + p[0] * statue.scaleX,
+          statue.worldY + p[1] * statue.scaleY,
+          statue.worldZ + p[2] * statue.scaleZ
+        ], rect);
+        if (!page) continue;
+        minX = Math.min(minX, page[0] - rect.left); maxX = Math.max(maxX, page[0] - rect.left);
+        minY = Math.min(minY, page[1] - rect.top); maxY = Math.max(maxY, page[1] - rect.top);
+      }
+    }
+    if (!Number.isFinite(minX)) return false;
+    return x - rect.left >= minX - 6 && x - rect.left <= maxX + 6 && y - rect.top >= minY - 6 && y - rect.top <= maxY + 6;
   }
   // A drag is turned into world movement at the statue's depth, so pointer travel
   // and statue travel stay proportional however far the camera is.
@@ -272,8 +313,20 @@ const SkeletonFitStatues = (() => {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(at[0], at[1], 12, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(at[0], at[1], 3, 0, Math.PI * 2); ctx.fill();
+    // axis arrows, so the drag directions are unambiguous
+    const reach = 34;
+    const axis = (dx, dy, label, color) => {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(at[0], at[1]); ctx.lineTo(at[0] + dx * reach, at[1] + dy * reach); ctx.stroke();
+      ctx.beginPath(); ctx.arc(at[0] + dx * reach, at[1] + dy * reach, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 11px Inter, system-ui, sans-serif';
+      ctx.fillText(label, at[0] + dx * (reach + 7), at[1] + dy * (reach + 7) + 4);
+    };
+    axis(1, 0, 'X', '#c0392b');
+    axis(0, -1, 'Y', '#1e8449');
     ctx.font = '600 11px Inter, system-ui, sans-serif';
-    ctx.fillText('drag move · right-drag rotate · wheel scale · H hide', at[0] + 18, at[1] - 14);
+    ctx.fillStyle = '#33485f';
+    ctx.fillText(`statue ${statues.indexOf(statue) + 1} · drag to move · right-drag to turn`, at[0] + 14, at[1] + reach + 26);
     ctx.restore();
   }
   function bind(context) {
