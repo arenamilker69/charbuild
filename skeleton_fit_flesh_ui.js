@@ -123,7 +123,7 @@ const SkeletonFitFleshUI = (() => {
       padWrap.append(padInput);
       const addShapeBtn = el('button', '', 'Add shape');
       addShapeBtn.id = 'fleshAddShape';
-      addShapeBtn.title = 'Auto-create flesh points around the selected bone';
+      addShapeBtn.title = 'Auto-create flesh points around the selected bone (or all selected bones)';
       addShapeBtn.addEventListener('click', addAutoShape);
       autoRow.append(shapeWrap, padWrap, addShapeBtn);
       auto.append(autoRow);
@@ -363,24 +363,66 @@ const SkeletonFitFleshUI = (() => {
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
       const anchor = active();
-      const bone = chosenBone() || (anchor ? anchor.bone : null);
-      if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
       const shape = nodes?.shape?.value || 'hexahedron';
       const pad = Number(nodes?.pad?.value);
       const st = storeFor(b);
       if (!st) { setMessage('Spawn a body first.', 'err'); return; }
       if (!editable()) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
+
+      let bones = [];
+      const selected = b.selectedBones instanceof Set ? [...b.selectedBones] : (Array.isArray(b.selectedBones) ? b.selectedBones : []);
+      if (selected.length > 1) {
+        const seen = new Set();
+        for (const name of selected) {
+          const canon = SkeletonFitFlesh.fleshBoneOf(name, b);
+          if (!canon || seen.has(canon)) continue;
+          if (!b.meshes.some(m => m.name === canon)) continue;
+          seen.add(canon);
+          bones.push(canon);
+        }
+      }
+      if (!bones.length) {
+        const bone = chosenBone() || (anchor ? anchor.bone : null);
+        if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
+        bones = [SkeletonFitFlesh.fleshBoneOf(bone, b)];
+      }
+
       const btn = nodes?.addShape;
       if (btn) btn.disabled = true;
-      setMessage('Fitting shape… (uses server multi-core when available)', '');
-      await new Promise(r => setTimeout(r, 20));
+      const total = bones.length;
+      const allIds = [];
+      const failures = [];
       try {
-        const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10);
-        setSelection(ids);
-        const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
-        message = `Added ${spec?.label || 'shape'} (${ids.length} points) on ${SkeletonFitFlesh.fleshBoneLabel(SkeletonFitFlesh.fleshBoneOf(bone, b))}.`;
-        onChange();
-        render();
+        for (let i = 0; i < bones.length; i++) {
+          const bone = bones[i];
+          setMessage(total > 1
+            ? `Fitting ${i + 1}/${total}: ${SkeletonFitFlesh.fleshBoneLabel(bone)}…`
+            : 'Fitting shape… (uses server multi-core when available)', '');
+          await new Promise(r => setTimeout(r, 20));
+          try {
+            const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10);
+            allIds.push(...ids);
+            onChange(); render();
+          } catch (err) {
+            failures.push(`${SkeletonFitFlesh.fleshBoneLabel(bone)}: ${err.message}`);
+          }
+        }
+        if (allIds.length) {
+          setSelection(allIds.slice(-8));
+          const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
+          const label = spec?.label || 'shape';
+          if (total === 1) {
+            setMessage(`Added ${label} (${allIds.length} points) on ${SkeletonFitFlesh.fleshBoneLabel(bones[0])}.`, 'ok');
+          } else {
+            const okCount = total - failures.length;
+            const failText = failures.length ? ` Failed: ${failures.join('; ')}` : '';
+            setMessage(`Added ${label} to ${okCount}/${total} bones (${allIds.length} points).${failText}`, failures.length ? 'err' : 'ok');
+          }
+          onChange();
+          render();
+        } else {
+          setMessage(failures.length ? failures.join('; ') : 'No shapes were added.', 'err');
+        }
       } catch (error) {
         setMessage(error.message, 'err');
       } finally {
