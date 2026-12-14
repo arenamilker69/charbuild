@@ -216,6 +216,16 @@ const SkeletonFitFleshGeom = (() => {
     }
     return out.slice(0,n);
   }
+  function evenSeedPoints(cons,axes,pointCount,midline,min,max){
+    let dirs=[];
+    if(pointCount===6)dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    else if(pointCount===8)for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])dirs.push([x,y,z]);
+    else if(pointCount%2===0){
+      const half=pointCount/2,golden=Math.PI*(3-Math.sqrt(5));
+      for(let i=0;i<half;i++){const y=(i+0.5)/half,r=Math.sqrt(1-y*y),a=i*golden,d=[Math.cos(a)*r,y,Math.sin(a)*r];dirs.push(d,d.map(x=>-x));}
+    }else dirs=fibonacciSphere(pointCount);
+    return buildSeedPoints(cons,axes,pointCount,midline,min,max,dirs);
+  }
   function buildSeedPoints(allCons, axes, pointCount, midline, min, max, directions = null) {
     if (pointCount === 8 && !directions) return null;
     const c = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
@@ -239,6 +249,6 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, featureDirections, projectExtent, buildSeedPoints };
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, featureDirections, projectExtent, evenSeedPoints, buildSeedPoints };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitFleshGeom;
