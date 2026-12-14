@@ -351,7 +351,7 @@ const SkeletonFitFlesh = (() => {
     : (typeof require !== 'undefined' ? require('./skeleton_fit_flesh_fit.js') : null);
   const _geom = (typeof SkeletonFitFleshGeom !== 'undefined') ? SkeletonFitFleshGeom
     : (typeof require !== 'undefined' ? require('./skeleton_fit_flesh_fit_geom.js') : null);
-  const fitHex = (verts, midline, pad, pointCount) => _fit.fitHex(verts, midline, pad, pointCount);
+  const fitHex = (verts, midline, pad, pointCount, faces) => _fit.fitHex(verts, midline, pad, pointCount, faces);
   const HEX_SEAM = _fit.HEX_SEAM;
   const SHAPES = {
     hexahedron: { label: 'Convex polyhedron', defaultPoints: 8 },
@@ -366,7 +366,7 @@ const SkeletonFitFlesh = (() => {
     const res = await fetch('/api/fit-hex', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verts: mesh.vertices, midline, paddingPct, pointCount })
+      body: JSON.stringify({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount })
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || !data.ok || !Array.isArray(data.points)) {
@@ -429,7 +429,7 @@ const SkeletonFitFlesh = (() => {
 
   function addShape(store, body, bone, shapeId, paddingPct, pointCount) {
     const ctx = resolveShapeCtx(body, bone, shapeId, pointCount);
-    const fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount);
+    const fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount, ctx.mesh.faces);
     return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
   }
 
@@ -439,7 +439,7 @@ const SkeletonFitFlesh = (() => {
     try {
       fittedPts = await fitHexRemote(ctx.mesh, ctx.midline, paddingPct, ctx.pointCount);
     } catch (e) {
-      fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount);
+      fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount, ctx.mesh.faces);
     }
     return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
   }

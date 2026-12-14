@@ -164,6 +164,26 @@ const SkeletonFitFleshGeom = (() => {
     for (const q of HEX_QUADS) { if (q.indexOf(idx) === -1) continue; const a=pts[q[0]], b=pts[q[1]], d=pts[q[2]]; const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2]; const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2]; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz)||1; nx/=len; ny/=len; nz/=len; let dd=nx*a[0]+ny*a[1]+nz*a[2]; if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; } n[0]-=nx; n[1]-=ny; n[2]-=nz; }
     return n;
   }
+  function buildNearestIndex(points,faces) {
+    const closest=(p,a,b,c)=>{
+      const sub=(x,y)=>[x[0]-y[0],x[1]-y[1],x[2]-y[2]],dot=(x,y)=>x[0]*y[0]+x[1]*y[1]+x[2]*y[2],add=(x,y,t)=>[x[0]+y[0]*t,x[1]+y[1]*t,x[2]+y[2]*t];
+      const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);if(d1<=0&&d2<=0)return a;
+      const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return b;
+      const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return add(a,ab,d1/(d1-d3));
+      const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return c;
+      const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return add(a,ac,d2/(d2-d6));
+      const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0)return add(b,sub(c,b),(d4-d3)/((d4-d3)+(d5-d6)));
+      const inv=1/(va+vb+vc),v=vb*inv,w=vc*inv;return [a[0]+ab[0]*v+ac[0]*w,a[1]+ab[1]*v+ac[1]*w,a[2]+ab[2]*v+ac[2]*w];
+    };
+    if(!faces?.length){
+      const build=items=>{if(!items.length)return null;const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const i of items)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],points[i][k]);hi[k]=Math.max(hi[k],points[i][k]);}let axis=0;for(let k=1;k<3;k++)if(hi[k]-lo[k]>hi[axis]-lo[axis])axis=k;items.sort((a,b)=>points[a][axis]-points[b][axis]);const mid=items.length>>1,index=items[mid];return{index,axis,lo,hi,left:build(items.slice(0,mid)),right:build(items.slice(mid+1))};};
+      const root=build(points.map((_,i)=>i));return point=>{let best=Infinity,bestIndex=-1;const visit=node=>{if(!node)return;let box=0;for(let k=0;k<3;k++){const d=Math.max(node.lo[k]-point[k],0,point[k]-node.hi[k]);box+=d*d;}if(box>best)return;const p=points[node.index],d=(point[0]-p[0])**2+(point[1]-p[1])**2+(point[2]-p[2])**2;if(d<best){best=d;bestIndex=node.index;}const delta=point[node.axis]-p[node.axis],near=delta<0?node.left:node.right,far=delta<0?node.right:node.left;visit(near);visit(far);};visit(root);return{distance:Math.sqrt(best),point:points[bestIndex]};};
+    }
+    const tris=faces.filter(f=>f.length>=3).map(f=>[points[f[0]],points[f[1]],points[f[2]]]),center=t=>[0,1,2].map(k=>(t[0][k]+t[1][k]+t[2][k])/3);
+    const build=items=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const i of items)for(const p of tris[i])for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}if(items.length<=8)return{lo,hi,items};let axis=0;for(let k=1;k<3;k++)if(hi[k]-lo[k]>hi[axis]-lo[axis])axis=k;items.sort((a,b)=>center(tris[a])[axis]-center(tris[b])[axis]);const mid=items.length>>1;return{lo,hi,left:build(items.slice(0,mid)),right:build(items.slice(mid))};};
+    const root=build(tris.map((_,i)=>i));
+    return point=>{let best=Infinity,hit=null;const boxDist=node=>{let d=0;for(let k=0;k<3;k++){const x=Math.max(node.lo[k]-point[k],0,point[k]-node.hi[k]);d+=x*x;}return d;};const visit=node=>{if(!node||boxDist(node)>best)return;if(node.items){for(const i of node.items){const t=tris[i],q=closest(point,...t),d=(point[0]-q[0])**2+(point[1]-q[1])**2+(point[2]-q[2])**2;if(d<best){best=d;hit=q;}}return;}const a=node.left,b=node.right;if(boxDist(a)<boxDist(b)){visit(a);visit(b);}else{visit(b);visit(a);}};visit(root);return{distance:Math.sqrt(best),point:hit};};
+  }
   function pcaAxes(verts) {
     let mx=0,my=0,mz=0; for(const v of verts){mx+=v[0];my+=v[1];mz+=v[2];} const n=verts.length||1; mx/=n; my/=n; mz/=n;
     let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0; for(const v of verts){ const dx=v[0]-mx,dy=v[1]-my,dz=v[2]-mz; xx+=dx*dx; xy+=dx*dy; xz+=dx*dz; yy+=dy*dy; yz+=dy*dz; zz+=dz*dz; }
@@ -192,21 +212,21 @@ const SkeletonFitFleshGeom = (() => {
     return out;
   }
   function projectExtent(cons, dir) { let mx = -Infinity; for (let i=0;i<cons.length;i++) { const v=cons[i]; const d=v[0]*dir[0]+v[1]*dir[1]+v[2]*dir[2]; if (d>mx) mx=d; } return mx; }
-  function evenSeedPoints(cons,axes,pointCount,midline,min,max){
+  function evenSeedPoints(cons,axes,pointCount,midline,min,max,expand=true){
     const dirs=[];
     if(pointCount%2===0){
       const half=pointCount/2,golden=Math.PI*(3-Math.sqrt(5));
       for(let i=0;i<half;i++){const y=(i+0.5)/half,r=Math.sqrt(1-y*y),a=i*golden,d=[Math.cos(a)*r,y,Math.sin(a)*r];dirs.push(d,d.map(x=>-x));}
     }else dirs.push(...fibonacciSphere(pointCount));
-    return buildSeedPoints(cons,axes,pointCount,midline,min,max,dirs);
+    return buildSeedPoints(cons,axes,pointCount,midline,min,max,dirs,expand);
   }
-  function buildSeedPoints(allCons, axes, pointCount, midline, min, max, directions = null) {
+  function buildSeedPoints(allCons, axes, pointCount, midline, min, max, directions = null, expand=true) {
     if (pointCount === 8 && !directions) return null;
-    const c = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
     const ext = [Math.max(1e-4,(max[0]-min[0])/2), Math.max(1e-4,(max[1]-min[1])/2), Math.max(1e-4,(max[2]-min[2])/2)];
     let dirs = directions || fibonacciSphere(pointCount);
     dirs = dirs.map(d => { let p=[0,0,0]; for (let k=0;k<3;k++){ const scale=directions?1:ext[k]; p[0]+=axes[k][0]*d[k]*scale; p[1]+=axes[k][1]*d[k]*scale; p[2]+=axes[k][2]*d[k]*scale; } const l=Math.hypot(p[0],p[1],p[2])||1; return [p[0]/l,p[1]/l,p[2]/l]; });
-    const pts = dirs.map(dir => { let e = projectExtent(allCons, dir); const dc = c[0]*dir[0]+c[1]*dir[1]+c[2]*dir[2]; const need = e - dc; const m = Math.max(need, 0.01) * 1.01 + 0.005; const out = [c[0]+dir[0]*m, c[1]+dir[1]*m, c[2]+dir[2]*m]; if (midline && out[0] < 0) out[0] = 0; return out; });
+    const offset=Math.max(1e-5,Math.hypot(max[0]-min[0],max[1]-min[1],max[2]-min[2])*0.002);
+    const pts = dirs.map(dir => { let best=-Infinity,support=allCons[0]; for(const v of allCons){const d=v[0]*dir[0]+v[1]*dir[1]+v[2]*dir[2];if(d>best){best=d;support=v;}} const out=[support[0]+dir[0]*offset,support[1]+dir[1]*offset,support[2]+dir[2]*offset]; if (midline && out[0] < 0) out[0] = 0; return out; });
     if (midline) {
       const sorted = pts.map((p,i)=>({i,x:Math.abs(p[0])})).sort((a,b)=>a.x-b.x);
       const seamCount = Math.max(3, Math.floor(pointCount/3));
@@ -218,11 +238,11 @@ const SkeletonFitFleshGeom = (() => {
       pts._seam = new Set();
     }
     const T0 = topoFor(pts, midline);
-    if (maxViolation(pts, allCons, T0.tris) > 1e-5) {
+    if (expand && maxViolation(pts, allCons, T0.tris) > 1e-5) {
       let hi=1; for (let g=0;g<30;g++){ const cand=uniformExpand(pts,hi,midline,T0); const TT=topoFor(cand,midline); if (maxViolation(cand,allCons,TT.tris)<=1e-5 && !isDegenerate(cand,undefined,TT.tris)){ for(let i=0;i<pts.length;i++) pts[i]=cand[i]; break; } hi*=1.4; if(hi>300) break; }
     }
     return pts;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints };
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitFleshGeom;
