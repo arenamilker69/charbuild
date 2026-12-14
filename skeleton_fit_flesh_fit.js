@@ -3,7 +3,7 @@ const SkeletonFitFleshFit = (() => {
   const G = (typeof module !== 'undefined' && module.exports)
     ? require('./skeleton_fit_flesh_fit_geom.js')
     : (globalThis.SkeletonFitFleshGeom || {});
-  const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, buildSeedPoints } = G;
+  const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, featureDirections, buildSeedPoints } = G;
 
   function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo) {
     const seam=midline&&(topo?topo.seam.has(idx):HEX_SEAM.has(idx));
@@ -125,22 +125,28 @@ const SkeletonFitFleshFit = (() => {
     const minVol = aabbVol * 1e-9;
     const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
     const axes = pcaAxes(allCons);
+    const pcaExt=axes.map(axis=>{let lo=Infinity,hi=-Infinity;for(const v of allCons){const d=v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];lo=Math.min(lo,d);hi=Math.max(hi,d);}return hi-lo;}).sort((a,b)=>b-a);
+    const elongation=pcaExt[1]>1e-9?pcaExt[0]/pcaExt[1]:Infinity,flatness=pcaExt[2]>1e-9?pcaExt[1]/pcaExt[2]:Infinity;
+    const featureFamily=elongation>1.8&&flatness<2.5?'elongated':flatness>1.8?'flat':'general';
+    const featureStart=()=>buildSeedPoints(allCons,axes,pointCount,midline,min,max,featureDirections(pointCount,featureFamily,Math.PI/pointCount));
     let starts = [];
     const seam8 = new Set([0,3,4,7]);
-    const tag = (pts) => { pts._seam = midline ? (pointCount===8 ? new Set(seam8) : (pts._seam || new Set())) : new Set(); return pts; };
+    const tag = (pts,dynamicSeam=false) => { pts._seam = midline ? (pointCount===8&&!dynamicSeam ? new Set(seam8) : (pts._seam || new Set())) : new Set(); return pts; };
     if (pointCount === 8) {
       const aabbPts = tag([[min[0],min[1],min[2]],[max[0],min[1],min[2]],[max[0],max[1],min[2]],[min[0],max[1],min[2]],[min[0],min[1],max[2]],[max[0],min[1],max[2]],[max[0],max[1],max[2]],[min[0],max[1],max[2]]]);
-      const jitters = midline ? [0.06, 0.12, 0.20, 0.30] : [0.05, 0.10, 0.16, 0.24, 0.32];
+      const jitters = midline ? [0.12, 0.30] : [0.10, 0.24];
       starts = [aabbPts];
       for (const t of jitters) { starts.push(tag(aabbPts.map((p,i) => { const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)]; if (midline && HEX_SEAM.has(i)) out[0]=0; return out; }))); }
-      const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]],[axes[2],axes[0],axes[1]]];
+      const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]]];
       for (const axSet of axisSets) { let obb = obbStart(allCons, axSet); if (midline) obb = obb.map((p,i) => { const o=p.slice(); if (HEX_SEAM.has(i)) o[0]=0; return o; }); starts.push(tag(obb)); }
+      starts.push(tag(featureStart(),true));
     } else {
       const base = buildSeedPoints(allCons, axes, pointCount, midline, min, max);
       starts.push(base);
       const baseSeam = base._seam ? new Set(base._seam) : new Set();
       for (const t of [0.06, 0.12, 0.20, 0.30]) { const s = base.map((p,i) => { const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)]; if (midline && baseSeam.has(i)) out[0]=0; if (midline && out[0] < 0) out[0]=0; return out; }); s._seam = new Set(baseSeam); starts.push(s); }
-      for (const axSet of [[axes[1],axes[2],axes[0]],[axes[2],axes[0],axes[1]]]) { const s2 = buildSeedPoints(allCons, axSet, pointCount, midline, min, max); if (s2) starts.push(s2); }
+      for (const axSet of [[axes[1],axes[2],axes[0]]]) { const s2 = buildSeedPoints(allCons, axSet, pointCount, midline, min, max); if (s2) starts.push(s2); }
+      starts.push(featureStart());
     }
     const validStarts = [];
     for (const s of starts) {

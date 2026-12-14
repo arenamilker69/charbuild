@@ -124,18 +124,16 @@ const SkeletonFitFleshGeom = (() => {
   }
   function topoFor(pts, midline, fixedSeam) { return makeTopo(pts, midline, fixedSeam); }
   function maxViolation(pts, cons, tris) {
-    const T = tris || HEX_TRIS; const c = centroidOf(pts); let worst = 0;
-    for (let vi=0; vi<cons.length; vi++) {
-      const v=cons[vi];
-      for (let t=0; t<T.length; t++) {
-        const f=T[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
-        const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2]; const vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
-        let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if(len<1e-12) continue;
-        nx/=len; ny/=len; nz/=len; let dd=nx*a[0]+ny*a[1]+nz*a[2];
-        if (nx*c[0]+ny*c[1]+nz*c[2]-dd > 0){ nx=-nx; ny=-ny; nz=-nz; dd=-dd; }
-        const dist = nx*v[0]+ny*v[1]+nz*v[2]-dd; if (dist > worst) worst = dist;
-      }
+    const T = tris || HEX_TRIS, c = centroidOf(pts), planes=[]; let worst=0;
+    for(let t=0;t<T.length;t++){
+      const f=T[t],a=pts[f[0]],b=pts[f[1]],d=pts[f[2]];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
+      let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const len=Math.hypot(nx,ny,nz);if(len<1e-12)continue;
+      nx/=len;ny/=len;nz/=len;let dd=nx*a[0]+ny*a[1]+nz*a[2];
+      if(nx*c[0]+ny*c[1]+nz*c[2]-dd>0){nx=-nx;ny=-ny;nz=-nz;dd=-dd;}
+      planes.push([nx,ny,nz,dd]);
     }
+    for(let vi=0;vi<cons.length;vi++){const v=cons[vi];for(const p of planes){const dist=p[0]*v[0]+p[1]*v[1]+p[2]*v[2]-p[3];if(dist>worst)worst=dist;}}
     return worst;
   }
   function uniformExpand(pts, scale, midline, topo) {
@@ -194,12 +192,30 @@ const SkeletonFitFleshGeom = (() => {
     return out;
   }
   function projectExtent(cons, dir) { let mx = -Infinity; for (let i=0;i<cons.length;i++) { const v=cons[i]; const d=v[0]*dir[0]+v[1]*dir[1]+v[2]*dir[2]; if (d>mx) mx=d; } return mx; }
-  function buildSeedPoints(allCons, axes, pointCount, midline, min, max) {
-    if (pointCount === 8) return null;
+  function featureDirections(n, kind, phase, tilt) {
+    const phi = Number(phase) || 0, angle = Number.isFinite(tilt) ? tilt : 0.55, out = [];
+    if (kind === 'elongated') {
+      out.push([1,0,0],[-1,0,0]);
+      const pairs=Math.floor((n-2)/2), transverse=Math.sin(angle), axial=Math.cos(angle);
+      for(let i=0;i<pairs;i++){const a=phi+Math.PI*i/pairs,c=Math.cos(a),s=Math.sin(a);out.push([axial,transverse*c,transverse*s],[-axial,transverse*c,transverse*s]);}
+      while(out.length<n){const a=phi+out.length*2.399963229728653;out.push([0,Math.cos(a),Math.sin(a)]);}
+    } else if (kind === 'flat') {
+      out.push([0,0,1],[0,0,-1]);
+      const pairs=Math.floor((n-2)/2), planar=Math.cos(angle), vertical=Math.sin(angle);
+      for(let i=0;i<pairs;i++){const a=phi+Math.PI*i/pairs,c=Math.cos(a),s=Math.sin(a);out.push([planar*c,planar*s,vertical],[planar*c,planar*s,-vertical]);}
+      while(out.length<n){const a=phi+out.length*2.399963229728653;out.push([Math.cos(a),Math.sin(a),0]);}
+    } else {
+      const ca=Math.cos(phi),sa=Math.sin(phi);
+      for(const d of fibonacciSphere(n))out.push([d[0],d[1]*ca-d[2]*sa,d[1]*sa+d[2]*ca]);
+    }
+    return out.slice(0,n);
+  }
+  function buildSeedPoints(allCons, axes, pointCount, midline, min, max, directions = null) {
+    if (pointCount === 8 && !directions) return null;
     const c = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
     const ext = [Math.max(1e-4,(max[0]-min[0])/2), Math.max(1e-4,(max[1]-min[1])/2), Math.max(1e-4,(max[2]-min[2])/2)];
-    let dirs = fibonacciSphere(pointCount);
-    dirs = dirs.map(d => { let p=[0,0,0]; for (let k=0;k<3;k++){ p[0]+=axes[k][0]*d[k]*ext[k]; p[1]+=axes[k][1]*d[k]*ext[k]; p[2]+=axes[k][2]*d[k]*ext[k]; } const l=Math.hypot(p[0],p[1],p[2])||1; return [p[0]/l,p[1]/l,p[2]/l]; });
+    let dirs = directions || fibonacciSphere(pointCount);
+    dirs = dirs.map(d => { let p=[0,0,0]; for (let k=0;k<3;k++){ const scale=directions?1:ext[k]; p[0]+=axes[k][0]*d[k]*scale; p[1]+=axes[k][1]*d[k]*scale; p[2]+=axes[k][2]*d[k]*scale; } const l=Math.hypot(p[0],p[1],p[2])||1; return [p[0]/l,p[1]/l,p[2]/l]; });
     const pts = dirs.map(dir => { let e = projectExtent(allCons, dir); const dc = c[0]*dir[0]+c[1]*dir[1]+c[2]*dir[2]; const need = e - dc; const m = Math.max(need, 0.01) * 1.01 + 0.005; const out = [c[0]+dir[0]*m, c[1]+dir[1]*m, c[2]+dir[2]*m]; if (midline && out[0] < 0) out[0] = 0; return out; });
     if (midline) {
       const sorted = pts.map((p,i)=>({i,x:Math.abs(p[0])})).sort((a,b)=>a.x-b.x);
@@ -217,6 +233,6 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, buildSeedPoints };
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, featureDirections, projectExtent, buildSeedPoints };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitFleshGeom;
