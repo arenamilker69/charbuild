@@ -216,6 +216,36 @@ const SkeletonFitFleshGeom = (() => {
     }
     return out.slice(0,n);
   }
+  function triangularPrismStart(cons,axes){
+    if(cons.length<4)return null;
+    const axis=axes[0],u=axes[1],v=axes[2],samples=cons.map(p=>({t:p[0]*axis[0]+p[1]*axis[1]+p[2]*axis[2],x:p[0]*u[0]+p[1]*u[1]+p[2]*u[2],y:p[0]*v[0]+p[1]*v[1]+p[2]*v[2]}));
+    const step=Math.PI/12,count=24,wrap=a=>((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+    const evaluate=input=>{
+      const angles=input.map(wrap).sort((a,b)=>a-b),gaps=[angles[1]-angles[0],angles[2]-angles[1],2*Math.PI+angles[0]-angles[2]];
+      if(gaps.some(g=>g>=Math.PI-1e-6))return null;
+      const dirs=angles.map(a=>[Math.cos(a),Math.sin(a)]),support=dirs.map(n=>Math.max(...samples.map(p=>p.x*n[0]+p.y*n[1])));
+      const intersect=(i,j)=>{const x=dirs[i],y=dirs[j],d=x[0]*y[1]-x[1]*y[0];if(Math.abs(d)<1e-8)return null;return[(support[i]*y[1]-x[1]*support[j])/d,(x[0]*support[j]-support[i]*y[0])/d];};
+      const points=[intersect(0,1),intersect(1,2),intersect(2,0)];if(points.some(p=>!p))return null;
+      if(points.some(q=>dirs.some((n,i)=>q[0]*n[0]+q[1]*n[1]>support[i]+1e-7)))return null;
+      const area=Math.abs(points[0][0]*points[1][1]-points[0][1]*points[1][0]+points[1][0]*points[2][1]-points[1][1]*points[2][0]+points[2][0]*points[0][1]-points[2][1]*points[0][0])/2;
+      return {angles,points,area};
+    };
+    let best=null;
+    for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)for(let k=j+1;k<count;k++){
+      const test=evaluate([i*step,j*step,k*step]);if(test&&(!best||test.area<best.area))best=test;
+    }
+    for(let delta=step/2;delta>=step/16;delta/=2){
+      const center=best.angles.slice();let local=best;
+      for(const a of [-1,0,1])for(const b of [-1,0,1])for(const c of [-1,0,1]){const test=evaluate([center[0]+a*delta,center[1]+b*delta,center[2]+c*delta]);if(test&&test.area<local.area)local=test;}
+      best=local;
+    }
+    if(!best)return null;
+    const lo=Math.min(...samples.map(p=>p.t)),hi=Math.max(...samples.map(p=>p.t));
+    const bounds=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];for(const p of cons)for(let a=0;a<3;a++){bounds[a][0]=Math.min(bounds[a][0],p[a]);bounds[a][1]=Math.max(bounds[a][1],p[a]);}
+    const pad=Math.max(1e-6,Math.hypot(...bounds.map(b=>b[1]-b[0]))*1e-5),out=[];
+    for(const q of best.points)for(const t of [lo-pad,hi+pad])out.push([u[0]*q[0]+v[0]*q[1]+axis[0]*t,u[1]*q[0]+v[1]*q[1]+axis[1]*t,u[2]*q[0]+v[2]*q[1]+axis[2]*t]);
+    return out;
+  }
   function evenSeedPoints(cons,axes,pointCount,midline,min,max){
     let dirs=[];
     if(pointCount===6)dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
@@ -249,6 +279,6 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, featureDirections, projectExtent, evenSeedPoints, buildSeedPoints };
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, featureDirections, projectExtent, triangularPrismStart, evenSeedPoints, buildSeedPoints };
 })();
 if (typeof module !== 'undefined') module.exports = SkeletonFitFleshGeom;

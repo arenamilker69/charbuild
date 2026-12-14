@@ -3,7 +3,7 @@ const SkeletonFitFleshFit = (() => {
   const G = (typeof module !== 'undefined' && module.exports)
     ? require('./skeleton_fit_flesh_fit_geom.js')
     : (globalThis.SkeletonFitFleshGeom || {});
-  const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, featureDirections, evenSeedPoints, buildSeedPoints } = G;
+  const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, featureDirections, evenSeedPoints, triangularPrismStart, buildSeedPoints } = G;
 
   function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo) {
     const seam=midline&&(topo?topo.seam.has(idx):HEX_SEAM.has(idx));
@@ -178,7 +178,7 @@ const SkeletonFitFleshFit = (() => {
     const elongation=pcaExt[1]>1e-9?pcaExt[0]/pcaExt[1]:Infinity,flatness=pcaExt[2]>1e-9?pcaExt[1]/pcaExt[2]:Infinity;
     const featureFamily=elongation>1.8&&flatness<2.5?'elongated':flatness>1.8?'flat':'general';
     const featureStart=(phase=Math.PI/pointCount)=>buildSeedPoints(allCons,axes,pointCount,midline,min,max,featureDirections(pointCount,featureFamily,phase));
-    let starts = [];
+    let starts = [],prismStart=null;
     const seam8 = new Set([0,3,4,7]);
     const tag = (pts,dynamicSeam=false) => { pts._seam = midline ? (pointCount===8&&!dynamicSeam ? new Set(seam8) : (pts._seam || new Set())) : new Set(); return pts; };
     if (pointCount === 8) {
@@ -195,6 +195,7 @@ const SkeletonFitFleshFit = (() => {
       const baseSeam = base._seam ? new Set(base._seam) : new Set();
       for (const t of [0.06, 0.12, 0.20, 0.30]) { const s = base.map((p,i) => { const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)]; if (midline && baseSeam.has(i)) out[0]=0; if (midline && out[0] < 0) out[0]=0; return out; }); s._seam = new Set(baseSeam); starts.push(s); }
       starts.push(featureStart(0),featureStart(),evenSeedPoints(allCons,axes,pointCount,midline,min,max));
+      if(pointCount===6&&!midline&&featureFamily==='elongated'){prismStart=triangularPrismStart(allCons,axes);if(prismStart)starts.push(prismStart);}
     }
     const validStarts = [];
     for (const s of starts) {
@@ -204,7 +205,7 @@ const SkeletonFitFleshFit = (() => {
       if (!isDegenerate(pts, undefined, T2.tris) && maxViolation(pts, allCons, T2.tris) <= 1e-3) validStarts.push(pts);
       else { let hi=1, ok=false; for(let g=0;g<40;g++){ const cand=uniformExpand(pts,hi,midline,T2); const TT=topoFor(cand,midline); if(!isDegenerate(cand,undefined,TT.tris) && maxViolation(cand,allCons,TT.tris)<=1e-4){ validStarts.push(cand); ok=true; break; } hi*=1.5; if(hi>500) break; } if (!ok) validStarts.push(pts); }
     }
-    return { allCons, baseCons, minVol, starts: validStarts.length ? validStarts : starts, pointCount };
+    return { allCons, baseCons, minVol, starts: validStarts.length ? validStarts : starts, pointCount, prismStart };
   }
 
   function solveFrom(startPts, ctx) {
@@ -355,6 +356,12 @@ const SkeletonFitFleshFit = (() => {
     }
     return best;
   }
+  function preferPrism(best,ctx){
+    if(!ctx.prismStart)return best;
+    const pts=ctx.prismStart,T=topoFor(pts,false),vol=hexVolume(pts,T.tris);
+    const candidate={pts,vol,ok:T.affected.filter(f=>f.length).length===6&&!isDegenerate(pts,ctx.minVol,T.tris)&&maxViolation(pts,ctx.allCons,T.tris)<=1e-5};
+    return candidate.ok&&(!best||candidate.vol<=best.vol*1.25+1e-12)?candidate:best;
+  }
   function chooseCandidate(best,candidate){
     if(!candidate)return best;
     if(!best||(candidate.ok&&(!best.ok||candidate.vol<best.vol-1e-9))||(!best.ok&&candidate.vol<best.vol-1e-9))return candidate;
@@ -375,6 +382,7 @@ const SkeletonFitFleshFit = (() => {
     }
     if(!best)best={pts:ctx.starts[0]||[],vol:Infinity,ok:false};
     best=exploreCandidate(best,ctx);
+    best=preferPrism(best,ctx);
     return finalizeBest(best,midline,paddingPct);
   }
 
@@ -408,6 +416,7 @@ const SkeletonFitFleshFit = (() => {
       for(const result of explored)if(result?.best)best=chooseCandidate(best,result.best);
       if(best.vol>=before-1e-9)break;
     }
+    best=preferPrism(best,ctx);
     return finalizeBest(best,midline,paddingPct);
   }
 
