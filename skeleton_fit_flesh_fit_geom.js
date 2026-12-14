@@ -195,10 +195,16 @@ const SkeletonFitFleshGeom = (() => {
   function featureDirections(n, kind, phase, tilt) {
     const phi = Number(phase) || 0, angle = Number.isFinite(tilt) ? tilt : 0.55, out = [];
     if (kind === 'elongated') {
-      out.push([1,0,0],[-1,0,0]);
-      const pairs=Math.floor((n-2)/2), transverse=Math.sin(angle), axial=Math.cos(angle);
-      for(let i=0;i<pairs;i++){const a=phi+Math.PI*i/pairs,c=Math.cos(a),s=Math.sin(a);out.push([axial,transverse*c,transverse*s],[-axial,transverse*c,transverse*s]);}
-      while(out.length<n){const a=phi+out.length*2.399963229728653;out.push([0,Math.cos(a),Math.sin(a)]);}
+      const transverse=Math.sin(angle),axial=Math.cos(angle);
+      if(n>=6&&n%2===0){
+        const pairs=n/2;
+        for(let i=0;i<pairs;i++){const a=phi+2*Math.PI*i/pairs,c=Math.cos(a),s=Math.sin(a);out.push([axial,transverse*c,transverse*s],[-axial,transverse*c,transverse*s]);}
+      }else{
+        out.push([1,0,0],[-1,0,0]);
+        const pairs=Math.floor((n-2)/2);
+        for(let i=0;i<pairs;i++){const a=phi+Math.PI*i/pairs,c=Math.cos(a),s=Math.sin(a);out.push([axial,transverse*c,transverse*s],[-axial,transverse*c,transverse*s]);}
+        while(out.length<n){const a=phi+out.length*2.399963229728653;out.push([0,Math.cos(a),Math.sin(a)]);}
+      }
     } else if (kind === 'flat') {
       out.push([0,0,1],[0,0,-1]);
       const pairs=Math.floor((n-2)/2), planar=Math.cos(angle), vertical=Math.sin(angle);

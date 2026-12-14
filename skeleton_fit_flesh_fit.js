@@ -39,6 +39,30 @@ const SkeletonFitFleshFit = (() => {
     return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2])>1e-6;
   }
 
+  function reviveInactivePoints(pts, cons, midline) {
+    if(pts.length<5||pts.length>16||!cons.length)return false;
+    const axes=pcaAxes(cons),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const v of cons)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}
+    const scale=Math.max(1e-5,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])),margin=scale*0.008;
+    let changed=false;
+    for(let idx=0;idx<pts.length;idx++){
+      let T=topoFor(pts,midline);if(T.affected[idx]?.length)continue;
+      const center=centroidOf(pts),radial=pts[idx].map((x,k)=>x-center[k]);
+      const dirs=[radial,...axes,...axes.map(a=>a.map(x=>-x))];
+      let best=null,bestVol=Infinity;
+      for(const raw of dirs){let d=raw.slice();if(midline&&T.seam.has(idx))d[0]=0;const len=Math.hypot(...d);if(len<1e-9)continue;d=d.map(x=>x/len);
+        let support=-Infinity,sv=null;for(const v of cons){const q=v[0]*d[0]+v[1]*d[1]+v[2]*d[2];if(q>support){support=q;sv=v;}}
+        const cand=[sv[0]+d[0]*margin,sv[1]+d[1]*margin,sv[2]+d[2]*margin];
+        if(midline){if(T.seam.has(idx))cand[0]=0;else if(cand[0]<0)cand[0]=0;}
+        const old=pts[idx];pts[idx]=cand;const TT=topoFor(pts,midline),vol=hexVolume(pts,TT.tris);
+        const ok=TT.affected[idx]?.length>0&&!isDegenerate(pts,undefined,TT.tris)&&maxViolation(pts,cons,TT.tris)<=1e-4;pts[idx]=old;
+        if(ok&&vol<bestVol){best=cand;bestVol=vol;}
+      }
+      if(best){pts[idx]=best;changed=true;}
+    }
+    return changed;
+  }
+
   function repairContainment(pts, allCons, midline, locked, topo) {
     let T = topo || topoFor(pts, midline); let seam = T.seam; const margin = 1e-5;
     for (let pass = 0; pass < 40; pass++) {
@@ -128,7 +152,7 @@ const SkeletonFitFleshFit = (() => {
     const pcaExt=axes.map(axis=>{let lo=Infinity,hi=-Infinity;for(const v of allCons){const d=v[0]*axis[0]+v[1]*axis[1]+v[2]*axis[2];lo=Math.min(lo,d);hi=Math.max(hi,d);}return hi-lo;}).sort((a,b)=>b-a);
     const elongation=pcaExt[1]>1e-9?pcaExt[0]/pcaExt[1]:Infinity,flatness=pcaExt[2]>1e-9?pcaExt[1]/pcaExt[2]:Infinity;
     const featureFamily=elongation>1.8&&flatness<2.5?'elongated':flatness>1.8?'flat':'general';
-    const featureStart=()=>buildSeedPoints(allCons,axes,pointCount,midline,min,max,featureDirections(pointCount,featureFamily,Math.PI/pointCount));
+    const featureStart=(phase=Math.PI/pointCount)=>buildSeedPoints(allCons,axes,pointCount,midline,min,max,featureDirections(pointCount,featureFamily,phase));
     let starts = [];
     const seam8 = new Set([0,3,4,7]);
     const tag = (pts,dynamicSeam=false) => { pts._seam = midline ? (pointCount===8&&!dynamicSeam ? new Set(seam8) : (pts._seam || new Set())) : new Set(); return pts; };
@@ -137,16 +161,15 @@ const SkeletonFitFleshFit = (() => {
       const jitters = midline ? [0.12, 0.30] : [0.10, 0.24];
       starts = [aabbPts];
       for (const t of jitters) { starts.push(tag(aabbPts.map((p,i) => { const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)]; if (midline && HEX_SEAM.has(i)) out[0]=0; return out; }))); }
-      const axisSets = [[axes[0],axes[1],axes[2]],[axes[1],axes[2],axes[0]]];
-      for (const axSet of axisSets) { let obb = obbStart(allCons, axSet); if (midline) obb = obb.map((p,i) => { const o=p.slice(); if (HEX_SEAM.has(i)) o[0]=0; return o; }); starts.push(tag(obb)); }
-      starts.push(tag(featureStart(),true));
+      const obb = obbStart(allCons,[axes[0],axes[1],axes[2]]);
+      starts.push(tag(midline?obb.map((p,i)=>{const o=p.slice();if(HEX_SEAM.has(i))o[0]=0;return o;}):obb));
+      starts.push(tag(featureStart(0),true),tag(featureStart(),true));
     } else {
       const base = buildSeedPoints(allCons, axes, pointCount, midline, min, max);
       starts.push(base);
       const baseSeam = base._seam ? new Set(base._seam) : new Set();
       for (const t of [0.06, 0.12, 0.20, 0.30]) { const s = base.map((p,i) => { const out = [cMid[0]+(p[0]-cMid[0])*(1-t), cMid[1]+(p[1]-cMid[1])*(1-t), cMid[2]+(p[2]-cMid[2])*(1-t)]; if (midline && baseSeam.has(i)) out[0]=0; if (midline && out[0] < 0) out[0]=0; return out; }); s._seam = new Set(baseSeam); starts.push(s); }
-      for (const axSet of [[axes[1],axes[2],axes[0]]]) { const s2 = buildSeedPoints(allCons, axSet, pointCount, midline, min, max); if (s2) starts.push(s2); }
-      starts.push(featureStart());
+      starts.push(featureStart(0),featureStart());
     }
     const validStarts = [];
     for (const s of starts) {
@@ -169,12 +192,14 @@ const SkeletonFitFleshFit = (() => {
       for (let pass=0; pass<n; pass++) {
         let moved=false;
         for (const i of order) { const T=topoFor(target,midline); if (shrinkPoint(target,T.affected[i]||[],cset,i,midline,2,minVol,T)) moved=true; }
+        if(reviveInactivePoints(target,allCons,midline))moved=true;
         if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline, minVol)) moved=true; }
         if (!moved) break;
       }
     };
     const pts = clonePts(startPts); let cons = baseCons.slice();
     if (midline) { const Tm=topoFor(pts, midline); for (const i of Tm.seam) pts[i][0]=0; }
+    reviveInactivePoints(pts,allCons,midline);
     const shrinkAll = (n, jp) => { runPass(pts, cons, n, jp); uniformShrinkToFit(pts, cons, midline, minVol, topoFor(pts,midline)); runPass(pts, cons, Math.max(2, n-2), jp); };
     shrinkAll(10, true); repairContainment(pts, allCons, midline);
     for (let round=0; round<3; round++) {
@@ -277,6 +302,30 @@ const SkeletonFitFleshFit = (() => {
     });
   }
 
+  function makeExplorationStarts(candidate,ctx){
+    if(!candidate?.pts?.length||candidate.pts.length<5||candidate.pts.length>16)return[];
+    const axis=pcaAxes(ctx.allCons)[0],boneProj=ctx.allCons.map(p=>p[0]*axis[0]+p[1]*axis[1]+p[2]*axis[2]);
+    const span=Math.max(...boneProj)-Math.min(...boneProj);if(span<1e-8)return[];
+    const pointProj=candidate.pts.map(p=>p[0]*axis[0]+p[1]*axis[1]+p[2]*axis[2]);
+    const starts=[];
+    for(const side of [-1,1]){
+      let idx=0;for(let i=1;i<pointProj.length;i++)if(side*pointProj[i]>side*pointProj[idx])idx=i;
+      const pts=clonePts(candidate.pts),p=pts[idx],step=span*0.30;
+      for(let k=0;k<3;k++)p[k]-=side*axis[k]*step;
+      const seam=pts._seam&&pts._seam.has(idx);if(ctx.midline&&seam)p[0]=0;else if(ctx.midline&&p[0]<0)p[0]=0;
+      starts.push(pts);
+    }
+    return starts;
+  }
+  function exploreCandidate(best,ctx){
+    if(!best)return best;
+    for(let round=0;round<3;round++){
+      const before=best.vol;
+      for(const start of makeExplorationStarts(best,ctx))best=chooseCandidate(best,solveFrom(start,ctx));
+      if(best.vol>=before-1e-9)break;
+    }
+    return best;
+  }
   function chooseCandidate(best,candidate){
     if(!candidate)return best;
     if(!best||(candidate.ok&&(!best.ok||candidate.vol<best.vol-1e-9))||(!best.ok&&candidate.vol<best.vol-1e-9))return candidate;
@@ -296,6 +345,7 @@ const SkeletonFitFleshFit = (() => {
       best=nBest&&nBest.ok&&nBest.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?nBest:fallback;
     }
     if(!best)best={pts:ctx.starts[0]||[],vol:Infinity,ok:false};
+    best=exploreCandidate(best,ctx);
     return finalizeBest(best,midline,paddingPct);
   }
 
@@ -303,7 +353,7 @@ const SkeletonFitFleshFit = (() => {
     const wt=(()=>{try{return require('worker_threads');}catch(e){return null;}})();
     const os=(()=>{try{return require('os');}catch(e){return null;}})();
     if(!wt||!os||!wt.isMainThread)return fitHex(boneVerts,midline,paddingPct,pointCount);
-    const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc),starts=ctx.starts;
+    const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc),starts=ctx.starts;ctx.midline=midline;
     const baselinePromise=pc>8?fitHexParallel(boneVerts,midline,0,8).then(base=>({base}),error=>({error})):null;
     const cores=Math.max(1,Math.min(starts.length,(os.cpus().length||2))),chunks=Array.from({length:cores},()=>[]);
     starts.forEach((start,i)=>chunks[i%cores].push(start));
@@ -323,6 +373,12 @@ const SkeletonFitFleshFit = (() => {
       best=nBest&&nBest.ok&&nBest.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?nBest:fallback;
     }
     if(!best)return fitHex(boneVerts,midline,paddingPct,pc);
+    for(let round=0;round<3;round++){
+      const before=best.vol,trials=makeExplorationStarts(best,ctx);
+      const explored=await Promise.all(trials.map(start=>runChunk([start])));
+      for(const result of explored)if(result?.best)best=chooseCandidate(best,result.best);
+      if(best.vol>=before-1e-9)break;
+    }
     return finalizeBest(best,midline,paddingPct);
   }
 
