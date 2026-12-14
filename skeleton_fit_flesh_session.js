@@ -19,6 +19,7 @@ const SkeletonFitFleshSession = (() => {
     };
     session.setStores = stores => {
       session.stores = stores;
+      ui?.resetHistory();
       ui?.sync();
     };
     session.load = async () => {};

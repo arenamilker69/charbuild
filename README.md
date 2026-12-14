@@ -48,7 +48,10 @@ goes on the bone the view currently has selected. With a point selected, a new p
 exactly on that selected point.
 **Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It places N points around the bone and shrinks the convex hull point-by-point to a tight fit that still contains the bone, then expands it by the chosen %. More points can fit complex bones more tightly. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
 The **Opacity** slider above the point list fades the flesh from solid to
-invisible so you can see the bones underneath; it is a view setting and is not
+invisible so you can see the bones underneath; **Show point handles** hides only
+the bulky markers, leaving surfaces and connections visible. Drag in the view
+to box-select points. `Z` undoes point edits, `Shift+Z` redoes, `Delete` removes
+the selection, and `C` toggles connections. These view/editor settings are not
 saved with the scene. A point
 is stored **relative to that bone**: `0 0 0` is the middle of the bone and `1` is
 its surface, so the point keeps its place on the bone at any body size. It follows
