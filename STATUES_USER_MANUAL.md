@@ -130,12 +130,12 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    selected. If a point is already selected, the new point starts exactly on it.
    The **Opacity** slider fades the flesh so you can check the bones under it.
 4. **Auto-shape** (in the same panel) makes a quick volume around the active
-   bone: choose **Irregular hexahedron**, set **Flesh %** (how much to expand
-   the fitted shape, 10% default), then click **Add shape**. It places 8
-   points around the bone and shrinks the hexahedron point-by-point until it
-   tightly fits the bone (without the bone poking through), then expands it
-   by the chosen %. Midline bones (head/spine/sternum) get a half-shape that
-   mirrors cleanly.
+   bone: set **Points** (minimum 4, default 8), set **Flesh %** (how much to
+   expand the fitted shape, 10% default), then click **Add shape**. It fits a
+   convex polyhedron with that many points around the bone and shrinks its
+   points one at a time while keeping the bone inside, then expands it by the
+   chosen %. Midline bones (head/spine/sternum) get a half-shape that mirrors
+   cleanly.
 5. Points are mirrored automatically and there is no switch or extra entry. The
    left and right of a bone are one flesh bone: the panel shows `Humerus`, not
    `Humerus L` and `Humerus R`, so there is never a side to pick. Each

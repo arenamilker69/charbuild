@@ -6,41 +6,37 @@ const SkeletonFitFleshFit = (() => {
   const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, buildSeedPoints } = G;
 
   function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo) {
-    const seam = midline && (topo ? topo.seam.has(idx) : HEX_SEAM.has(idx));
-    const tris = topo ? topo.tris : HEX_TRIS;
-    const startPt = pts[idx].slice();
-    let bestPt = startPt.slice();
-    let bestVol = hexVolume(pts, tris);
-    for (let pass = 0; pass < passes; pass++) {
-      const c = centroidOf(pts); const p = pts[idx];
-      const toC = [c[0]-p[0], c[1]-p[1], c[2]-p[2]];
-      const step = Math.hypot(toC[0],toC[1],toC[2]) || 0.01;
-      const dirs = [];
-      dirs.push(toC);
-      dirs.push(cornerInward(pts, idx, topo ? topo.tris : null, topo ? topo.affected[idx] : null));
-      const adj = new Set();
-      if (topo && topo.adjacency) { for (const j of topo.adjacency[idx]) adj.add(j); }
-      else { for (const q of HEX_QUADS) { const pos = q.indexOf(idx); if (pos === -1) continue; adj.add(q[(pos+1)%4]); adj.add(q[(pos+3)%4]); } }
-      for (const j of adj) dirs.push([pts[j][0]-p[0], pts[j][1]-p[1], pts[j][2]-p[2]]);
-      for (let j=0;j<pts.length;j++) if (j!==idx && !adj.has(j)) dirs.push([pts[j][0]-p[0], pts[j][1]-p[1], pts[j][2]-p[2]]);
-      for (let ax=0; ax<3; ax++) { if (seam && ax === 0) continue; const d1=[0,0,0]; d1[ax]=step; dirs.push(d1); const d2=[0,0,0]; d2[ax]=-step; dirs.push(d2); }
-      let moved = false;
-      for (const dir of dirs) {
-        let d = dir.slice(); if (seam) d[0] = 0;
-        const dl = Math.hypot(d[0],d[1],d[2]); if (dl < 1e-9) continue;
-        d = [d[0]/dl*step, d[1]/dl*step, d[2]/dl*step];
-        const test = [p[0]+d[0]*0.01, p[1]+d[1]*0.01, p[2]+d[2]*0.01]; if (seam) test[0]=0; else if (midline && test[0] < 0) test[0]=0;
-        if (!containsAll(pts,affected,cons,idx,test,tris)) continue;
-        let lo2=0, hi2=4;
-        for (let it=0; it<12; it++) { const mid=(lo2+hi2)/2; const cand=[p[0]+d[0]*mid, p[1]+d[1]*mid, p[2]+d[2]*mid]; if (seam) cand[0]=0; else if (midline && cand[0] < 0) cand[0]=0; if (containsAll(pts,affected,cons,idx,cand,tris)) lo2=mid; else hi2=mid; }
-        const cand=[p[0]+d[0]*lo2, p[1]+d[1]*lo2, p[2]+d[2]*lo2]; if (seam) cand[0]=0; else if (midline && cand[0] < 0) cand[0]=0;
-        pts[idx]=cand; const vol = hexVolume(pts, tris); const deg = isDegenerate(pts, minVol, tris); pts[idx]=p;
-        if (!deg && vol < bestVol - 1e-12) { bestVol = vol; bestPt = cand; moved = true; }
+    const seam=midline&&(topo?topo.seam.has(idx):HEX_SEAM.has(idx));
+    const tris=topo?topo.tris:HEX_TRIS,p=pts[idx],startPt=p.slice();
+    let bestPt=p.slice(),bestVol=hexVolume(pts,tris);
+    const acceptFresh=candidate=>{
+      const saved=pts[idx];pts[idx]=candidate.slice();const T=topoFor(pts,midline);
+      const valid=!isDegenerate(pts,minVol,T.tris)&&maxViolation(pts,cons,T.tris)<=1e-5;
+      const vol=valid?hexVolume(pts,T.tris):Infinity;pts[idx]=saved;
+      return {valid,vol};
+    };
+    for(let pass=0;pass<passes;pass++){
+      const c=centroidOf(pts),cur=pts[idx],toC=[c[0]-cur[0],c[1]-cur[1],c[2]-cur[2]],step=Math.hypot(...toC)||0.01;
+      const dirs=[toC,cornerInward(pts,idx,tris,topo?topo.affected[idx]:null)],adj=new Set();
+      if(topo&&topo.adjacency)for(const j of topo.adjacency[idx])adj.add(j);
+      else for(const q of HEX_QUADS){const pos=q.indexOf(idx);if(pos!==-1){adj.add(q[(pos+1)%4]);adj.add(q[(pos+3)%4]);}}
+      for(const j of adj)dirs.push([pts[j][0]-cur[0],pts[j][1]-cur[1],pts[j][2]-cur[2]]);
+      for(let ax=0;ax<3;ax++){if(seam&&ax===0)continue;const d=[0,0,0];d[ax]=step;dirs.push(d);const e=[0,0,0];e[ax]=-step;dirs.push(e);}
+      let moved=false;
+      for(const raw of dirs){let d=raw.slice();if(seam)d[0]=0;const dl=Math.hypot(...d);if(dl<1e-9)continue;d=d.map(v=>v/dl*step);
+        const testAt=t=>{const cand=[cur[0]+d[0]*t,cur[1]+d[1]*t,cur[2]+d[2]*t];if(seam)cand[0]=0;else if(midline&&cand[0]<0)cand[0]=0;return cand;};
+        if(!containsAll(pts,affected,cons,idx,testAt(0.01),tris))continue;
+        let lo=0,hi=4;for(let it=0;it<12;it++){const mid=(lo+hi)/2;if(containsAll(pts,affected,cons,idx,testAt(mid),tris))lo=mid;else hi=mid;}
+        if(lo<1e-5)continue;
+        let cand=testAt(lo),fresh=acceptFresh(cand);
+        if(!fresh.valid){let validLo=0,badHi=lo;for(let it=0;it<7;it++){const mid=(validLo+badHi)/2;const q=testAt(mid),r=acceptFresh(q);if(r.valid){validLo=mid;fresh=r;cand=q;}else badHi=mid;}if(validLo<1e-5)continue;}
+        if(fresh.valid&&fresh.vol<bestVol-1e-12){bestVol=fresh.vol;bestPt=cand.slice();moved=true;}
       }
-      pts[idx] = bestPt; if (!moved) break;
+      pts[idx]=bestPt;
+      if(!moved)break;
     }
-    pts[idx] = bestPt;
-    return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2]) > 1e-6;
+    pts[idx]=bestPt;
+    return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2])>1e-6;
   }
 
   function repairContainment(pts, allCons, midline, locked, topo) {
@@ -126,7 +122,7 @@ const SkeletonFitFleshFit = (() => {
     for (let i=0;i<3;i++) if (max[i]-min[i]<1e-4){ min[i]-=0.01; max[i]+=0.01; }
     if (midline) min[0] = 0;
     const aabbVol = Math.max(1e-12, (max[0]-min[0])*(max[1]-min[1])*(max[2]-min[2]));
-    const minVol = aabbVol * (pointCount === 8 ? 0.10 : 0.01);
+    const minVol = aabbVol * 1e-9;
     const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
     const axes = pcaAxes(allCons);
     let starts = [];
@@ -165,8 +161,8 @@ const SkeletonFitFleshFit = (() => {
     order.sort((a,b)=>{ const da=(startPts[a][0]-c0[0])**2+(startPts[a][1]-c0[1])**2+(startPts[a][2]-c0[2])**2; const db=(startPts[b][0]-c0[0])**2+(startPts[b][1]-c0[1])**2+(startPts[b][2]-c0[2])**2; return db-da; });
     const runPass = (target, cset, n, jp) => {
       for (let pass=0; pass<n; pass++) {
-        let moved=false; const T = topoFor(target, midline);
-        for (const i of order) { if (shrinkPoint(target, T.affected[i] || [], cset, i, midline, 2, minVol, T)) moved=true; }
+        let moved=false;
+        for (const i of order) { const T=topoFor(target,midline); if (shrinkPoint(target,T.affected[i]||[],cset,i,midline,2,minVol,T)) moved=true; }
         if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline, minVol)) moved=true; }
         if (!moved) break;
       }
@@ -227,6 +223,44 @@ const SkeletonFitFleshFit = (() => {
   }
 
   function clonePts(pts) { const out = pts.map(p=>p.slice()); if (pts._seam) out._seam = new Set(pts._seam); return out; }
+  function extendBaselinePoints(points, count, midline, cons) {
+    const pts=points.map(p=>p.slice());
+    if(midline) pts._seam=new Set(HEX_SEAM);
+    else pts._seam=new Set();
+    const bounds=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];
+    for(const p of pts)for(let k=0;k<3;k++){bounds[k][0]=Math.min(bounds[k][0],p[k]);bounds[k][1]=Math.max(bounds[k][1],p[k]);}
+    const scale=Math.max(1e-6,...bounds.map(b=>b[1]-b[0]));
+    while(pts.length<count){
+      const T=topoFor(pts,midline),center=centroidOf(pts);
+      const faces=T.tris.map(f=>{
+        const a=pts[f[0]],b=pts[f[1]],c=pts[f[2]];
+        const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+        let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+        const area=Math.hypot(...n);if(area<1e-12)return null;n=n.map(x=>x/area);
+        if((pts[f[0]][0]-center[0])*n[0]+(pts[f[0]][1]-center[1])*n[1]+(pts[f[0]][2]-center[2])*n[2]<0)n=n.map(x=>-x);
+        const seam=midline&&f.every(i=>pts._seam.has(i));
+        return {f,n,area,seam};
+      }).filter(Boolean).sort((a,b)=>b.area-a.area);
+      let added=false;
+      for(const face of faces){
+        if(face.seam)continue;
+        const f=face.f,a=pts[f[0]],b=pts[f[1]],c=pts[f[2]];
+        const base=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3];
+        for(const factor of [1e-4,3e-4,1e-3]){
+          const eps=scale*factor,cand=[base[0]+face.n[0]*eps,base[1]+face.n[1]*eps,base[2]+face.n[2]*eps];
+          if(midline&&cand[0]<1e-7)continue;
+          const test=pts.map(p=>p.slice());test.push(cand);test._seam=new Set(pts._seam);
+          const TT=topoFor(test,midline);
+          if(isDegenerate(test,undefined,TT.tris)||maxViolation(test,cons,TT.tris)>1e-5)continue;
+          pts.push(cand);added=true;break;
+        }
+        if(added)break;
+      }
+      if(!added)throw new Error('Could not extend the fitted hull with another stable point.');
+    }
+    return pts;
+  }
+
   function finalizeBest(best, midline, paddingPct) {
     const pts = best.pts; const c = centroidOf(pts); const s = 1 + (Number(paddingPct)||0)/100; const T = topoFor(pts, midline);
     return pts.map((p,i) => {
@@ -237,29 +271,53 @@ const SkeletonFitFleshFit = (() => {
     });
   }
 
+  function chooseCandidate(best,candidate){
+    if(!candidate)return best;
+    if(!best||(candidate.ok&&(!best.ok||candidate.vol<best.vol-1e-9))||(!best.ok&&candidate.vol<best.vol-1e-9))return candidate;
+    return best;
+  }
+  function solveStarts(ctx,starts){
+    let best=null;for(const start of starts){best=chooseCandidate(best,solveFrom(start,ctx));}return best;
+  }
   function fitHex(boneVerts, midline, paddingPct, pointCount) {
-    const ctx = buildCtx(boneVerts, midline, pointCount); ctx.midline = midline;
-    let best = null;
-    for (const s of ctx.starts) { const cand = solveFrom(s, ctx); if (!best || (cand.ok && (!best.ok || cand.vol < best.vol - 1e-9)) || (!best.ok && cand.vol < best.vol - 1e-9)) best = cand; }
-    if (!best) best = { pts: ctx.starts[0] || [], vol: Infinity, ok: false };
-    return finalizeBest(best, midline, paddingPct);
+    const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc);ctx.midline=midline;
+    let best=solveStarts(ctx,ctx.starts);
+    if(pc>8){
+      const base=fitHex(boneVerts,midline,0,8),baseTopo=topoFor(base,midline),baseVol=hexVolume(base,baseTopo.tris);
+      const fallbackPts=extendBaselinePoints(base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);
+      const fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};
+      let nBest=chooseCandidate(best,solveFrom(fallbackPts,ctx));
+      best=nBest&&nBest.ok&&nBest.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?nBest:fallback;
+    }
+    if(!best)best={pts:ctx.starts[0]||[],vol:Infinity,ok:false};
+    return finalizeBest(best,midline,paddingPct);
   }
 
   async function fitHexParallel(boneVerts, midline, paddingPct, pointCount) {
-    const wt = (() => { try { return require('worker_threads'); } catch (e) { return null; } })();
-    const os = (() => { try { return require('os'); } catch (e) { return null; } })();
-    if (!wt || !os || !wt.isMainThread) return fitHex(boneVerts, midline, paddingPct, pointCount);
-    const ctx = buildCtx(boneVerts, midline, pointCount); const starts = ctx.starts;
-    const cores = Math.max(1, Math.min(starts.length, (os.cpus().length || 2)));
-    const chunks = Array.from({length: cores}, () => []); starts.forEach((s, i) => chunks[i % cores].push(s));
-    const runChunk = (chunk) => new Promise((resolve, reject) => {
-      const worker = new wt.Worker(__filename, { workerData: { mode: 'solveStarts', boneVerts, midline, starts: chunk, pointCount: normalizePointCount(pointCount) } });
-      let out = null; worker.on('message', (msg) => { out = msg; }); worker.on('error', reject); worker.on('exit', (code) => { if (code !== 0) reject(new Error('worker exit ' + code)); else resolve(out); });
+    const wt=(()=>{try{return require('worker_threads');}catch(e){return null;}})();
+    const os=(()=>{try{return require('os');}catch(e){return null;}})();
+    if(!wt||!os||!wt.isMainThread)return fitHex(boneVerts,midline,paddingPct,pointCount);
+    const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc),starts=ctx.starts;
+    const baselinePromise=pc>8?fitHexParallel(boneVerts,midline,0,8).then(base=>({base}),error=>({error})):null;
+    const cores=Math.max(1,Math.min(starts.length,(os.cpus().length||2))),chunks=Array.from({length:cores},()=>[]);
+    starts.forEach((start,i)=>chunks[i%cores].push(start));
+    const runChunk=chunk=>new Promise((resolve,reject)=>{
+      const worker=new wt.Worker(__filename,{workerData:{mode:'solveStarts',boneVerts,midline,starts:chunk,pointCount:pc}});
+      let out=null;worker.on('message',msg=>{out=msg;});worker.on('error',reject);
+      worker.on('exit',code=>{if(code!==0)reject(new Error('worker exit '+code));else resolve(out);});
     });
-    const results = await Promise.all(chunks.map(runChunk));
-    let best = null; for (const r of results) { if (!r || !r.best) continue; if (!best || (r.best.ok && (!best.ok || r.best.vol < best.vol - 1e-9)) || (!best.ok && r.best.vol < best.vol - 1e-9)) best = r.best; }
-    if (!best) return fitHex(boneVerts, midline, paddingPct, pointCount);
-    return finalizeBest(best, midline, paddingPct);
+    const results=await Promise.all(chunks.map(runChunk));let best=null;
+    for(const result of results)if(result&&result.best)best=chooseCandidate(best,result.best);
+    if(pc>8){
+      const baseline=await baselinePromise;if(baseline.error)throw baseline.error;
+      const baseTopo=topoFor(baseline.base,midline),baseVol=hexVolume(baseline.base,baseTopo.tris);
+      const fallbackPts=extendBaselinePoints(baseline.base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);
+      const fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};
+      const nBest=chooseCandidate(best,solveFrom(fallbackPts,ctx));
+      best=nBest&&nBest.ok&&nBest.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?nBest:fallback;
+    }
+    if(!best)return fitHex(boneVerts,midline,paddingPct,pc);
+    return finalizeBest(best,midline,paddingPct);
   }
 
   const api = { fitHex, fitHexParallel, HEX_SEAM, normalizePointCount };
@@ -270,7 +328,7 @@ const SkeletonFitFleshFit = (() => {
       if (wt && !wt.isMainThread && wt.workerData && wt.workerData.mode === 'solveStarts') {
         const { boneVerts, midline, starts, pointCount } = wt.workerData;
         const ctx = buildCtx(boneVerts, midline, pointCount); ctx.midline = midline;
-        let best = null; for (const s of starts) { const cand = solveFrom(s, ctx); if (!best || (cand.ok && (!best.ok || cand.vol < best.vol - 1e-9)) || (!best.ok && cand.vol < best.vol - 1e-9)) best = cand; }
+        let best = null; for (const s of starts) best = chooseCandidate(best, solveFrom(s, ctx));
         wt.parentPort.postMessage({ best });
       }
     } catch (e) { /* browser/no worker_threads */ }

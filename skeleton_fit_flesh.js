@@ -5,7 +5,7 @@
 // follow the bone (offset, joint chain, world transform) and scale with it.
 const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
-  const MAX_POINTS = 500;
+  const MAX_POINTS = Number.MAX_SAFE_INTEGER;
   // offsets are fractions of the bone's box, so -1..1 is the box surface
   const LIMIT = 50;
   const SKIN = [0.93, 0.63, 0.55];

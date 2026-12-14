@@ -101,16 +101,6 @@ const SkeletonFitFleshUI = (() => {
       const auto = el('div', 'flesh-auto');
       auto.append(el('div', 'flesh-auto-title', 'Auto-shape around bone'));
       const autoRow = el('div', 'flesh-auto-row');
-      const shapeWrap = el('div');
-      shapeWrap.append(el('label', '', 'Shape'));
-      const shapeSelect = el('select');
-      shapeSelect.id = 'fleshShape';
-      for (const [id, spec] of Object.entries(SkeletonFitFlesh.SHAPES || {})) {
-        const opt = el('option', '', spec.label);
-        opt.value = id;
-        shapeSelect.append(opt);
-      }
-      shapeWrap.append(shapeSelect);
       const padWrap = el('div');
       padWrap.append(el('label', '', 'Flesh %'));
       const padInput = el('input');
@@ -135,7 +125,7 @@ const SkeletonFitFleshUI = (() => {
       addShapeBtn.id = 'fleshAddShape';
       addShapeBtn.title = 'Auto-create flesh points around the selected bone (or all selected bones)';
       addShapeBtn.addEventListener('click', addAutoShape);
-      autoRow.append(shapeWrap, padWrap, ptsWrap, addShapeBtn);
+      autoRow.append(padWrap, ptsWrap, addShapeBtn);
       auto.append(autoRow);
       const io = el('div', 'flesh-io');
       const saveBtn = el('button', '', 'Save flesh JSON');
@@ -219,7 +209,7 @@ const SkeletonFitFleshUI = (() => {
         overlay, bone, list, msg, tabs, hint, fade: fadeInput, fadeText,
         button: id => widget(id),
         input: axis => boxes[axis],
-        shape: shapeSelect, pad: padInput, pts: ptsInput, addShape: addShapeBtn
+        pad: padInput, pts: ptsInput, addShape: addShapeBtn
       };
     }
 
@@ -373,7 +363,6 @@ const SkeletonFitFleshUI = (() => {
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
       const anchor = active();
-      const shape = nodes?.shape?.value || 'hexahedron';
       const pad = Number(nodes?.pad?.value);
       const pointCountRaw = Number(nodes?.pts?.value);
       const pointCount = Number.isFinite(pointCountRaw) ? Math.max(4, Math.floor(pointCountRaw)) : 8;
@@ -413,7 +402,7 @@ const SkeletonFitFleshUI = (() => {
             : 'Fitting shape… (uses server multi-core when available)', '');
           await new Promise(r => setTimeout(r, 20));
           try {
-            const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, shape, Number.isFinite(pad) ? pad : 10, pointCount);
+            const ids = await SkeletonFitFlesh.addShapeAsync(st, b, bone, 'polyhedron', Number.isFinite(pad) ? pad : 10, pointCount);
             allIds.push(...ids);
             onChange(); render();
           } catch (err) {
@@ -423,8 +412,7 @@ const SkeletonFitFleshUI = (() => {
         if (allIds.length) {
           const lastCount = Math.max(4, pointCount);
           setSelection(allIds.slice(-lastCount));
-          const spec = (SkeletonFitFlesh.SHAPES || {})[shape];
-          const label = spec?.label || 'shape';
+          const label = 'convex polyhedron';
           if (total === 1) {
             setMessage(`Added ${label} (${allIds.length} points) on ${SkeletonFitFlesh.fleshBoneLabel(bones[0])}.`, 'ok');
           } else {
@@ -501,7 +489,7 @@ const SkeletonFitFleshUI = (() => {
         nodes.bone.textContent = 'No body — spawn a skeleton to add flesh.';
         nodes.list.textContent = 'Flesh belongs to a body.';
         for (const id of ids) nodes.button(id).disabled = true;
-        if (nodes.addShape) { nodes.addShape.disabled = true; nodes.shape.disabled = true; nodes.pad.disabled = true; }
+        if (nodes.addShape) { nodes.addShape.disabled = true; nodes.pad.disabled = true; nodes.pts.disabled = true; }
         return;
       }
       const boneNames = b.meshes.map(mesh => mesh.name);
@@ -559,7 +547,7 @@ const SkeletonFitFleshUI = (() => {
       nodes.button('fleshDisconnect').disabled = !canEdit || count < 2;
       nodes.button('fleshDelete').disabled = !canEdit || count < 1;
       nodes.button('fleshClear').disabled = !canEdit || !(s?.points.length);
-      if (nodes.addShape) { nodes.addShape.disabled = !canEdit; nodes.shape.disabled = !canEdit; nodes.pad.disabled = !canEdit; }
+      if (nodes.addShape) { nodes.addShape.disabled = !canEdit; nodes.pad.disabled = !canEdit; nodes.pts.disabled = !canEdit; }
       if (!message) setMessage(`${count} selected${ready} · ${SkeletonFitFlesh.summary(s || SkeletonFitFlesh.emptyStore())}`);
       else setMessage(message);
     }

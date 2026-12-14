@@ -63,68 +63,55 @@ const SkeletonFitFleshGeom = (() => {
     pts[idx]=old; return ok;
   }
   function buildHullTopo(pts) {
-    const n = pts.length; const raw = []; const eps = 1e-7;
-    for (let i=0;i<n;i++) for (let j=i+1;j<n;j++) for (let k=j+1;k<n;k++) {
-      const a=pts[i], b=pts[j], c=pts[k];
-      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2]; const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
-      let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if (len < 1e-9) continue;
-      nx/=len; ny/=len; nz/=len; const d=nx*a[0]+ny*a[1]+nz*a[2];
-      let pos=false, neg=false;
-      for (let m=0;m<n;m++) { if (m===i||m===j||m===k) continue; const dist=nx*pts[m][0]+ny*pts[m][1]+nz*pts[m][2]-d; if (dist>eps) pos=true; else if (dist<-eps) neg=true; if (pos&&neg) break; }
-      if (pos&&neg) continue;
-      let tri=[i,j,k], nn=[nx,ny,nz], dd=d;
-      if (neg) { tri=[i,k,j]; nn=[-nx,-ny,-nz]; dd=-d; }
-      raw.push({tri, n:nn, d:dd});
-    }
-    // merge coplanar faces
-    const planes = [];
-    const planeKey = (n,d) => {
-      const s = d < 0 ? -1 : 1;
-      return `${(n[0]*s).toFixed(5)},${(n[1]*s).toFixed(5)},${(n[2]*s).toFixed(5)},${(d*s).toFixed(5)}`;
+    const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const n=pts.length,affected=Array.from({length:n},()=>[]),adj=Array.from({length:n},()=>new Set());
+    if(n<4)return{tris:[],edges:[],affected,adjacency:adj.map(s=>Array.from(s)),faces:[]};
+    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const p of pts)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}
+    const scale=Math.max(1e-9,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]));
+    const eps=Math.max(1e-10,scale*1e-8),areaEps=scale*scale*1e-12;
+    let i0=0;for(let i=1;i<n;i++)if(pts[i][0]<pts[i0][0])i0=i;
+    let i1=-1,best=-1;for(let i=0;i<n;i++){const d=dot(sub(pts[i],pts[i0]),sub(pts[i],pts[i0]));if(d>best){best=d;i1=i;}}
+    if(best<=eps*eps)return{tris:[],edges:[],affected,adjacency:adj.map(s=>Array.from(s)),faces:[]};
+    let i2=-1;best=-1;const line=sub(pts[i1],pts[i0]),lineLen=Math.hypot(...line);
+    for(let i=0;i<n;i++){const cr=cross(line,sub(pts[i],pts[i0]));const d=Math.hypot(...cr)/lineLen;if(d>best){best=d;i2=i;}}
+    if(best<=eps)return{tris:[],edges:[],affected,adjacency:adj.map(s=>Array.from(s)),faces:[]};
+    const baseN=cross(sub(pts[i1],pts[i0]),sub(pts[i2],pts[i0])),baseLen=Math.hypot(...baseN);let i3=-1;best=-1;
+    for(let i=0;i<n;i++){const d=Math.abs(dot(baseN,sub(pts[i],pts[i0])))/baseLen;if(d>best){best=d;i3=i;}}
+    if(best<=eps)return{tris:[],edges:[],affected,adjacency:adj.map(s=>Array.from(s)),faces:[]};
+    const inside=[0,1,2].map(k=>(pts[i0][k]+pts[i1][k]+pts[i2][k]+pts[i3][k])/4);
+    const makeFace=(a,b,c)=>{
+      let nn=cross(sub(pts[b],pts[a]),sub(pts[c],pts[a])),len=Math.hypot(...nn);if(len<=areaEps)return null;
+      nn=nn.map(x=>x/len);if(dot(nn,sub(inside,pts[a]))>0){const t=b;b=c;c=t;nn=nn.map(x=>-x);}
+      return{a,b,c,n:nn,d:dot(nn,pts[a])};
     };
-    for (const f of raw) {
-      const key = planeKey(f.n, f.d);
-      let pl = planes.find(p => p.key === key);
-      if (!pl) { pl = {key, n:f.n, d:f.d, pts:new Set()}; planes.push(pl); }
-      pl.pts.add(f.tri[0]); pl.pts.add(f.tri[1]); pl.pts.add(f.tri[2]);
-    }
-    const tris = [];
-    for (const pl of planes) {
-      const ids = Array.from(pl.pts);
-      if (ids.length < 3) continue;
-      if (ids.length === 3) { tris.push(ids); continue; }
-      // fan triangulate around centroid-projected order
-      const c=[0,0,0]; for(const id of ids){ c[0]+=pts[id][0]; c[1]+=pts[id][1]; c[2]+=pts[id][2]; } c[0]/=ids.length; c[1]/=ids.length; c[2]/=ids.length;
-      // build local 2D basis on plane
-      const nn=pl.n;
-      let ux=[1,0,0]; if (Math.abs(nn[0])>0.9) ux=[0,1,0];
-      // orthogonalize
-      const dotu = ux[0]*nn[0]+ux[1]*nn[1]+ux[2]*nn[2];
-      ux=[ux[0]-dotu*nn[0], ux[1]-dotu*nn[1], ux[2]-dotu*nn[2]];
-      const ul=Math.hypot(ux[0],ux[1],ux[2])||1; ux=[ux[0]/ul,ux[1]/ul,ux[2]/ul];
-      const vx=[nn[1]*ux[2]-nn[2]*ux[1], nn[2]*ux[0]-nn[0]*ux[2], nn[0]*ux[1]-nn[1]*ux[0]];
-      const sorted = ids.slice().sort((a,b)=>{
-        const da=[pts[a][0]-c[0],pts[a][1]-c[1],pts[a][2]-c[2]];
-        const db=[pts[b][0]-c[0],pts[b][1]-c[1],pts[b][2]-c[2]];
-        const aa=Math.atan2(da[0]*vx[0]+da[1]*vx[1]+da[2]*vx[2], da[0]*ux[0]+da[1]*ux[1]+da[2]*ux[2]);
-        const ab=Math.atan2(db[0]*vx[0]+db[1]*vx[1]+db[2]*vx[2], db[0]*ux[0]+db[1]*ux[1]+db[2]*ux[2]);
-        return aa-ab;
-      });
-      for (let i=1;i+1<sorted.length;i++) {
-        const tri=[sorted[0], sorted[i], sorted[i+1]];
-        // ensure winding matches plane normal
-        const a=pts[tri[0]], b=pts[tri[1]], cv=pts[tri[2]];
-        const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2]; const cxv=cv[0]-a[0],cyv=cv[1]-a[1],czv=cv[2]-a[2];
-        const tnx=by*czv-bz*cyv, tny=bz*cxv-bx*czv, tnz=bx*cyv-by*cxv;
-        if (tnx*nn[0]+tny*nn[1]+tnz*nn[2] < 0) tris.push([tri[0],tri[2],tri[1]]);
-        else tris.push(tri);
+    let faces=[[i0,i1,i2],[i0,i3,i1],[i1,i3,i2],[i2,i3,i0]].map(f=>makeFace(...f)).filter(Boolean);
+    const initial=new Set([i0,i1,i2,i3]);
+    for(let pi=0;pi<n;pi++){
+      if(initial.has(pi))continue;
+      const visible=new Set();for(let fi=0;fi<faces.length;fi++){const f=faces[fi];if(dot(f.n,pts[pi])-f.d>eps)visible.add(fi);}
+      if(!visible.size)continue;
+      const edgeMap=new Map();
+      for(let fi=0;fi<faces.length;fi++){
+        const f=faces[fi];for(const [a,b] of [[f.a,f.b],[f.b,f.c],[f.c,f.a]]){const key=Math.min(a,b)+','+Math.max(a,b);let arr=edgeMap.get(key);if(!arr){arr=[];edgeMap.set(key,arr);}arr.push(fi);}
       }
+      const horizon=[];
+      for(const fi of visible){const f=faces[fi];for(const [a,b] of [[f.a,f.b],[f.b,f.c],[f.c,f.a]]){
+        const linked=edgeMap.get(Math.min(a,b)+','+Math.max(a,b))||[];
+        if(linked.some(other=>!visible.has(other)))horizon.push([a,b]);
+      }}
+      faces=faces.filter((_,fi)=>!visible.has(fi));
+      for(const [a,b] of horizon){const f=makeFace(a,b,pi);if(f)faces.push(f);}
     }
-    const edgeSet = new Set(); const edges = [];
-    for (const f of tris) { const pairs=[[f[0],f[1]],[f[1],f[2]],[f[2],f[0]]]; for (const e of pairs){ const a=Math.min(e[0],e[1]), b=Math.max(e[0],e[1]); const key=a+','+b; if(!edgeSet.has(key)){ edgeSet.add(key); edges.push([a,b]); } } }
-    const affected = Array.from({length:n}, ()=>[]); for (let t=0;t<tris.length;t++) for (const p of tris[t]) { if (!affected[p].includes(t)) affected[p].push(t); }
-    const adjacency = Array.from({length:n}, ()=>new Set()); for (const e of edges){ adjacency[e[0]].add(e[1]); adjacency[e[1]].add(e[0]); }
-    return { tris, edges, affected, adjacency: adjacency.map(s=>Array.from(s)), faces: tris };
+    const tris=faces.map(f=>[f.a,f.b,f.c]),edgeSet=new Set(),edges=[];
+    for(const f of tris)for(const [a,b] of [[f[0],f[1]],[f[1],f[2]],[f[2],f[0]]]){
+      const x=Math.min(a,b),y=Math.max(a,b),key=x+','+y;if(!edgeSet.has(key)){edgeSet.add(key);edges.push([x,y]);}
+    }
+    for(let t=0;t<tris.length;t++)for(const p of tris[t])affected[p].push(t);
+    for(const e of edges){adj[e[0]].add(e[1]);adj[e[1]].add(e[0]);}
+    return{tris,edges,affected,adjacency:adj.map(s=>Array.from(s)),faces:tris};
   }
   function makeTopo(pts, midline, fixedSeam) {
     const topo = buildHullTopo(pts);
