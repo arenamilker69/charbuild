@@ -235,10 +235,12 @@ const SkeletonFitFleshUI = (() => {
     }
     async function addAutoShape() {
       const b=body();
-      await SkeletonFitFleshAuto.add({body:b,sex,anchor:active(),pad:Number(nodes?.pad?.value),pointInput:nodes?.pts,
-        selectedBones:b?.selectedBones,chosenBone:chosenBone(),store:storeFor(b),editable:editable(),button:nodes?.addShape,
-        historyBefore:()=>history.capture(b?.sex||sex),recordHistory:(entry,before)=>history.record(entry,before),
-        setMessage,onChange,render,setSelection});
+      try {
+        await SkeletonFitFleshAuto.add({body:b,sex,anchor:active(),pad:Number(nodes?.pad?.value),pointInput:nodes?.pts,
+          selectedBones:b?.selectedBones,chosenBone,store:storeFor(b),editable:editable(),button:nodes?.addShape,
+          historyBefore:()=>history.capture(b?.sex||sex),recordHistory:(entry,before)=>history.record(entry,before),
+          setMessage,onChange,render,setSelection});
+      } catch (error) { setMessage(error.message || String(error),'err'); }
     }
     // The body is mirrored about x = 0, and a flesh offset is measured from the
     // middle of its bone, so landing on that plane means local x = -centre.x.
