@@ -39,6 +39,31 @@ const SkeletonFitFleshFit = (() => {
     return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2])>1e-6;
   }
 
+  function volumeGradientPass(pts,cons,midline,minVol){
+    const T=topoFor(pts,midline),grad=pts.map(()=>[0,0,0]);
+    for(const f of T.tris){
+      const [ia,ib,ic]=f,a=pts[ia],b=pts[ib],c=pts[ic];
+      const add=(idx,u,v)=>{grad[idx][0]+=(u[1]*v[2]-u[2]*v[1])/6;grad[idx][1]+=(u[2]*v[0]-u[0]*v[2])/6;grad[idx][2]+=(u[0]*v[1]-u[1]*v[0])/6;};
+      add(ia,b,c);add(ib,c,a);add(ic,a,b);
+    }
+    if(midline)for(const i of T.seam)grad[i][0]=0;
+    const maxGrad=Math.max(...grad.map(g=>Math.hypot(...g)));if(maxGrad<1e-12)return false;
+    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const v of cons)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}
+    const scale=Math.max(1e-5,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])),base=hexVolume(pts,T.tris);
+    for(let step=scale*0.20;step>scale*1e-5;step*=0.5){
+      const cand=clonePts(pts);
+      for(let i=0;i<cand.length;i++){
+        for(let k=0;k<3;k++)cand[i][k]-=grad[i][k]/maxGrad*step;
+        if(midline&&T.seam.has(i))cand[i][0]=0;else if(midline&&cand[i][0]<0)cand[i][0]=0;
+      }
+      const TT=topoFor(cand,midline);
+      if(isDegenerate(cand,minVol,TT.tris)||maxViolation(cand,cons,TT.tris)>1e-5)continue;
+      if(hexVolume(cand,TT.tris)<base-1e-12){for(let i=0;i<pts.length;i++)pts[i]=cand[i];return true;}
+    }
+    return false;
+  }
+
   function reviveInactivePoints(pts, cons, midline) {
     if(pts.length<5||pts.length>16||!cons.length)return false;
     const axes=pcaAxes(cons),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -249,8 +274,12 @@ const SkeletonFitFleshFit = (() => {
     if (isDegenerate(pts, minVol, Tf.tris) || maxViolation(pts, allCons, Tf.tris) > 1e-3) { for (let i=0;i<pts.length;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline); }
     const Tfin = topoFor(pts, midline);
     if (isDegenerate(pts, minVol, Tfin.tris) || maxViolation(pts, allCons, Tfin.tris) > 1e-3) { const s0 = clonePts(startPts); repairContainment(s0, allCons, midline); for(let i=0;i<pts.length;i++) pts[i]=s0[i]; }
-    const Tfin2 = topoFor(pts, midline);
-    return { pts, vol: hexVolume(pts, Tfin2.tris), ok: maxViolation(pts, allCons, Tfin2.tris) <= 1e-3 && !isDegenerate(pts, minVol, Tfin2.tris) };
+    const Tfin2 = topoFor(pts, midline),beforeGradient=clonePts(pts),beforeGradientVol=hexVolume(pts,Tfin2.tris);
+    for(let i=0;i<8&&volumeGradientPass(pts,allCons,midline,minVol);i++){}
+    const Tgrad=topoFor(pts,midline),gradVol=hexVolume(pts,Tgrad.tris);
+    if(isDegenerate(pts,minVol,Tgrad.tris)||maxViolation(pts,allCons,Tgrad.tris)>1e-3||gradVol>beforeGradientVol+1e-10)for(let i=0;i<pts.length;i++)pts[i]=beforeGradient[i];
+    const Tout=topoFor(pts,midline);
+    return { pts, vol: hexVolume(pts, Tout.tris), ok: maxViolation(pts, allCons, Tout.tris) <= 1e-3 && !isDegenerate(pts, minVol, Tout.tris) };
   }
 
   function clonePts(pts) { const out = pts.map(p=>p.slice()); if (pts._seam) out._seam = new Set(pts._seam); return out; }
