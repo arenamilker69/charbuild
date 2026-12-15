@@ -94,7 +94,8 @@ const SkeletonFitFleshFit = (() => {
 
   function repairContainment(pts, allCons, midline, locked, topo, bounds) {
     let T = topo || topoFor(pts, midline); let seam = T.seam; const margin = 1e-5;
-    for (let pass = 0; pass < 40; pass++) {
+    let previousViolation = Infinity;
+    for (;;) {
       const c = centroidOf(pts); let anyBad = false;
       for (let t = 0; t < T.tris.length; t++) {
         const f=T.tris[t], a=pts[f[0]], b=pts[f[1]], d=pts[f[2]];
@@ -117,8 +118,11 @@ const SkeletonFitFleshFit = (() => {
         else if (bestPi >= 0) { pts[bestPi] = bestPt; }
         else { for (const pi of targets) { const old = pts[pi].slice(); const cand = clampX(pi, [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push]); pts[pi] = cand; if (pointWithinProximityLimit(cand,bounds)&&!isDegenerate(pts,undefined,T.tris)) { break; } pts[pi] = old; } }
       }
-      if (!anyBad) { if (!isDegenerate(pts,undefined,T.tris)) return; }
+      if (!anyBad && !isDegenerate(pts,undefined,T.tris)) return;
       T = topoFor(pts, midline); seam = T.seam;
+      const violation = maxViolation(pts, allCons, T.tris);
+      if (violation >= previousViolation - 1e-8) break;
+      previousViolation = violation;
     }
     T = topoFor(pts, midline); seam = T.seam;
     if (maxViolation(pts, allCons, T.tris) > 1e-5 || isDegenerate(pts,undefined,T.tris)) {
@@ -369,7 +373,7 @@ const SkeletonFitFleshFit = (() => {
   function fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces) {
     const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc,boneFaces);ctx.midline=midline;
     if (pc < 8) {
-      const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.proximityLimit, 512, 60,
+      const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.proximityLimit,
         candidate => repairContainment(candidate, ctx.allCons, midline, null, null, null));
       if (points) {
         const candidate = { pts: points, vol: hexVolume(points, topoFor(points, midline).tris), ok: true };

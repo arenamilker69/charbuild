@@ -243,7 +243,7 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  function fitSurfaceHull(points, count, midline, limit, attempts = 512, refine = 60, finalize = null) {
+  function fitSurfaceHull(points, count, midline, limit, finalize = null, attempts = 10) {
     let state = (2166136261 ^ count) >>> 0;
     const stride = Math.max(1, Math.floor(points.length / 64));
     for (let i = 0; i < points.length; i += stride) for (let k = 0; k < 3; k++) state = Math.imul(state ^ Math.round(points[i][k] * 1e6), 16777619) >>> 0;
@@ -286,8 +286,8 @@ const SkeletonFitFleshGeom = (() => {
       }
       const clip = p => { if (midline && p[0] < 0) p[0] = 0; return p; };
       let current = score(pts), initialScore = Math.max(current, 1e-8);
-      for (let iter = 0; iter < refine && current > 1e-5; iter++) {
-        const topo = topoFor(pts, midline), center = centroidOf(pts), grad = pts.map(() => [0, 0, 0]), uses = pts.map(() => 0);
+      while (current > 1e-5) {
+        const topo = topoFor(pts, midline), center = centroidOf(pts), grad = pts.map(() => [0, 0, 0]), uses = pts.map(() => 0), surface = surfaceStats(pts);
         for (const face of topo.tris) {
           const [ia, ib, ic] = face, a = pts[ia], b = pts[ib], c = pts[ic];
           const u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]);
@@ -299,22 +299,22 @@ const SkeletonFitFleshGeom = (() => {
           for (const p of points) worst = Math.max(worst, n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d);
           if (worst > 1e-5) for (const i of face) { for (let k = 0; k < 3; k++) grad[i][k] += n[k] * worst; uses[i]++; }
         }
-        const progress = 1 - Math.min(1, current / initialScore);
-        let best = null, bestCost = Infinity;
-        for (const step of [1, .7, .5, .35, .25, .15, .08, .04]) {
-          const cand = pts.map((p, i) => clip(uses[i] ? p.map((x, k) => x + step * grad[i][k] / uses[i]) : p.slice()));
+        const progress = 1 - Math.min(1, current / initialScore), beta = current;
+        let best = null, alpha = Infinity;
+        for (const pull of [0, .12]) for (const step of [1, .7, .5, .35, .25, .15, .08, .04]) {
+          const cand = pts.map((p, i) => clip(p.map((x, k) => x + step * ((uses[i] ? grad[i][k] / uses[i] : 0) + pull * (surface.hits[i].point[k] - x)))));
           if (pts._seam) cand._seam = new Set(pts._seam);
           applySurfacePenalty(cand, limit.max * (1 + 0.35 * progress));
           if (pts._seam) for (const i of pts._seam) cand[i][0] = 0;
           const value = score(cand);
-          if (value >= current - 1e-8) continue;
+          if (value >= beta - 1e-8 || value >= alpha) continue;
           const cost = penalty(value, surfaceStats(cand), initialScore);
-          if (cost < bestCost) { best = cand; bestCost = cost; }
+          if (cost < alpha) { best = cand; alpha = cost; }
         }
         if (!best) break;
         pts = best; current = score(pts);
       }
-      for (let iter = 0; iter < 24 && current <= 1e-5; iter++) {
+      while (current <= 1e-5) {
         const stats = surfaceStats(pts), currentCost = penalty(current, stats, initialScore);
         let best = null, bestCost = currentCost;
         for (const step of [.8, .5, .3, .18, .1, .05]) {
@@ -363,7 +363,7 @@ const SkeletonFitFleshGeom = (() => {
     return best;
   }
 
-  function refineSurfaceHull(pts, constraints, midline, limit, passes = 24) {
+  function refineSurfaceHull(pts, constraints, midline, limit) {
     let current = pts.map(p => p.slice());
     if (pts._seam) current._seam = new Set(pts._seam);
     const measure = points => {
@@ -372,7 +372,7 @@ const SkeletonFitFleshGeom = (() => {
       const max = Math.max(...hits.map(hit => hit.distance));
       return { topo, violation, hits, cost: mean + 0.25 * max };
     };
-    for (let pass = 0; pass < passes; pass++) {
+    while (true) {
       const base = measure(current);
       let best = null, bestCost = base.cost;
       const penaltyWeight = 1 + 1 / Math.max(1e-5, base.violation + 1e-5);
