@@ -361,8 +361,22 @@ const SkeletonFitFleshFit = (() => {
   function solveStarts(ctx,starts){
     let best=null;for(const start of starts){best=chooseCandidate(best,solveFrom(start,ctx));}return best;
   }
+  function strictCandidate(candidate, ctx) {
+    if (!candidate?.pts || candidate.pts.length !== ctx.pointCount) return false;
+    const T = topoFor(candidate.pts, ctx.midline);
+    return withinProximityLimit(candidate.pts, ctx.proximityLimit) && !isDegenerate(candidate.pts, ctx.minVol, T.tris) && maxViolation(candidate.pts, ctx.allCons, T.tris) <= 1e-5;
+  }
   function fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces) {
     const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc,boneFaces);ctx.midline=midline;
+    if (pc < 8) {
+      const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.proximityLimit);
+      if (points) {
+        let best = { pts: points, vol: hexVolume(points, topoFor(points, midline).tris), ok: true };
+        const refined = solveFrom(points, ctx);
+        if (strictCandidate(refined, ctx) && refined.vol < best.vol) best = refined;
+        return finalizeBest(best, midline, paddingPct, ctx.proximityLimit);
+      }
+    }
     let best=solveStarts(ctx,ctx.starts);
     if(pc>8){
       const base=fitHex(boneVerts,midline,0,8,boneFaces),baseTopo=topoFor(base,midline),baseVol=hexVolume(base,baseTopo.tris);
@@ -376,6 +390,7 @@ const SkeletonFitFleshFit = (() => {
   }
 
   async function fitHexParallel(boneVerts, midline, paddingPct, pointCount, boneFaces) {
+    if (normalizePointCount(pointCount) < 8) return fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces);
     const wt=(()=>{try{return require('worker_threads');}catch(e){return null;}})();
     const os=(()=>{try{return require('os');}catch(e){return null;}})();
     if(!wt||!os||!wt.isMainThread)return fitHex(boneVerts,midline,paddingPct,pointCount,boneFaces);

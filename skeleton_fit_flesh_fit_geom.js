@@ -243,7 +243,94 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex };
+  function fitSurfaceHull(points, count, midline, limit, attempts = 512, refine = 60) {
+    let state = (2166136261 ^ count) >>> 0;
+    const stride = Math.max(1, Math.floor(points.length / 64));
+    for (let i = 0; i < points.length; i += stride) for (let k = 0; k < 3; k++) state = Math.imul(state ^ Math.round(points[i][k] * 1e6), 16777619) >>> 0;
+    const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const support = dir => {
+      let best = -Infinity, point = null;
+      for (const p of points) { const d = p[0] * dir[0] + p[1] * dir[1] + p[2] * dir[2]; if (d > best) { best = d; point = p; } }
+      return point;
+    };
+    const score = pts => maxViolation(pts, points, topoFor(pts, midline).tris);
+    const proximity = pts => {
+      let worst = 0;
+      for (const p of pts) worst = Math.max(worst, limit.nearest(p).distance);
+      return worst;
+    };
+    const snap = pts => {
+      for (let i = 0; i < pts.length; i++) {
+        if (midline && pts._seam?.has(i)) { pts[i][0] = 0; continue; }
+        if (midline && pts[i][0] < 0) pts[i][0] = 0;
+        const hit = limit.nearest(pts[i]);
+        if (hit.distance > limit.max) pts[i] = hit.point.map((x, k) => x + (pts[i][k] - x) * limit.max / hit.distance);
+        if (midline && pts[i][0] < 0) pts[i][0] = 0;
+      }
+      return pts;
+    };
+    const repair = initial => {
+      let pts = initial.map(p => p.slice());
+      if (initial._seam) pts._seam = new Set(initial._seam);
+      const seamCount = midline ? Math.min(count - 2, Math.max(3, Math.floor(count / 3))) : 0;
+      if (midline) {
+        const seam = pts.map((p, i) => ({ i, x: p[0] })).sort((a, b) => a.x - b.x).slice(0, seamCount);
+        pts._seam = new Set(seam.map(x => x.i));
+        for (const x of seam) pts[x.i][0] = 0;
+      }
+      const clip = p => { if (midline && p[0] < 0) p[0] = 0; return p; };
+      let current = score(pts);
+      for (let iter = 0; iter < refine && current > 1e-5; iter++) {
+        const topo = topoFor(pts, midline), center = centroidOf(pts), grad = pts.map(() => [0, 0, 0]), uses = pts.map(() => 0);
+        for (const face of topo.tris) {
+          const [ia, ib, ic] = face, a = pts[ia], b = pts[ib], c = pts[ic];
+          const u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]);
+          let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          const len = Math.hypot(...n); if (len < 1e-12) continue;
+          n = n.map(x => x / len); let d = n[0] * a[0] + n[1] * a[1] + n[2] * a[2];
+          if (n[0] * center[0] + n[1] * center[1] + n[2] * center[2] > d) { n = n.map(x => -x); d = -d; }
+          let worst = 0;
+          for (const p of points) worst = Math.max(worst, n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d);
+          if (worst > 1e-5) for (const i of face) { for (let k = 0; k < 3; k++) grad[i][k] += n[k] * worst; uses[i]++; }
+        }
+        let best = null, next = current;
+        for (const step of [1, .7, .5, .35, .25, .15, .08, .04]) {
+          const cand = pts.map((p, i) => clip(uses[i] ? p.map((x, k) => x + step * grad[i][k] / uses[i]) : p.slice()));
+          if (pts._seam) cand._seam = new Set(pts._seam);
+          snap(cand);
+          if (pts._seam) for (const i of pts._seam) cand[i][0] = 0;
+          const value = score(cand);
+          if (value < next - 1e-8) { best = cand; next = value; }
+        }
+        if (!best) break;
+        pts = best; current = next;
+      }
+      const topo = topoFor(pts, midline);
+      if (current > 1e-5 || proximity(pts) > limit.max + 1e-8 || isDegenerate(pts, undefined, topo.tris) || topo.affected.some(x => !x.length)) return null;
+      return pts;
+    };
+    const seeds = [], seen = new Set();
+    for (let run = 0; run < attempts; run++) {
+      const pts = [], keys = new Set();
+      for (let i = 0; i < count; i++) {
+        const z = random() * 2 - 1, angle = random() * Math.PI * 2, r = Math.sqrt(1 - z * z), p = support([r * Math.cos(angle), r * Math.sin(angle), z]);
+        const key = p.join(','); if (keys.has(key)) break; keys.add(key); pts.push(p.slice());
+      }
+      if (pts.length !== count) continue;
+      const topo = topoFor(pts, midline);
+      if (topo.tris.length < 4 || topo.affected.some(x => !x.length)) continue;
+      const key = pts.map(p => p.join(',')).sort().join('|'); if (seen.has(key)) continue; seen.add(key);
+      seeds.push({ pts, score: score(pts) });
+    }
+    seeds.sort((a, b) => a.score - b.score);
+    for (const seed of seeds.slice(0, Math.min(24, seeds.length))) {
+      const candidate = repair(seed.pts);
+      if (candidate) return candidate;
+    }
+    return null;
+  }
+
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex, fitSurfaceHull };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SkeletonFitFleshGeom;
 else if (typeof globalThis !== 'undefined') globalThis.SkeletonFitFleshGeom = SkeletonFitFleshGeom;
