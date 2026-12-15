@@ -363,16 +363,43 @@ const SkeletonFitFlesh = (() => {
     return Number.isFinite(v) ? Math.max(4, Math.floor(v)) : (fallback || 8);
   }
   async function fitHexRemote(mesh, midline, paddingPct, pointCount) {
-    const res = await fetch('/api/fit-hex', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data || !data.ok || !Array.isArray(data.points)) {
-      throw new Error((data && data.error) || 'Flesh fit server failed.');
+    try {
+      const res = await fetch('/api/fit-hex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok || !Array.isArray(data.points)) throw new Error((data && data.error) || 'Flesh fit server failed.');
+      return data.points;
+    } catch (serverError) {
+      if (typeof Worker === 'undefined') throw serverError;
+      const detected = Math.max(1, Number(globalThis.navigator?.hardwareConcurrency) || 2);
+      const starts = Math.max(10, detected), workerCount = detected;
+      const run = (seed, attempts) => new Promise((resolve, reject) => {
+        const worker = new Worker('skeleton_fit_flesh_fit_worker.js');
+        worker.onmessage = event => {
+          worker.terminate();
+          if (Array.isArray(event.data?.points)) resolve(event.data.points);
+          else resolve(null);
+        };
+        worker.onerror = () => { worker.terminate(); resolve(null); };
+        worker.postMessage({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount, seed, attempts });
+      });
+      const batches = Array.from({ length: workerCount }, (_, i) => Math.floor(starts / workerCount) + (i < starts % workerCount ? 1 : 0));
+      const candidates = (await Promise.all(batches.map((attempts, i) => run(i + 1, attempts)))).filter(Boolean);
+      if (!candidates.length) throw new Error('No browser fit worker found a valid fit.');
+      const nearest = _geom.buildNearestIndex(mesh.vertices, mesh.faces);
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of mesh.vertices) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+      const scale = Math.max(1e-8, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.1);
+      const cost = pts => {
+        const distances = pts.map(p => nearest(p).distance);
+        const exp = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
+        return scale * (distances.reduce((sum, d) => sum + exp(d), 0) / distances.length + 0.3 * exp(Math.max(...distances)));
+      };
+      return candidates.reduce((best, candidate) => !best || cost(candidate) < cost(best) ? candidate : best, null);
     }
-    return data.points;
   }
 
   function hullFacesFromPoints(pts) {
@@ -435,12 +462,7 @@ const SkeletonFitFlesh = (() => {
 
   async function addShapeAsync(store, body, bone, shapeId, paddingPct, pointCount) {
     const ctx = resolveShapeCtx(body, bone, shapeId, pointCount);
-    let fittedPts;
-    try {
-      fittedPts = await fitHexRemote(ctx.mesh, ctx.midline, paddingPct, ctx.pointCount);
-    } catch (e) {
-      fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount, ctx.mesh.faces);
-    }
+    const fittedPts = await fitHexRemote(ctx.mesh, ctx.midline, paddingPct, ctx.pointCount);
     return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
   }
 

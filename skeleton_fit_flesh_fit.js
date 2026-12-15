@@ -399,7 +399,8 @@ const SkeletonFitFleshFit = (() => {
     if(!wt||!os||!wt.isMainThread)return fitHex(boneVerts,midline,paddingPct,pointCount,boneFaces);
     const pc=normalizePointCount(pointCount);
     if (pc < 8) {
-      const attempts = 10, workers = Math.max(1, Math.min(attempts, os.cpus().length || 2));
+      const workers = Math.max(1, Number(os.availableParallelism?.()) || os.cpus().length || 2);
+      const attempts = Math.max(10, workers);
       const chunks = Array.from({length: workers}, (_, i) => Math.floor(attempts / workers) + (i < attempts % workers ? 1 : 0));
       const runSurface = (seed, count) => new Promise((resolve, reject) => {
         const worker = new wt.Worker(__filename, { workerData: { mode: 'fitSurface', boneVerts, midline, paddingPct, pointCount: pc, boneFaces, seed, attempts: count } });
@@ -407,12 +408,12 @@ const SkeletonFitFleshFit = (() => {
         worker.on('message', msg => { result = msg; });
         worker.on('error', reject);
         worker.on('exit', code => {
-          if (code !== 0) reject(new Error('surface worker exit ' + code));
-          else if (!result?.points) reject(new Error(result?.error || 'Surface-fit worker returned no result.'));
+          if (code !== 0 || !result?.points) resolve(null);
           else resolve(result.points);
         });
       });
-      const batches = await Promise.all(chunks.map((count, i) => runSurface(i + 1, count)));
+      const batches = (await Promise.all(chunks.map((count, i) => runSurface(i + 1, count)))).filter(Boolean);
+      if (!batches.length) throw new Error('No parallel surface-fit worker found a valid fit.');
       const ctx = buildCtx(boneVerts, midline, pc, boneFaces), limit = ctx.proximityLimit;
       const distanceCost = pts => {
         const ds = pts.map(p => limit.nearest(p).distance), scale = Math.max(limit.max, 1e-8);
