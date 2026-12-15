@@ -375,7 +375,7 @@ const SkeletonFitFleshGeom = (() => {
             }
           }
           next.sort((a, b) => a.cost - b.cost);
-          frontier = next.slice(0, 10);
+          frontier = next.slice(0, 20);
         }
         pts = bestNode.pts;
       }
