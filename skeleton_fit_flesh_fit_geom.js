@@ -245,4 +245,5 @@ const SkeletonFitFleshGeom = (() => {
   }
   return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex };
 })();
-if (typeof module !== 'undefined') module.exports = SkeletonFitFleshGeom;
+if (typeof module !== 'undefined' && module.exports) module.exports = SkeletonFitFleshGeom;
+else if (typeof globalThis !== 'undefined') globalThis.SkeletonFitFleshGeom = SkeletonFitFleshGeom;
