@@ -328,6 +328,51 @@ const SkeletonFitFleshGeom = (() => {
         if (!best) break;
         pts = best; current = score(pts);
       }
+      {
+        const nodeFor = points => {
+          const violation = score(points), stats = surfaceStats(points);
+          return { pts: points, violation, stats, cost: penalty(violation, stats, initialScore) };
+        };
+        let bestNode = nodeFor(pts), frontier = [bestNode];
+        const visited = new Set();
+        const stateKey = points => points.map(p => p.map(x => x.toFixed(5)).join(',')).join('|');
+        visited.add(stateKey(pts));
+        while (frontier.length) {
+          const next = [];
+          for (const parent of frontier) {
+            const alpha = parent.cost, beta = 1e-5;
+            for (let branch = 0; branch < 10; branch++) {
+              const cand = parent.pts.map(p => p.slice()), moves = 1 + Math.floor(random() * Math.min(3, count));
+              const chosen = new Set();
+              while (chosen.size < moves) chosen.add(Math.floor(random() * count));
+              for (const i of chosen) {
+                if (midline && parent.pts._seam?.has(i)) continue;
+                const p = cand[i], hit = parent.stats.hits[i], z = random() * 2 - 1, angle = random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+                const randomDir = [r * Math.cos(angle), r * Math.sin(angle), z], pull = random() * 0.8, step = 0.05 + random() * 0.65;
+                cand[i] = p.map((x, k) => clip(x + step * (pull * (hit.point[k] - x) + randomDir[k] * limit.max * 0.12)));
+              }
+              if (parent.pts._seam) { cand._seam = new Set(parent.pts._seam); for (const i of cand._seam) cand[i][0] = 0; }
+              applySurfacePenalty(cand, limit.max * 1.35);
+              if (parent.pts._seam) for (const i of cand._seam) cand[i][0] = 0;
+              let topo = topoFor(cand, midline), violation = score(cand);
+              if (violation > beta && finalize && !isDegenerate(cand, undefined, topo.tris)) {
+                finalize(cand);
+                topo = topoFor(cand, midline); violation = maxViolation(cand, points, topo.tris);
+              }
+              if (violation > beta || isDegenerate(cand, undefined, topo.tris)) continue;
+              const stats = surfaceStats(cand), cost = penalty(violation, stats, initialScore);
+              if (cost >= alpha - 1e-9) continue;
+              const key = stateKey(cand); if (visited.has(key)) continue; visited.add(key);
+              const node = { pts: cand, violation, stats, cost };
+              next.push(node);
+              if (node.cost < bestNode.cost) bestNode = node;
+            }
+          }
+          next.sort((a, b) => a.cost - b.cost);
+          frontier = next.slice(0, 10);
+        }
+        pts = bestNode.pts;
+      }
       const topo = topoFor(pts, midline);
       if (isDegenerate(pts, undefined, topo.tris) || topo.affected.some(x => !x.length)) return null;
       return pts;
