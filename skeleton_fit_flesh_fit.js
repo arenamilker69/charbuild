@@ -370,7 +370,7 @@ const SkeletonFitFleshFit = (() => {
       try{const fallbackPts=extendBaselinePoints(base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:withinProximityLimit(fallbackPts,ctx.proximityLimit)&&!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
       best=best&&best.ok&&best.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?best:(fallback||best);
     }
-    if(!best?.ok){if(pc<8)return fitHex(boneVerts,midline,paddingPct,8,boneFaces);throw new Error('No contained fit satisfies containment and the bone-proximity limit at 8 points.');}
+    if(!best?.ok)throw new Error(`No contained ${pc}-point fit satisfies the bone-proximity limit.`);
     best=exploreCandidate(best,ctx);
     return finalizeBest(best,midline,paddingPct,ctx.proximityLimit);
   }
@@ -397,7 +397,7 @@ const SkeletonFitFleshFit = (() => {
       try{const fallbackPts=extendBaselinePoints(baseline.base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:withinProximityLimit(fallbackPts,ctx.proximityLimit)&&!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
       best=best&&best.ok&&best.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?best:(fallback||best);
     }
-    if(!best?.ok){if(pc<8)return fitHexParallel(boneVerts,midline,paddingPct,8,boneFaces);throw new Error('No contained fit satisfies containment and the bone-proximity limit at 8 points.');}
+    if(!best?.ok)throw new Error(`No contained ${pc}-point fit satisfies the bone-proximity limit.`);
     for(let round=0;round<3;round++){
       const before=best.vol,trials=makeExplorationStarts(best,ctx);
       const explored=await Promise.all(trials.map(start=>runChunk([start])));
