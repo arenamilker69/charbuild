@@ -260,7 +260,7 @@ const SkeletonFitFleshGeom = (() => {
     };
     const penalty = (violation, stats, initial) => {
       const progress = 1 - Math.min(1, violation / Math.max(initial, 1e-8));
-      return violation + (0.02 + 0.25 * progress * progress) * (stats.mean + 0.25 * stats.max);
+      return violation + (0.03 + 0.35 * progress * progress) * (stats.mean + 0.3 * stats.max);
     };
     const applySurfacePenalty = (pts, radius) => {
       for (let i = 0; i < pts.length; i++) {
@@ -268,7 +268,7 @@ const SkeletonFitFleshGeom = (() => {
         if (midline && pts[i][0] < 0) pts[i][0] = 0;
         const hit = limit.nearest(pts[i]);
         if (hit.distance > radius) {
-          const penalizedRadius = radius + (hit.distance - radius) * 0.05;
+          const penalizedRadius = radius + (hit.distance - radius) * 0.03;
           pts[i] = hit.point.map((x, k) => x + (pts[i][k] - x) * penalizedRadius / hit.distance);
         }
         if (midline && pts[i][0] < 0) pts[i][0] = 0;
@@ -341,7 +341,7 @@ const SkeletonFitFleshGeom = (() => {
           const next = [];
           for (const parent of frontier) {
             const alpha = parent.cost, beta = 1e-5;
-            for (let branch = 0; branch < 10; branch++) {
+            for (let branch = 0; branch < 20; branch++) {
               const cand = parent.pts.map(p => p.slice()), moves = 1 + Math.floor(random() * Math.min(3, count));
               const chosen = new Set();
               while (chosen.size < moves) chosen.add(Math.floor(random() * count));
@@ -415,7 +415,7 @@ const SkeletonFitFleshGeom = (() => {
       const topo = topoFor(points, midline), violation = maxViolation(points, constraints, topo.tris);
       const hits = points.map(p => limit.nearest(p)), mean = hits.reduce((sum, hit) => sum + hit.distance, 0) / hits.length;
       const max = Math.max(...hits.map(hit => hit.distance));
-      return { topo, violation, hits, cost: mean + 0.25 * max };
+      return { topo, violation, hits, cost: mean + 0.3 * max };
     };
     while (true) {
       const base = measure(current);
