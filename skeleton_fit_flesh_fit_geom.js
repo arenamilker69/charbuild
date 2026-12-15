@@ -258,9 +258,15 @@ const SkeletonFitFleshGeom = (() => {
       const hits = pts.map(p => limit.nearest(p));
       return { hits, mean: hits.reduce((sum, hit) => sum + hit.distance, 0) / Math.max(1, hits.length), max: Math.max(0, ...hits.map(hit => hit.distance)) };
     };
+    const exponentialDistanceCost = stats => {
+      const scale = Math.max(limit.max, 1e-8);
+      const exp = distance => Math.expm1(Math.min(20, 2 * distance / scale));
+      const mean = stats.hits.reduce((sum, hit) => sum + exp(hit.distance), 0) / Math.max(1, stats.hits.length);
+      return scale * (mean + 0.3 * exp(stats.max));
+    };
     const penalty = (violation, stats, initial) => {
       const progress = 1 - Math.min(1, violation / Math.max(initial, 1e-8));
-      return violation + (0.03 + 0.35 * progress * progress) * (stats.mean + 0.3 * stats.max);
+      return violation + (0.03 + 0.35 * progress * progress) * exponentialDistanceCost(stats);
     };
     const applySurfacePenalty = (pts, radius) => {
       for (let i = 0; i < pts.length; i++) {
@@ -413,9 +419,11 @@ const SkeletonFitFleshGeom = (() => {
     if (pts._seam) current._seam = new Set(pts._seam);
     const measure = points => {
       const topo = topoFor(points, midline), violation = maxViolation(points, constraints, topo.tris);
-      const hits = points.map(p => limit.nearest(p)), mean = hits.reduce((sum, hit) => sum + hit.distance, 0) / hits.length;
-      const max = Math.max(...hits.map(hit => hit.distance));
-      return { topo, violation, hits, cost: mean + 0.3 * max };
+      const hits = points.map(p => limit.nearest(p)), distances = hits.map(hit => hit.distance);
+      const max = Math.max(...distances), scale = Math.max(limit.max, 1e-8);
+      const exp = distance => Math.expm1(Math.min(20, 2 * distance / scale));
+      const cost = scale * (distances.reduce((sum, distance) => sum + exp(distance), 0) / distances.length + 0.3 * exp(max));
+      return { topo, violation, hits, cost };
     };
     while (true) {
       const base = measure(current);
