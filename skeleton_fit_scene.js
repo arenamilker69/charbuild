@@ -22,6 +22,7 @@ const SkeletonFitScene = (() => {
   function downloadJson(body, targetNames, sourceEntry) {
     if (!body) return;
     const data = buildFitJson(body, targetNames, sourceEntry);
+    data.joint_setup = SkeletonFitJoints.serialize(body);
     saveText(`${data.name}.json`, JSON.stringify(data, null, 2) + '\n', 'application/json');
   }
   function downloadBaselineSkeleton(sourceEntry) {
@@ -50,7 +51,8 @@ const SkeletonFitScene = (() => {
       bodies: bodies.map(body => ({
         sex: body.sex, height: body.height,
         world: { x: body.worldX, z: body.worldZ, yaw: body.yaw, tilt: body.tilt },
-        joints: body.joints, bones: body.boneTransforms, symmetry: body.symmetry
+        joints: body.joints, bones: body.boneTransforms, symmetry: body.symmetry,
+        jointConfig: SkeletonFitJoints.serialize(body)
       }))
     };
   }
@@ -71,6 +73,11 @@ const SkeletonFitScene = (() => {
     }
     const scene = SkeletonFitBones.validateScene(raw, namesBySex, JOINT_NAMES);
     scene.flesh = raw.flesh ? SkeletonFitFlesh.validateStore(raw.flesh, namesBySex) : null;
+    const jointSetups = raw.bodies.map((item, index) => {
+      if (item.jointConfig == null) return null;
+      try { return SkeletonFitJoints.validate(item.jointConfig, namesBySex[item.sex]); }
+      catch (error) { throw new Error(`Body ${index + 1} joint setup: ${error.message}`); }
+    });
     const previousTemplates = {};
     for (const sex of ['male', 'female']) {
       previousTemplates[sex] = {
@@ -86,13 +93,14 @@ const SkeletonFitScene = (() => {
           if (entry) SkeletonFitTemplates.applyTemplateToSource(sourceCache[sex], entry.bone_transforms, entry.symmetry);
         }
       }
-      for (const item of scene.bodies) {
+      scene.bodies.forEach((item, index) => {
         const body = createFitBody(item.sex, item.height);
+        incoming.push(body);
         body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt;
         body.joints = item.joints; body.boneTransforms = item.bones; body.symmetry = item.symmetry;
+        if (jointSetups[index]) SkeletonFitJoints.apply(body, jointSetups[index], 'custom');
         uploadBody(body);
-        incoming.push(body);
-      }
+      });
     } catch (error) {
       for (const sex of ['male', 'female']) {
         SkeletonFitTemplates.applyTemplateToSource(sourceCache[sex], previousTemplates[sex].offsets, previousTemplates[sex].symmetry);
@@ -166,31 +174,8 @@ const SkeletonFitScene = (() => {
     return out;
   }
 
-  // joint + bone selection controls live here so the viewer entry file stays lean
   function createBodyControls(deps) {
-    const { $, uploadBody, draw, onBoneSelected, selectBody } = deps;
-    function jointKey(body) {
-      const picked = $('jointSelect').value;
-      return body.joints[picked] ? picked : Object.keys(body.joints)[0];
-    }
-    function syncJoints(body) {
-      if (!body) return;
-      const angles = body.joints[jointKey(body)] || [0, 0, 0];
-      for (let i = 0; i < 3; i++) {
-        const axis = 'XYZ'[i];
-        $(`joint${axis}`).value = angles[i];
-        $(`joint${axis}Val`).textContent = `${angles[i]}\u00b0`;
-      }
-      uploadBody(body);
-      draw();
-    }
-    function jointFromUI(body) {
-      if (!body) return;
-      body.joints[jointKey(body)] = ['X', 'Y', 'Z'].map(axis => Number($(`joint${axis}`).value));
-      for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}Val`).textContent = `${$(`joint${axis}`).value}\u00b0`;
-      uploadBody(body);
-      draw();
-    }
+    const { $, onBoneSelected, selectBody } = deps;
     function syncBones(body) {
       const select = $('boneSelect');
       if (!body) { select.replaceChildren(); return; }
@@ -218,7 +203,7 @@ const SkeletonFitScene = (() => {
       selectBody(body.id);
       onBoneSelected(body.selectedBone);
     }
-    return { syncJoints, jointFromUI, syncBones, selectBones };
+    return { syncBones, selectBones };
   }
 
   function createTemplateUI(deps) {
@@ -293,7 +278,7 @@ const SkeletonFitScene = (() => {
       $('importScene').addEventListener('click', () => $('sceneFile').click());
       $('sceneFile').addEventListener('change', async event => {
         const file = event.target.files[0]; if (!file) return;
-        try { await loadSceneFn(JSON.parse(await file.text())); msg('Scene loaded from JSON. Save in browser to keep it here.', true); }
+        try { await loadSceneFn(JSON.parse(await file.text())); msg('Scene loaded from JSON.', true); }
         catch (error) { msg(error.message, false); }
         event.target.value = '';
       });

@@ -10,6 +10,56 @@ const SkeletonFitGL = (() => {
   function createRenderer(canvas) {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'high-performance', depth: true });
     let program = null, attribs = null, uniform = null, gridBuffers = null, TRIANGLES = 0, LINES = 1, POINTS = 0;
+    let overlay = null, overlayBuffers = null;
+    function uploadOverlay(bodyId, data) {
+      if (!gl || !data || !data.count) { overlay = null; return; }
+      overlay = { bodyId, fill: data.fill, solid: data.solid, line: data.line };
+      if (!overlayBuffers) overlayBuffers = { position: gl.createBuffer(), color: gl.createBuffer() };
+      gl.bindBuffer(gl.ARRAY_BUFFER, overlayBuffers.position);
+      gl.bufferData(gl.ARRAY_BUFFER, data.positions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, overlayBuffers.color);
+      gl.bufferData(gl.ARRAY_BUFFER, data.colors, gl.DYNAMIC_DRAW);
+    }
+    function clearOverlay() { overlay = null; }
+    const bodyModel = body => multiply(translate(body.worldX, body.worldY, body.worldZ), multiply(rotateY(body.yaw * Math.PI / 180), rotateX(body.tilt * Math.PI / 180)));
+    function drawJointLayer(body, projection, view, showJoints, ratio) {
+      const markers = showJoints && body.markerCount, shapes = overlay && overlay.bodyId === body.id;
+      if (!markers && !shapes) return;
+      const model = bodyModel(body);
+      gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
+      gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
+      gl.uniform3f(uniform.tint, 1, 1, 1);
+      gl.uniform1f(uniform.flat, 1);
+      gl.uniform1f(uniform.roundPoints, 0);
+      gl.uniform1f(uniform.pointSize, 1);
+      gl.depthMask(false);
+      if (shapes) {
+        const pass = (mode, first, count, alpha) => { if (count) { gl.uniform1f(uniform.alpha, alpha); gl.drawArrays(mode, first, count); } };
+        const lines = overlay.fill + overlay.solid;
+        bindAttributes(overlayBuffers.position, overlayBuffers.position, overlayBuffers.color);
+        gl.disable(gl.DEPTH_TEST);
+        pass(TRIANGLES, 0, overlay.fill, 0.2);
+        pass(LINES, lines, overlay.line, 0.4);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        pass(TRIANGLES, 0, overlay.fill, 0.38);
+        pass(LINES, lines, overlay.line, 1);
+        gl.disable(gl.DEPTH_TEST);
+        pass(TRIANGLES, overlay.fill, overlay.solid, 1);
+      }
+      if (markers) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1f(uniform.alpha, 1);
+        gl.uniform1f(uniform.roundPoints, 1);
+        gl.uniform1f(uniform.pointSize, 10 * ratio);
+        bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
+        gl.drawArrays(POINTS, 0, body.markerCount);
+      }
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
+      gl.uniform1f(uniform.flat, 0);
+    }
 
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -41,12 +91,12 @@ const SkeletonFitGL = (() => {
         void main(){ gl_Position=uMvp*vec4(aPosition,1.0); gl_PointSize=uPointSize; vNormal=mat3(uModel)*aNormal; vColor=aColor*uTint; }
       `);
       const fragment = shader(gl.FRAGMENT_SHADER, `
-        precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha;
+        precision mediump float; varying vec3 vNormal; varying vec3 vColor; uniform float uRoundPoints; uniform float uAlpha; uniform float uFlat;
         void main(){
           vec3 n=normalize(vNormal); if(!gl_FrontFacing)n=-n;
           vec3 light=normalize(vec3(-0.35,0.72,0.62));
           float diffuse=max(dot(n,light),0.0);
-          float shade=0.73+0.27*diffuse;
+          float shade=uFlat>0.5?1.0:0.73+0.27*diffuse;
           if(uRoundPoints>0.5){ vec2 q=gl_PointCoord-vec2(0.5); if(dot(q,q)>0.25) discard; }
           gl_FragColor=vec4(vColor*shade,uAlpha);
         }
@@ -59,7 +109,8 @@ const SkeletonFitGL = (() => {
       attribs = { position: gl.getAttribLocation(program, 'aPosition'), normal: gl.getAttribLocation(program, 'aNormal'), color: gl.getAttribLocation(program, 'aColor') };
       uniform = {
         mvp: gl.getUniformLocation(program, 'uMvp'), model: gl.getUniformLocation(program, 'uModel'),
-        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints'), alpha: gl.getUniformLocation(program, 'uAlpha')
+        tint: gl.getUniformLocation(program, 'uTint'), pointSize: gl.getUniformLocation(program, 'uPointSize'), roundPoints: gl.getUniformLocation(program, 'uRoundPoints'), alpha: gl.getUniformLocation(program, 'uAlpha'),
+        flat: gl.getUniformLocation(program, 'uFlat')
       };
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
@@ -237,13 +288,14 @@ const SkeletonFitGL = (() => {
       // every pass states its own alpha: the grid is not part of the flesh and
       // must not inherit the flesh opacity from the previous frame
       gl.uniform1f(uniform.alpha, 1);
+      gl.uniform1f(uniform.flat, 0);
       gl.uniform1f(uniform.pointSize, 1);
       gl.uniform1f(uniform.roundPoints, 0);
       bindAttributes(gridBuffers.position, gridBuffers.normal, gridBuffers.color);
       gl.drawArrays(LINES, 0, gridBuffers.count);
       for (const body of bodies) {
         if (!body.drawCount) continue;
-        const model = multiply(translate(body.worldX, body.worldY, body.worldZ), multiply(rotateY(body.yaw * Math.PI / 180), rotateX(body.tilt * Math.PI / 180)));
+        const model = bodyModel(body);
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(body.id === selectedId ? [1, 1, 1] : [0.79, 0.84, 0.88]));
@@ -252,11 +304,6 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.buffers.position, body.buffers.normal, body.buffers.color);
         gl.drawArrays(TRIANGLES, 0, body.drawCount);
-        if (body.id === selectedId && showJoints && body.markerCount) {
-          gl.uniform1f(uniform.roundPoints, 1);
-          bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
-          gl.drawArrays(POINTS, 0, body.markerCount);
-        }
         drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity, showFleshPoints);
       }
       for (const statue of statues) {
@@ -279,9 +326,11 @@ const SkeletonFitGL = (() => {
         bindAttributes(statue.buffers.position, statue.buffers.normal, statue.buffers.color);
         gl.drawArrays(TRIANGLES, 0, statue.drawCount);
       }
+      const active = bodies.find(body => body.id === selectedId && body.drawCount);
+      if (active) drawJointLayer(active, projection, view, showJoints, ratio);
     }
 
-    return { init, uploadBody, uploadStatue, uploadFlesh, disposeBody, disposeStatue, draw };
+    return { init, uploadBody, uploadStatue, uploadFlesh, disposeBody, disposeStatue, draw, uploadOverlay, clearOverlay };
   }
 
   return { createRenderer };

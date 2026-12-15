@@ -2,10 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const { TARGET_NAMES, formulaTargets, fitVertical, makeBaseFit, transformToFit } = window.SkeletonFitGeometry;
-const {
-  JOINT_MARKERS, updateGroundHeight, worldBounds, createJointState,
-  buildPivots, resetPose, applyPosePreset, transformLocalToWorld, hitRay
-} = SkeletonFitRig;
+const { updateGroundHeight, worldBounds, createJointState, buildPivots, transformLocalToWorld, hitRay } = SkeletonFitRig;
 const { MIN_DISTANCE, MAX_DISTANCE } = SkeletonFitCamera;
 const {
   downloadObj, downloadJson, measurementTable, createBodyControls,
@@ -16,7 +13,7 @@ const MAX_BODIES = 4;
 const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
-let bodies = [], selectedId = null, idCounter = 1, drag = null, sourceCache = {}, selectionMode = false, serverWritable = false;
+let bodies = [], selectedId = null, idCounter = 1, sourceCache = {}, selectionMode = false, serverWritable = false;
 const statues = SkeletonFitStatues;
 let lastBoneHit = null;
 const fleshSession = SkeletonFitFleshSession.create({
@@ -27,14 +24,41 @@ const fleshSession = SkeletonFitFleshSession.create({
   getSource: sex => sourceCache[sex]
 });
 const fleshUI = fleshSession.ui;
+const joints = SkeletonFitJoints;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
+function commitBody(body) {
+  if (!body) return;
+  joints.sync(body);
+  const active = body.id === selectedId ? jointsUI.activeJointId() : null, known = active && joints.exists(body, active) ? active : null;
+  body.jointTint = known ? new Set(SkeletonFitPose.movedBones(body, known)) : null;
+  renderer.uploadBody(body, known);
+  fleshSession.syncBody(body);
+}
+function worldHit(x, y) {
+  const ray = SkeletonFitCamera.screenRay(camera, x, y, canvas.getBoundingClientRect()), hit = hitRay(bodies, ray);
+  return hit ? { ray, distance: hit.distance, bone: hit.name, body: hit.body } : null;
+}
+function setPressed(id, on) {
+  if ($(id).getAttribute('aria-pressed') !== String(on)) $(id).setAttribute('aria-pressed', String(on));
+}
 const draw = () => {
-  renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera,
-    fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1, fleshUI ? fleshUI.showPoints() : true);
+  const body = selectedBody(), id = body ? jointsUI.activeJointId() : null;
+  renderer.uploadOverlay(selectedId, id && joints.exists(body, id) ? SkeletonFitJointsView.rangeOverlay(body, id, jointsUI.focusAxis()) : null);
+  renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), jointsUI.showMarkers(), camera,
+    fleshUI.isOpen() ? fleshUI.opacity() : 1, fleshUI.showPoints());
   statues.drawGizmo(camera, canvas);
+  setPressed('fleshToggle', fleshUI.isOpen());
+  setPressed('jointsToggle', jointsUI.isOpen());
 };
-const uploadBody = body => { renderer.uploadBody(body, $('jointSelect').value); fleshSession.syncBody(body); };
+const uploadBody = commitBody;
+const jointsUI = SkeletonFitJointsUI.create({
+  canvas, getBody: () => selectedBody(), getBodies: () => bodies, rig: SkeletonFitRig, draw, worldHit,
+  commit: body => { commitBody(body); draw(); },
+  refreshView: () => { syncSelectedControls(); draw(); },
+  selectBody: id => selectBody(id),
+  onOpen: () => { if (fleshUI.isOpen()) fleshUI.setOpen(false); }
+});
 const disposeBody = body => renderer.disposeBody(body);
 
 async function addBody(sex, height, arranged = true) {
@@ -151,9 +175,11 @@ async function changeBodySex(body, sex) {
     const old = {
       id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt,
       joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry,
-      selectedBone: body.selectedBone, selectedBones: body.selectedBones
+      selectedBone: body.selectedBone, selectedBones: body.selectedBones,
+      jointMeta: body.jointMeta, customJoints: body.customJoints, jointSlide: body.jointSlide
     };
     Object.assign(body, replacement, old);
+    joints.prune(body);
     const names = body.meshes.map(mesh => mesh.name);
     body.boneTransforms = Object.fromEntries(Object.entries(old.boneTransforms).filter(([name]) => names.includes(name)));
     if (!names.includes(body.selectedBone)) body.selectedBone = names[0];
@@ -164,7 +190,7 @@ async function changeBodySex(body, sex) {
 }
 function syncSelectedControls() {
   const body = selectedBody(), disabled = !body;
-  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'jointSelect', 'jointX', 'jointY', 'jointZ', 'posePreset', 'applyPose', 'resetJoint', 'resetPose', 'boneSelect', 'boneSymmetry', 'resetBone']) $(id).disabled = disabled;
+  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'boneSelect', 'boneSymmetry', 'resetBone']) $(id).disabled = disabled;
   templateUI.syncTemplateControls();
   if (!body) {
     $('activeBodyLabel').textContent = 'No body selected';
@@ -173,6 +199,7 @@ function syncSelectedControls() {
     $('boneSelect').replaceChildren();
     $('boneSelectionCount').textContent = 'Spawn a body to select bones.';
     $('selectedBones').textContent = '';
+    jointsUI.sync();
     return;
   }
   $('activeBodyLabel').textContent = `${body.sex} · ${body.height.toFixed(2)} m`;
@@ -180,7 +207,9 @@ function syncSelectedControls() {
   $('bodySex').value = body.sex;
   $('worldX').value = body.worldX.toFixed(2); $('worldZ').value = body.worldZ.toFixed(2);
   $('worldYaw').value = body.yaw.toFixed(0); $('worldTilt').value = body.tilt.toFixed(0);
-  bodyControls.syncJoints(body); bodyControls.syncBones(body); updateSceneLabel();
+  bodyControls.syncBones(body); jointsUI.sync();
+  for (const other of bodies) if (other === body || other.jointTint) commitBody(other);
+  updateSceneLabel();
 }
 function updateSceneLabel() {
   const bits = [];
@@ -208,11 +237,6 @@ function updateTargets() {
   const body = selectedBody();
   if (!body) { $('targets').innerHTML = ''; return; }
   $('targets').innerHTML = measurementTable(body.fit);
-}
-function applyPose(body, preset) {
-  applyPosePreset(body, preset);
-  $('worldTilt').value = body.tilt.toFixed(0);
-  uploadBody(body); bodyControls.syncJoints(body);
 }
 function checkReach() {
   const source = selectedBody();
@@ -276,6 +300,7 @@ function refreshBodyGeometry(body) {
   if (source) { body.meta = source.meta; body.sourceMesh = source.mesh; }
   body.fit = fitVertical(body.meta, body.height, formulaTargets(body.sex, body.height));
   body.meshes = transformToFit(body.sourceMesh, makeBaseFit(body.meta), body.fit);
+  joints.prune(body);
   buildPivots(body);
   updateGroundHeight(body);
   uploadBody(body);
@@ -288,25 +313,29 @@ const keyController = SkeletonFitCamera.createKeyController(camera, {
   onToggle: () => toggleFreecamMode(),
   onDraw: draw
 });
-function selectMarkerAt(clientX, clientY) {
-  if (!$('showJoints').checked) return false;
-  const rect = canvas.getBoundingClientRect();
+function selectMarkerAt(x, y) {
+  const body = selectedBody(), rect = canvas.getBoundingClientRect();
+  if (!body || !jointsUI.showMarkers()) return false;
   let nearest = null;
-  for (const body of bodies) for (const [label, pivotId, chain] of JOINT_MARKERS) {
-    const local = SkeletonFitRig.transformJointChain(body.pivots[pivotId], body, chain);
-    const screen = SkeletonFitCamera.projectPoint(camera, transformLocalToWorld(body, local), rect);
-    if (!screen) continue;
-    const distance = Math.hypot(screen[0] - clientX, screen[1] - clientY);
-    if (distance <= 16 && (!nearest || distance < nearest.distance)) nearest = { body, label, distance };
+  for (const id of SkeletonFitPose.jointIds(body)) {
+    const screen = SkeletonFitCamera.projectPoint(camera, transformLocalToWorld(body, SkeletonFitPose.jointPoint(body, id)), rect);
+    const distance = screen ? Math.hypot(screen[0] - x, screen[1] - y) : Infinity;
+    if (distance <= 13 && (!nearest || distance < nearest.distance)) nearest = { id, distance };
   }
-  if (!nearest) return false;
-  selectBody(nearest.body.id);
-  $('jointSelect').value = nearest.label;
-  bodyControls.syncJoints(nearest.body);
-  return true;
+  if (nearest) jointsUI.select(nearest.id);
+  return Boolean(nearest);
 }
-function hitBone(x, y) {
-  return hitRay(bodies, SkeletonFitCamera.screenRay(camera, x, y, canvas.getBoundingClientRect()));
+function clickScene(x, y, additive) {
+  const ray = SkeletonFitCamera.screenRay(camera, x, y, canvas.getBoundingClientRect()), hit = hitRay(bodies, ray);
+  if (hit) {
+    const world = [0, 1, 2].map(i => ray.eye[i] + ray.dir[i] * hit.distance);
+    lastBoneHit = { bone: hit.name, body: hit.body, point: SkeletonFitFlesh.worldToBoneLocal(world, hit.body, hit.name) };
+    if (fleshUI.isOpen() && !additive) fleshUI.setBone(hit.name, hit.body);
+    bodyControls.selectBones(hit.body, [hit.name], additive, additive);
+  } else if (!additive) {
+    const statueHit = hitRay(statues.get(), ray);
+    if (statueHit) statues.select(statueHit.body.id);
+  }
 }
 function selectBonesInBox(x1, y1, x2, y2, additive) {
   const rect = canvas.getBoundingClientRect();
@@ -322,18 +351,7 @@ function selectBonesInBox(x1, y1, x2, y2, additive) {
     groups.reduce((best, group) => group.names.length > (best?.names.length || 0) ? group : best, null);
   if (match?.names.length) bodyControls.selectBones(match.body, match.names, additive);
 }
-function drawSelectionBox(x1, y1, x2, y2) {
-  const box = $('selectionBox'), rect = canvas.getBoundingClientRect();
-  box.hidden = false;
-  box.style.left = `${Math.min(x1, x2) - rect.left}px`;
-  box.style.top = `${Math.min(y1, y2) - rect.top}px`;
-  box.style.width = `${Math.abs(x2 - x1)}px`;
-  box.style.height = `${Math.abs(y2 - y1)}px`;
-}
-const bodyControls = createBodyControls({
-  $, uploadBody, draw, onBoneSelected: name => fleshUI.noteBone(name),
-  selectBody: id => selectBody(id)
-});
+const bodyControls = createBodyControls({ $, onBoneSelected: name => fleshUI.noteBone(name), selectBody: id => selectBody(id) });
 const templateUI = createTemplateUI({
   $, selectedBody: () => selectedBody(), sourceCache, loadSource,
   refreshBodiesForSexes, getWritable: () => serverWritable
@@ -347,15 +365,12 @@ function bindUI() {
   $('bodyHeightRange').addEventListener('input', () => { $('bodyHeight').value = Number($('bodyHeightRange').value).toFixed(2); changeHeight(Number($('bodyHeightRange').value)); });
   $('bodySex').addEventListener('change', () => changeBodySex(selectedBody(), $('bodySex').value));
   for (const [id, prop, lo, hi] of [['worldX', 'worldX', -10, 10], ['worldZ', 'worldZ', -10, 10], ['worldYaw', 'yaw', -180, 180], ['worldTilt', 'tilt', -90, 90]]) $(id).addEventListener('change', () => setWorld(id, prop, lo, hi));
-  $('jointSelect').addEventListener('change', () => bodyControls.syncJoints(selectedBody()));
-  for (const axis of ['X', 'Y', 'Z']) $(`joint${axis}`).addEventListener('input', () => bodyControls.jointFromUI(selectedBody()));
-  $('resetJoint').addEventListener('click', () => { const body = selectedBody(); if (!body) return; body.joints[$('jointSelect').value] = [0, 0, 0]; bodyControls.syncJoints(body); });
-  $('resetPose').addEventListener('click', () => { const body = selectedBody(); if (!body) return; resetPose(body); uploadBody(body); bodyControls.syncJoints(body); });
-  $('applyPose').addEventListener('click', () => { const body = selectedBody(); if (body) applyPose(body, $('posePreset').value); });
   $('fleshToggle').addEventListener('click', () => {
+    if (!fleshUI.isOpen()) jointsUI.setOpen(false);
     fleshUI.setOpen(!fleshUI.isOpen());
-    $('fleshToggle').setAttribute('aria-pressed', String(fleshUI.isOpen()));
   });
+  $('jointsToggle').addEventListener('click', () => jointsUI.setOpen(!jointsUI.isOpen()));
+  jointsUI.bindKey();
   $('editBone').addEventListener('click', () => {
     selectionMode = !selectionMode;
     $('editBone').setAttribute('aria-pressed', String(selectionMode));
@@ -386,7 +401,6 @@ function bindUI() {
       $('fitStatus').textContent = text;
     }
   });
-  $('showJoints').addEventListener('change', draw);
   $('reachTolerance').addEventListener('input', () => { $('toleranceValue').textContent = `${Number($('reachTolerance').value).toFixed(2)} m`; });
   $('checkReach').addEventListener('click', checkReach);
   $('downloadObj').addEventListener('click', () => downloadObj(selectedBody()));
@@ -396,96 +410,11 @@ function bindUI() {
   $('zoomIn').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(0.9); });
   $('zoomOut').addEventListener('click', () => { canvas.focus({ preventScroll: true }); zoomBy(1.11); });
   $('zoomRange').addEventListener('input', () => { camera.distance = Number($('zoomRange').value); updateCameraUI(); draw(); });
-  canvas.addEventListener('contextmenu', event => event.preventDefault());
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
-    event.preventDefault();
-    canvas.focus({ preventScroll: true });
-    // the statue gismo takes precedence over orbiting: axis arrow first, then a
-    // rotation ring, then the statue body itself
-    if (statues.gizmoOn() && statues.selected() && event.button === 0) {
-      const axis = statues.hitAxis(event.clientX, event.clientY, camera, canvas);
-      if (axis) {
-        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-          button: event.button, mode: 'statue-axis', axis, additive: event.shiftKey, moved: false };
-        canvas.setPointerCapture(event.pointerId);
-        return;
-      }
-      const ring = statues.hitRing(event.clientX, event.clientY, camera, canvas);
-      if (ring) {
-        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
-          button: event.button, mode: 'statue-ring', axis: ring, additive: event.shiftKey, moved: false };
-        canvas.setPointerCapture(event.pointerId);
-        return;
-      }
-    }
-    // with the flesh panel open a left click picks a point, it must never orbit the camera
-    const picking = fleshUI.isOpen() && event.button === 0;
-    const mode = picking ? 'pick' : event.button === 1 || (!camera.freecam && !selectionMode && event.shiftKey && event.button === 0)
-      ? 'pan' : selectionMode && event.button === 0 ? 'select' : 'orbit';
-    drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button, mode, additive: event.shiftKey, moved: false };
-    canvas.setPointerCapture(event.pointerId);
+  SkeletonFitPointer.bind({
+    canvas, camera, statues, fleshUI, jointsUI, box: $('selectionBox'), draw, boxSelectBones: selectBonesInBox,
+    clickMarker: selectMarkerAt, clickScene, selecting: () => selectionMode, fast: () => keyController.keys.shift,
+    afterWheel: () => { if (!camera.freecam) updateCameraUI(); }
   });
-  canvas.addEventListener('pointermove', event => {
-    if (!drag) {
-      if (statues.gizmoOn()) {
-        const axis = statues.hitAxis(event.clientX, event.clientY, camera, canvas);
-        const ring = axis ? null : statues.hitRing(event.clientX, event.clientY, camera, canvas);
-        statues.setHover(axis ? 'axis-' + axis : ring ? 'ring-' + ring : null);
-        canvas.style.cursor = axis || ring ? 'grab' : '';
-      }
-      return;
-    }
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    drag.x = event.clientX; drag.y = event.clientY;
-    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
-    if (drag.mode === 'select' || drag.mode === 'pick') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
-    if (drag.mode === 'statue-axis') {
-      statues.moveAlongAxis(statues.selected(), drag.axis, [drag.x - dx, drag.y - dy], [drag.x, drag.y], camera, canvas);
-      drag.moved = true;
-      return;
-    }
-    if (drag.mode === 'statue-ring') {
-      statues.rotateAboutAxis(statues.selected(), drag.axis, [drag.x - dx, drag.y - dy], [drag.x, drag.y], camera, canvas);
-      drag.moved = true;
-      return;
-    }
-    if (drag.mode === 'orbit') SkeletonFitCamera.dragRotate(camera, dx, dy);
-    else SkeletonFitCamera.dragPan(camera, dx, dy, canvas.clientHeight);
-    draw();
-  });
-  canvas.addEventListener('pointerup', event => {
-    if (!drag) return;
-    $('selectionBox').hidden = true;
-    // a statue drag ends here; it must not also count as a bone click
-    if (drag.mode === 'statue-axis' || drag.mode === 'statue-ring') { drag = null; return; }
-    if (drag.button === 0) {
-      if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
-      else if (drag.mode === 'pick' && drag.moved) fleshUI.selectPointsInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
-      else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY, drag.additive) && !selectMarkerAt(event.clientX, event.clientY)) {
-        const hit = hitBone(event.clientX, event.clientY);
-        if (hit) {
-          const ray = SkeletonFitCamera.screenRay(camera, event.clientX, event.clientY, canvas.getBoundingClientRect());
-          const world = [0, 1, 2].map(i => ray.eye[i] + ray.dir[i] * hit.distance);
-          lastBoneHit = { bone: hit.name, body: hit.body, point: SkeletonFitFlesh.worldToBoneLocal(world, hit.body, hit.name) };
-          if (fleshUI.isOpen() && !drag.additive) fleshUI.setBone(hit.name, hit.body);
-        }
-        if (hit) bodyControls.selectBones(hit.body, [hit.name], drag.additive, drag.additive);
-        else if (!drag.additive) {
-          const statueHit = hitRay(statues.get(), SkeletonFitCamera.screenRay(event.clientX, event.clientY, canvas.getBoundingClientRect()));
-          if (statueHit) statues.select(statueHit.body.id);
-        }
-      }
-    }
-    drag = null;
-  });
-  canvas.addEventListener('pointercancel', () => { $('selectionBox').hidden = true; drag = null; });
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    SkeletonFitCamera.wheelMove(camera, event.deltaY, event.deltaMode, event.shiftKey || keyController.keys.shift);
-    if (!camera.freecam) updateCameraUI();
-    draw();
-  }, { passive: false });
   window.addEventListener('keydown', handleStatueKey);
   window.addEventListener('keydown', keyController.handleKeyDown);
   window.addEventListener('keyup', keyController.handleKeyUp);
@@ -493,7 +422,6 @@ function bindUI() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keyController.clear(); });
   window.addEventListener('resize', draw);
 }
-// H shows the statue gizmo so it can be placed by hand
 function handleStatueKey(event) {
   if (event.metaKey || event.altKey || event.ctrlKey) return;
   if (SkeletonFitCamera.isTextEditingTarget(event.target)) return;

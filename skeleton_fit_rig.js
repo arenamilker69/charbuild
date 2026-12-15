@@ -1,45 +1,19 @@
 'use strict';
 
 const SkeletonFitRig = (() => {
-  const JOINT_NAMES = ['neck', 'girdleL', 'shoulderL', 'elbowL', 'wristL', 'girdleR', 'shoulderR', 'elbowR', 'wristR', 'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR'];
-  const JOINT_MARKERS = [
-    ['neck', 'neck', []],
-    ['girdleL', 'girdleL', []], ['shoulderL', 'shoulderL', ['girdleL']], ['elbowL', 'elbowL', ['girdleL', 'shoulderL']], ['wristL', 'wristL', ['girdleL', 'shoulderL', 'elbowL']],
-    ['girdleR', 'girdleR', []], ['shoulderR', 'shoulderR', ['girdleR']], ['elbowR', 'elbowR', ['girdleR', 'shoulderR']], ['wristR', 'wristR', ['girdleR', 'shoulderR', 'elbowR']],
-    ['hipL', 'hipL', []], ['kneeL', 'kneeL', ['hipL']], ['ankleL', 'ankleL', ['hipL', 'kneeL']],
-    ['hipR', 'hipR', []], ['kneeR', 'kneeR', ['hipR']], ['ankleR', 'ankleR', ['hipR', 'kneeR']]
-  ];
+  const P = SkeletonFitPose;
+  const { JOINT_NAMES, JOINT_MARKERS, isFootBone, boneChain } = P;
   const COLORS = {
     head: [0.82, 0.69, 0.48], neck: [0.89, 0.76, 0.56], torso: [0.78, 0.80, 0.77],
     arm: [0.89, 0.77, 0.58], leg: [0.76, 0.72, 0.61], hip: [0.70, 0.78, 0.82], shoulder: [0.76, 0.80, 0.77]
   };
+  const TINT = [0.63, 0.50, 0.90];
   const rotatePoint = (point, pivot, degrees) => SkeletonFitCamera.rotatePoint(point, pivot, degrees);
 
-  function transformJointChain(point, body, chain) {
-    const nodes = [];
-    for (const id of chain) {
-      let pivot = body.pivots[id].slice();
-      for (const prior of nodes) pivot = rotatePoint(pivot, prior.pivot, prior.angles);
-      nodes.push({ pivot, angles: body.joints[id] });
-    }
-    let result = point.slice();
-    for (const node of nodes) result = rotatePoint(result, node.pivot, node.angles);
-    return result;
-  }
-  function isFootBone(name) {
-    return /^Foot/.test(name) || /^(Tal|Cal|Cub|Nav|InterCun|LatCun|MedCun)_/.test(name);
-  }
-  function boneChain(name) {
-    if (['Head', 'Jaw', 'C1'].includes(name) || /^C[2-7]$/.test(name)) return ['neck'];
-    const side = name.endsWith('_L') ? 'L' : 'R';
-    if (name.startsWith('Scapula_') || name.startsWith('Clavicula_')) return [`girdle${side}`];
-    if (name.startsWith('Humerus_')) return [`girdle${side}`, `shoulder${side}`];
-    if (name.startsWith('Radius_') || name.startsWith('Ulna_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
-    if (name.startsWith('Hand')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`, `wrist${side}`];
-    if (name.startsWith('Femur_')) return [`hip${side}`];
-    if (name.startsWith('Patella_') || name.startsWith('Tibia_') || name.startsWith('Fibula_')) return [`hip${side}`, `knee${side}`];
-    if (isFootBone(name)) return [`hip${side}`, `knee${side}`, `ankle${side}`];
-    return [];
+  const transformJointChain = (point, body, chain) => P.apply(P.chainAffine(body, chain), point);
+  function worldToBodyLocal(body, world) {
+    const a = rotatePoint([world[0] - body.worldX, world[1] - body.worldY, world[2] - body.worldZ], [0, 0, 0], [0, -body.yaw, 0]);
+    return rotatePoint(a, [0, 0, 0], [-body.tilt, 0, 0]);
   }
   function bounds(vertices) {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -140,7 +114,7 @@ const SkeletonFitRig = (() => {
     return value ? SkeletonFitBones.transformPoint(point, body.partBounds.get(name).center, value) : point;
   }
   function posedBonePoint(point, body, name) {
-    return transformJointChain(transformBonePoint(point, body, name), body, boneChain(name));
+    return P.posePoint(body, name, transformBonePoint(point, body, name));
   }
   function packGeometry(body) {
     let vertexCount = 0;
@@ -148,48 +122,57 @@ const SkeletonFitRig = (() => {
     const positions = new Float32Array(vertexCount * 3);
     const normals = new Float32Array(vertexCount * 3);
     const colors = new Float32Array(vertexCount * 3);
+    const memo = new Map(), tint = body.jointTint;
     let cursor = 0;
     body.pickMeshes = [];
     for (const obj of body.meshes) {
       const selected = body.selectedBones.has(obj.name);
-      const color = selected ? [1, 0.52, 0.12] : (COLORS[obj.category] || [0.80, 0.77, 0.68]);
-      const vertices = obj.vertices.map(point => posedBonePoint(point, body, obj.name));
-      body.pickMeshes.push({ name: obj.name, vertices, faces: obj.faces, box: bounds(vertices) });
-      for (const face of obj.faces) {
-        const q = face.map(index => vertices[index]);
-        const a = q[0], b = q[1], c = q[2];
+      const color = selected ? [1, 0.52, 0.12] : tint && tint.has(obj.name) ? TINT : (COLORS[obj.category] || [0.80, 0.77, 0.68]);
+      const { m, t } = P.boneAffine(body, obj.name, memo);
+      const offset = body.boneTransforms[obj.name], center = offset ? body.partBounds.get(obj.name).center : null;
+      const source = obj.vertices, count = source.length, vertices = new Array(count);
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < count; i++) {
+        const p = offset ? SkeletonFitBones.transformPoint(source[i], center, offset) : source[i];
+        const x = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], y = m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], z = m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2];
+        vertices[i] = [x, y, z];
+        if (x < min[0]) min[0] = x; if (x > max[0]) max[0] = x;
+        if (y < min[1]) min[1] = y; if (y > max[1]) max[1] = y;
+        if (z < min[2]) min[2] = z; if (z > max[2]) max[2] = z;
+      }
+      body.pickMeshes.push({ name: obj.name, vertices, faces: obj.faces, box: { min, max, center: min.map((v, i) => (v + max[i]) * 0.5) } });
+      const cr = color[0], cg = color[1], cb = color[2], faces = obj.faces;
+      for (let f = 0; f < faces.length; f++) {
+        const face = faces[f], a = vertices[face[0]], b = vertices[face[1]], c = vertices[face[2]];
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
         const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const length = Math.hypot(nx, ny, nz) || 1;
         nx /= length; ny /= length; nz /= length;
-        for (const p of q) {
-          positions[cursor] = p[0]; normals[cursor] = nx; colors[cursor++] = color[0];
-          positions[cursor] = p[1]; normals[cursor] = ny; colors[cursor++] = color[1];
-          positions[cursor] = p[2]; normals[cursor] = nz; colors[cursor++] = color[2];
+        for (let k = 0; k < 3; k++) {
+          const q = k === 0 ? a : k === 1 ? b : c;
+          positions[cursor] = q[0]; normals[cursor] = nx; colors[cursor++] = cr;
+          positions[cursor] = q[1]; normals[cursor] = ny; colors[cursor++] = cg;
+          positions[cursor] = q[2]; normals[cursor] = nz; colors[cursor++] = cb;
         }
       }
     }
     return { positions, normals, colors, vertexCount };
   }
   function jointMarkerPoints(body, activeJoint) {
-    const entries = JOINT_MARKERS;
-    const positions = new Float32Array(entries.length * 3);
-    const normals = new Float32Array(entries.length * 3);
-    const colors = new Float32Array(entries.length * 3);
-    let n = 0;
-    for (const [label, pivotId, chain] of entries) {
-      const p = transformJointChain(body.pivots[pivotId], body, chain);
-      const selected = label === activeJoint;
-      positions.set(p, n);
-      normals.set([0, 1, 0], n);
-      colors.set(selected ? [0.88, 0.48, 0.08] : [0.45, 0.53, 0.59], n);
-      n += 3;
-    }
-    return { positions, normals, colors, count: entries.length };
+    const ids = P.jointIds(body), count = ids.length, alerts = body.jointAlerts;
+    const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3), colors = new Float32Array(count * 3);
+    ids.forEach((id, i) => {
+      const point = P.jointPoint(body, id);
+      const color = id === activeJoint ? [0.88, 0.48, 0.08] : alerts && alerts.has(id) ? [0.84, 0.22, 0.24] : i >= JOINT_NAMES.length ? [0.55, 0.40, 0.78] : [0.45, 0.53, 0.59];
+      positions.set(point, i * 3); normals.set([0, 1, 0], i * 3); colors.set(color, i * 3);
+    });
+    return { positions, normals, colors, count };
   }
   function resetPose(body) {
     body.joints = createJointState();
+    body.jointSlide = {};
+    for (const joint of body.customJoints || []) joint.value = [0, 0, 0];
   }
   function applyPosePreset(body, preset) {
     resetPose(body);
@@ -246,31 +229,22 @@ const SkeletonFitRig = (() => {
     return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   }
   function targetLocalPoint(body, target) {
-    const pivot = id => body.pivots[id];
-    const joint = (name, chain = []) => transformJointChain(pivot(name), body, chain);
     switch (target) {
       case 'head': return posedBonePoint(body.partBounds.get('Head').center, body, 'Head');
-      case 'neck': return pivot('neck');
-      case 'chest': return boneCenter(body, name => /^T\d+$|^Rib|^Sternum$/.test(name));
-      case 'pelvis': return boneCenter(body, name => /^Pelvis_|^Sacrum$/.test(name));
-      case 'shoulderL': return joint('shoulderL', ['girdleL']); case 'shoulderR': return joint('shoulderR', ['girdleR']);
-      case 'elbowL': return joint('elbowL', ['girdleL', 'shoulderL']); case 'elbowR': return joint('elbowR', ['girdleR', 'shoulderR']);
+      case 'chest': return P.posePoint(body, 'Sternum', boneCenter(body, name => /^T\d+$|^Rib|^Sternum$/.test(name)));
+      case 'pelvis': return P.posePoint(body, 'Sacrum', boneCenter(body, name => /^Pelvis_|^Sacrum$/.test(name)));
       case 'handL': return posedBonePoint(body.partBounds.get('HandDistP3_L').center, body, 'HandDistP3_L');
       case 'handR': return posedBonePoint(body.partBounds.get('HandDistP3_R').center, body, 'HandDistP3_R');
-      case 'hipL': return pivot('hipL'); case 'hipR': return pivot('hipR');
-      case 'kneeL': return joint('kneeL', ['hipL']); case 'kneeR': return joint('kneeR', ['hipR']);
-      case 'footL': return transformJointChain(footTip(body, 'L'), body, ['hipL', 'kneeL', 'ankleL']);
-      case 'footR': return transformJointChain(footTip(body, 'R'), body, ['hipR', 'kneeR', 'ankleR']);
-      default: return [0, 0, 0];
+      case 'footL': return P.posePoint(body, 'Tal_L', footTip(body, 'L'));
+      case 'footR': return P.posePoint(body, 'Tal_R', footTip(body, 'R'));
+      default: return JOINT_NAMES.includes(target) ? P.jointPoint(body, target) : [0, 0, 0];
     }
   }
   function limbReach(body, limb) {
     const side = limb.endsWith('L') ? 'L' : 'R';
     if (limb.startsWith('hand')) {
-      const girdle = `girdle${side}`, shoulderId = `shoulder${side}`, elbowId = `elbow${side}`, wristId = `wrist${side}`;
-      const shoulder = transformJointChain(body.pivots[shoulderId], body, [girdle]);
-      const elbow = transformJointChain(body.pivots[elbowId], body, [girdle, shoulderId]);
-      const wrist = transformJointChain(body.pivots[wristId], body, [girdle, shoulderId, elbowId]);
+      const shoulderId = `shoulder${side}`, elbowId = `elbow${side}`, wristId = `wrist${side}`;
+      const shoulder = P.jointPoint(body, shoulderId), elbow = P.jointPoint(body, elbowId), wrist = P.jointPoint(body, wristId);
       const tip = body.partBounds.get(`HandDistP3_${side}`).center;
       const endpoint = posedBonePoint(tip, body, `HandDistP3_${side}`);
       return { base: shoulder, endpoint, maximum: distance3(shoulder, elbow) + distance3(elbow, wrist) + distance3(wrist, endpoint) };
@@ -280,8 +254,8 @@ const SkeletonFitRig = (() => {
     const ankle = body.pivots[`ankle${side}`];
     const tip = footTip(body, side);
     return {
-      base: hip,
-      endpoint: transformJointChain(tip, body, [`hip${side}`, `knee${side}`, `ankle${side}`]),
+      base: P.jointPoint(body, `hip${side}`),
+      endpoint: P.posePoint(body, `Tal_${side}`, tip),
       maximum: distance3(hip, knee) + distance3(knee, ankle) + distance3(ankle, tip)
     };
   }
@@ -312,10 +286,12 @@ const SkeletonFitRig = (() => {
     const fmt = n => Math.abs(n) < 5e-11 ? '0.0000000000' : n.toFixed(10);
     const output = ['# Fitted Blue skeleton; units m; axes X right, Y up, Z forward.', 'mtllib standard_blue.mtl', 'usemtl standard_blue'];
     let index = 1;
+    const memo = new Map();
     for (const obj of meshes) {
       output.push('', `o ${obj.name}`, `g ${obj.name}`);
+      const xf = P.boneAffine(body, obj.name, memo);
       for (const v of obj.vertices) {
-        const p = posedBonePoint(v, body, obj.name);
+        const p = P.apply(xf, transformBonePoint(v, body, obj.name));
         output.push(`v ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])}`);
       }
       for (const face of obj.faces) output.push(`f ${face.map(i => i + index).join(' ')}`);
@@ -383,6 +359,16 @@ const SkeletonFitRig = (() => {
     const t = edge2.reduce((sum, n, i) => sum + n * q[i], 0) / det;
     return t > 1e-6 ? t : Infinity;
   }
+  function raySpan(body, name, worldRay) {
+    const ray = localRay(body, worldRay), mesh = body.pickMeshes.find(item => item.name === name);
+    let near = Infinity, far = -Infinity;
+    for (const [a, b, c] of mesh ? mesh.faces : []) {
+      const t = rayTriangle(ray, mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]);
+      if (t === Infinity) continue;
+      near = Math.min(near, t); far = Math.max(far, t);
+    }
+    return near === Infinity ? null : { near, far };
+  }
   function hitRay(bodies, worldRay) {
     let best = null, nearest = Infinity;
     for (const body of bodies) {
@@ -427,11 +413,11 @@ const SkeletonFitRig = (() => {
 
   return {
     JOINT_NAMES, JOINT_MARKERS, COLORS,
-    transformJointChain, isFootBone, boneChain, bounds, localBoxCorners,
+    transformJointChain, worldToBodyLocal, isFootBone, boneChain, bounds, localBoxCorners,
     updateGroundHeight, worldBounds, mergedBounds, createJointState,
     closestSurfaceMidpoint, buildPivots, transformBonePoint, posedBonePoint,
     packGeometry, jointMarkerPoints, resetPose, applyPosePreset,
     transformLocalToWorld, targetLocalPoint, limbReach, targetRadius,
-    evaluateReach, serializeOBJ, buildFitJson, hitRay, surfaceGapBetween
+    evaluateReach, serializeOBJ, buildFitJson, hitRay, raySpan, surfaceGapBetween
   };
 })();

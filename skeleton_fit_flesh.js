@@ -56,31 +56,11 @@ const SkeletonFitFlesh = (() => {
     if (!value || !frame) return point.slice();
     return SkeletonFitTemplates.invertTransformPoint(point, frame.center, value);
   }
-  function unrotatePoint(point, pivot, degrees) {
-    let [x, y, z] = point.map((n, i) => n - pivot[i]);
-    const rx = degrees[0] * Math.PI / 180, ry = degrees[1] * Math.PI / 180, rz = degrees[2] * Math.PI / 180;
-    let c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c + y * s, -x * s + y * c];
-    c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c - z * s, x * s + z * c];
-    c = Math.cos(rx); s = Math.sin(rx); [y, z] = [y * c + z * s, -y * s + z * c];
-    return [x + pivot[0], y + pivot[1], z + pivot[2]];
-  }
-  function undoJointChain(point, body, chain) {
-    if (!chain.length) return point.slice();
-    const nodes = [];
-    for (const id of chain) {
-      let pivot = body.pivots[id].slice();
-      for (const prior of nodes) pivot = SkeletonFitCamera.rotatePoint(pivot, prior.pivot, prior.angles);
-      nodes.push({ pivot, angles: body.joints[id] });
-    }
-    let result = point.slice();
-    for (const node of [...nodes].reverse()) result = unrotatePoint(result, node.pivot, node.angles);
-    return result;
-  }
   function worldToBoneLocal(world, body, name) {
     if (!body.pivots || !body.joints) return null;
     const p = world.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i]);
     const local = SkeletonFitCamera.rotatePoint(SkeletonFitCamera.rotatePoint(p, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
-    const fitted = undoBoneOffset(undoJointChain(local, body, SkeletonFitRig.boneChain(name)), body, name);
+    const fitted = undoBoneOffset(SkeletonFitPose.unposePoint(body, name, local), body, name);
     // stored coordinates are relative to the bone: a fraction of its box
     const frame = boneFrame(body, name);
     return frame ? fitted.map((v, i) => (v - frame.center[i]) / frame.half[i]) : fitted;
@@ -472,7 +452,7 @@ const SkeletonFitFlesh = (() => {
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,
-    worldToBoneLocal, undoJointChain, undoBoneOffset,
+    worldToBoneLocal, undoBoneOffset,
     SHAPES, addShape, addShapeAsync, normalizePointCount
   };
 })();

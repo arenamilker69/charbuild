@@ -13,15 +13,9 @@ whole-body scale. The pelvis ring stays intact, so fitted torso and leg sizes
 can differ slightly from their targets.
 
 Spawn up to four bodies to compare them side by side. Adjust each selected
-body's height, sex, world position, and orientation independently. Presets
-cover standing, sitting, squatting, kneeling, hands-and-knees, elbows-and-knees,
-prone, supine, and raised arms.
-The joint editor exposes separate neck, shoulder, elbow, wrist, hip, knee, and
-ankle controls on all three axes. Separate collarbone/girdle controls move the
-clavicle and scapula with the arm; shoulder rotation is centered at the
-scapula–humerus seam. The complete foot group—including cuboid, navicular,
-and cuneiform meshes—follows the ankle chain. Joint markers are optional (off
-initially) and appear only on the selected body. Right-drag or left-drag to orbit,
+body's height, sex, world position, and orientation independently. Posing,
+joint types, joint limits and your own extra joints live in the **Joints (J)**
+popup, described in the next section. Right-drag or left-drag to orbit,
 Shift-drag to pan, and use the wheel or the visible zoom
 controls to change camera distance. Press `F` (or click **Freecam (F)**) to
 toggle free-moving camera navigation: drag to look around, use `W`/`A`/`S`/`D`
@@ -31,6 +25,93 @@ forward/backward along the look direction. Resizing a skeleton does not auto-zoo
 camera. **Fit all bodies** is an explicit framing action. The reach check
 compares the target surface gap from the shoulder/hip against measured full
 limb length and separately reports whether the current endpoint is in contact.
+
+## Joints: types, limits and your own joints
+
+Press `J` (or click **Joints (J)** above the viewer) to open the joint popup. It
+always edits the selected body. The Joints and Flesh popups are never open
+together: opening one closes the other.
+
+**Body joints.** Every body has 15 built-in joints: the neck, and on each side
+the collarbone / girdle, shoulder, elbow, wrist, hip, knee and ankle. The
+collarbone joint moves the clavicle and scapula with the arm, shoulder rotation
+is centred at the scapula–humerus seam, and the complete foot group—including
+cuboid, navicular and cuneiform meshes—follows the ankle. Pick a joint from the
+list, or click its marker in the view.
+
+**What every joint has**
+
+- **Type**: *Hinge* turns about one axis (knee, finger), *Ball* turns about X,
+  Y and Z (shoulder, hip), *Slider* slides along one axis without turning, and
+  *Fixed* locks the joint.
+- **Axis** (hinge and slider): type three numbers, or press **X**, **Y**, **Z**
+  or **Flip**. X is left / right, Y is up / down, Z is front / back, all in the
+  rest pose.
+- **Limits**: a **Min** and a **Max** per axis, in degrees (centimetres for a
+  slider). The hard caps are ±180° and ±50 cm.
+- **Move to test**: a slider between Min and Max. The body moves as you drag,
+  so you see at once whether the limits are right. A joint cannot be dragged
+  past its limits.
+- **Reset joint** returns it to rest. **Restore defaults** gives a body joint
+  its stock type and limits back. **Mirror to other side** copies the type,
+  axis and limits to the same joint on the other side of the body.
+
+**Your own joints.** The built-in set has no jaw, fingers, toes or spine. Press
+**Add joint**, then click the bone that should move, at the spot it should turn
+about. The new joint is a hinge. It moves the bone you clicked, plus the bones
+further out when you clicked a finger, a toe or the spine: a finger bone takes
+the rest of that finger, a vertebra takes the spine above it with its ribs, and
+the head and arms follow along. On top of the settings above, a joint of your
+own has:
+
+- **Name**.
+- **Carried by**: which joint moves this one. *Automatic* uses the joint that
+  already moves the bone it sits on, so a knuckle follows the wrist. You can
+  pick another joint, or *Nothing*.
+- **Bones this joint moves**: remove one with its ×, press **Pick in view** and
+  click bones to add or remove them, or select bones in the view (also with
+  **Select / box**) and press **Add selected**.
+- **Pivot**: press **Click a new spot** and click a bone, or type X Y Z in
+  centimetres (rest pose). A click puts the pivot in the middle of the bone's
+  thickness, not on its surface.
+- **Remove**, with **Undo** offered right after.
+- **Mirror to other side** creates the same joint on the opposite bone, or
+  updates it if it exists already. Joints on a midline bone such as the jaw
+  or a vertebra have no other side, so they do not show this button.
+
+A body holds up to 200 joints of your own. An edit that would make joints carry
+each other in a loop is refused with a message, and nothing changes.
+
+**In the view.** The bones a joint moves are tinted purple. Markers show every
+joint of the selected body: grey for body joints, purple for your own, orange
+for the one being edited and red for a joint outside its limits. Around the
+edited joint, green is the allowed range, red is blocked and the yellow needle
+is where the joint is now. **Show joint markers** hides the markers; they only
+show while the popup is open.
+
+**Whole-body poses.** Pick standing, sitting, squatting, kneeling, hands and
+knees, elbows and knees, on belly, on back or arms raised and press **Apply
+pose**. Every joint is reset first, and **Undo** brings the previous pose back.
+A preset, or a scene saved earlier, can put a joint outside limits you have
+tightened. Nothing is moved behind your back: the joint is flagged red and
+**Pull into range** moves every flagged joint to its nearest allowed position.
+
+**Saving.** **Save joints file** downloads `skeleton_studio_joints.json` with
+the types, axes and limits of all joints and the joints you added. It does not
+contain the pose. **Load joints file** replaces the selected body's joint setup
+with a file and keeps the body's pose; joints whose bone the body does not have
+are skipped and counted in the message, and **Undo** restores what was there.
+**Copy to other bodies** gives every other body in the scene the same setup.
+The scene JSON stores each body's joint setup together with its pose. Nothing
+is kept in the browser.
+
+`J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
+the flesh popup.
+
+Body joints turn about the body's own axes, exactly as before, so the presets
+and scenes saved by earlier versions pose the same. A joint of your own turns
+about an axis that is carried along by the joints above it, so a finger hinge
+keeps working when the arm is raised.
 
 ## Flesh: hack skin on the bones
 
@@ -109,15 +190,16 @@ Midline components cannot translate in X or rotate about Y/Z while symmetry
 is on. Turning symmetry on again copies the currently selected side to its
 partner; turning it off permits independent edits. Reset selected bones respects
 the current symmetry setting. These constraints apply to *individual offsets*,
-not to the existing independent joint sliders or asymmetric pose presets.
+not to the joint editor or asymmetric pose presets.
 
 The **Permanent skeleton templates** panel permanently modifies how bones are
 positioned and oriented relative to each other inside the baseline Male and
 Female skeletons independently:
 
 - **Save bone edits to Male/Female template** bakes the selected body's bone
-  offsets into that sex's baseline template (persisted in browser storage and
-  applied to all current and newly spawned bodies of that sex at any height).
+  offsets into that sex's baseline template (kept while the page is open, saved
+  with the scene JSON, and applied to all current and newly spawned bodies of
+  that sex at any height).
 - **Export male OBJ+JSON** / **Export female OBJ+JSON** downloads updated
   `standard_blue_male.obj` + `.json` or `standard_blue_female.obj` + `.json`
   files with the modified relative bone geometry baked directly into the OBJ
@@ -126,15 +208,16 @@ Female skeletons independently:
 **Reset Male/Female** restores factory bone relationships.
 
 **Download scene JSON** transfers the entire scene (bodies, world transforms,
-joints, bone edits, symmetry flags, permanent male/female templates and flesh)
-between browsers; **Open scene JSON** loads it back. Invalid imports leave the
+poses, joint setups, bone edits, symmetry flags, permanent male/female templates
+and flesh) between browsers; **Open scene JSON** loads it back. Invalid imports leave the
 current scene intact. These scenes are different from the single-body fit JSON.
 
 Download the selected body's fitted, posed OBJ and fit JSON from the page. The
 OBJ retains the bone objects and triangles; keep `standard_blue.mtl` beside it
 in an OBJ viewer. The JSON records height, mesh bounds, formula and fitted measurements, fit
-parameters, joint pivots, joint angles, bone offsets, symmetry setting, and world
-transform.
+parameters, joint pivots, joint angles, the joint setup (`joint_setup`: types,
+axes, limits and the joints you added, in the joints-file format), bone offsets,
+symmetry setting, and world transform.
 At either source model's default height, the HTML preview uses the existing OBJ
 vertices directly. Units are **m**; axes are **X right, Y up, Z forward**.
 
