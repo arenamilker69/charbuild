@@ -243,8 +243,8 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  function fitSurfaceHull(points, count, midline, limit, finalize = null, attempts = 10) {
-    let state = (2166136261 ^ count) >>> 0;
+  function fitSurfaceHull(points, count, midline, limit, finalize = null, attempts = 10, seedOffset = 0) {
+    let state = (2166136261 ^ count ^ Math.imul(seedOffset, 0x9e3779b1)) >>> 0;
     const stride = Math.max(1, Math.floor(points.length / 64));
     for (let i = 0; i < points.length; i += stride) for (let k = 0; k < 3; k++) state = Math.imul(state ^ Math.round(points[i][k] * 1e6), 16777619) >>> 0;
     const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -260,7 +260,7 @@ const SkeletonFitFleshGeom = (() => {
     };
     const exponentialDistanceCost = stats => {
       const scale = Math.max(limit.max, 1e-8);
-      const exp = distance => Math.expm1(Math.min(20, 2 * distance / scale));
+      const exp = distance => Math.expm1(Math.min(40, 4 * (distance / scale) ** 2));
       const mean = stats.hits.reduce((sum, hit) => sum + exp(hit.distance), 0) / Math.max(1, stats.hits.length);
       return scale * (mean + 0.3 * exp(stats.max));
     };
@@ -421,7 +421,7 @@ const SkeletonFitFleshGeom = (() => {
       const topo = topoFor(points, midline), violation = maxViolation(points, constraints, topo.tris);
       const hits = points.map(p => limit.nearest(p)), distances = hits.map(hit => hit.distance);
       const max = Math.max(...distances), scale = Math.max(limit.max, 1e-8);
-      const exp = distance => Math.expm1(Math.min(20, 2 * distance / scale));
+      const exp = distance => Math.expm1(Math.min(40, 4 * (distance / scale) ** 2));
       const cost = scale * (distances.reduce((sum, distance) => sum + exp(distance), 0) / distances.length + 0.3 * exp(max));
       return { topo, violation, hits, cost };
     };

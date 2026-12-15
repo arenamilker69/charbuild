@@ -370,11 +370,11 @@ const SkeletonFitFleshFit = (() => {
     const T = topoFor(candidate.pts, ctx.midline);
     return !isDegenerate(candidate.pts, ctx.minVol, T.tris) && maxViolation(candidate.pts, ctx.allCons, T.tris) <= 1e-5;
   }
-  function fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces) {
+  function fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces, searchSeed = 0, searchAttempts = 10) {
     const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc,boneFaces);ctx.midline=midline;
     if (pc < 8) {
       const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.proximityLimit,
-        candidate => repairContainment(candidate, ctx.allCons, midline, null, null, null));
+        candidate => repairContainment(candidate, ctx.allCons, midline, null, null, null), searchAttempts, searchSeed);
       if (points) {
         const candidate = { pts: points, vol: hexVolume(points, topoFor(points, midline).tris), ok: true };
         if (strictCandidate(candidate, ctx)) return finalizeBest(candidate, midline, paddingPct, null);
@@ -394,11 +394,34 @@ const SkeletonFitFleshFit = (() => {
   }
 
   async function fitHexParallel(boneVerts, midline, paddingPct, pointCount, boneFaces) {
-    if (normalizePointCount(pointCount) < 8) return fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces);
     const wt=(()=>{try{return require('worker_threads');}catch(e){return null;}})();
     const os=(()=>{try{return require('os');}catch(e){return null;}})();
     if(!wt||!os||!wt.isMainThread)return fitHex(boneVerts,midline,paddingPct,pointCount,boneFaces);
-    const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc,boneFaces),starts=ctx.starts;ctx.midline=midline;
+    const pc=normalizePointCount(pointCount);
+    if (pc < 8) {
+      const attempts = 10, workers = Math.max(1, Math.min(attempts, os.cpus().length || 2));
+      const chunks = Array.from({length: workers}, (_, i) => Math.floor(attempts / workers) + (i < attempts % workers ? 1 : 0));
+      const runSurface = (seed, count) => new Promise((resolve, reject) => {
+        const worker = new wt.Worker(__filename, { workerData: { mode: 'fitSurface', boneVerts, midline, paddingPct, pointCount: pc, boneFaces, seed, attempts: count } });
+        let result = null;
+        worker.on('message', msg => { result = msg; });
+        worker.on('error', reject);
+        worker.on('exit', code => {
+          if (code !== 0) reject(new Error('surface worker exit ' + code));
+          else if (!result?.points) reject(new Error(result?.error || 'Surface-fit worker returned no result.'));
+          else resolve(result.points);
+        });
+      });
+      const batches = await Promise.all(chunks.map((count, i) => runSurface(i + 1, count)));
+      const ctx = buildCtx(boneVerts, midline, pc, boneFaces), limit = ctx.proximityLimit;
+      const distanceCost = pts => {
+        const ds = pts.map(p => limit.nearest(p).distance), scale = Math.max(limit.max, 1e-8);
+        const exp = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
+        return scale * (ds.reduce((sum, d) => sum + exp(d), 0) / ds.length + 0.3 * exp(Math.max(...ds)));
+      };
+      return batches.reduce((best, candidate) => !best || distanceCost(candidate) < distanceCost(best) ? candidate : best, null);
+    }
+    const ctx=buildCtx(boneVerts,midline,pc,boneFaces),starts=ctx.starts;ctx.midline=midline;
     const baselinePromise=pc>8?fitHexParallel(boneVerts,midline,0,8,boneFaces).then(base=>({base}),error=>({error})):null;
     const cores=Math.max(1,Math.min(starts.length,(os.cpus().length||2))),chunks=Array.from({length:cores},()=>[]);
     starts.forEach((start,i)=>chunks[i%cores].push(start));
@@ -431,7 +454,13 @@ const SkeletonFitFleshFit = (() => {
   if (typeof require !== 'undefined') {
     try {
       const wt = require('worker_threads');
-      if (wt && !wt.isMainThread && wt.workerData && wt.workerData.mode === 'solveStarts') {
+      if (wt && !wt.isMainThread && wt.workerData?.mode === 'fitSurface') {
+        const { boneVerts, midline, paddingPct, pointCount, boneFaces, seed, attempts } = wt.workerData;
+        try {
+          const points = fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces, seed, attempts);
+          wt.parentPort.postMessage({ points });
+        } catch (error) { wt.parentPort.postMessage({ error: String(error && error.message || error) }); }
+      } else if (wt && !wt.isMainThread && wt.workerData && wt.workerData.mode === 'solveStarts') {
         const { boneVerts, midline, starts, pointCount, boneFaces } = wt.workerData;
         const ctx = buildCtx(boneVerts, midline, pointCount, boneFaces); ctx.midline = midline;
         let best = null; for (const s of starts) best = chooseCandidate(best, solveFrom(s, ctx));
