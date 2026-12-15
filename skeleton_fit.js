@@ -31,7 +31,7 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 const draw = () => {
   renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), $('showJoints').checked, camera,
-    fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1);
+    fleshUI && fleshUI.isOpen() ? fleshUI.opacity() : 1, fleshUI ? fleshUI.showPoints() : true);
   statues.drawGizmo(camera, canvas);
 };
 const uploadBody = body => { renderer.uploadBody(body, $('jointSelect').value); fleshSession.syncBody(body); };
@@ -421,8 +421,8 @@ function bindUI() {
     }
     // with the flesh panel open a left click picks a point, it must never orbit the camera
     const picking = fleshUI.isOpen() && event.button === 0;
-    const mode = event.button === 1 || (!camera.freecam && !selectionMode && event.shiftKey && event.button === 0)
-      ? 'pan' : selectionMode && event.button === 0 ? 'select' : picking ? 'pick' : 'orbit';
+    const mode = picking ? 'pick' : event.button === 1 || (!camera.freecam && !selectionMode && event.shiftKey && event.button === 0)
+      ? 'pan' : selectionMode && event.button === 0 ? 'select' : 'orbit';
     drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button, mode, additive: event.shiftKey, moved: false };
     canvas.setPointerCapture(event.pointerId);
   });
@@ -439,8 +439,7 @@ function bindUI() {
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     drag.x = event.clientX; drag.y = event.clientY;
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4) drag.moved = true;
-    if (drag.mode === 'select') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
-    if (drag.mode === 'pick') return;
+    if (drag.mode === 'select' || drag.mode === 'pick') { if (drag.moved) drawSelectionBox(drag.startX, drag.startY, drag.x, drag.y); return; }
     if (drag.mode === 'statue-axis') {
       statues.moveAlongAxis(statues.selected(), drag.axis, [drag.x - dx, drag.y - dy], [drag.x, drag.y], camera, canvas);
       drag.moved = true;
@@ -462,6 +461,7 @@ function bindUI() {
     if (drag.mode === 'statue-axis' || drag.mode === 'statue-ring') { drag = null; return; }
     if (drag.button === 0) {
       if (drag.mode === 'select' && drag.moved) selectBonesInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
+      else if (drag.mode === 'pick' && drag.moved) fleshUI.selectPointsInBox(drag.startX, drag.startY, event.clientX, event.clientY, drag.additive);
       else if (!drag.moved && !fleshUI.pickPoint(event.clientX, event.clientY, drag.additive) && !selectMarkerAt(event.clientX, event.clientY)) {
         const hit = hitBone(event.clientX, event.clientY);
         if (hit) {

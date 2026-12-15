@@ -179,7 +179,7 @@ const SkeletonFitGL = (() => {
       gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
       statue.buffers = null;
     }
-    function drawFlesh(body, model, projection, view, selected, opacity) {
+    function drawFlesh(body, model, projection, view, selected, opacity, showPoints) {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
       const alpha = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
@@ -209,7 +209,7 @@ const SkeletonFitGL = (() => {
         bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
         gl.drawArrays(LINES, 0, counts.line);
       }
-      if (counts.dot) {
+      if (counts.dot && showPoints !== false) {
         gl.uniform1f(uniform.alpha, alpha);
         gl.uniform1f(uniform.pointSize, selected ? 12 : 9);
         gl.uniform1f(uniform.roundPoints, 1);
@@ -220,7 +220,7 @@ const SkeletonFitGL = (() => {
       gl.depthMask(true);
       gl.enable(gl.BLEND);
     }
-    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity) {
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity, showFleshPoints = true) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -257,7 +257,7 @@ const SkeletonFitGL = (() => {
           bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
           gl.drawArrays(POINTS, 0, body.markerCount);
         }
-        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity);
+        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity, showFleshPoints);
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;

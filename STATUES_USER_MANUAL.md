@@ -129,24 +129,35 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    bone** (`0 0 0`). With nothing selected it goes on the bone the view has
    selected. If a point is already selected, the new point starts exactly on it.
    The **Opacity** slider fades the flesh so you can check the bones under it.
-4. Points are mirrored automatically and there is no switch or extra entry. The
+4. **Auto-shape** (in the same panel) makes a quick volume around the active
+   bone: set **Points** (minimum 4, default 8), set **Flesh %** (how much to
+   expand the fitted shape, 10% default), then click **Add shape**. It fits a
+   convex polyhedron with that many points around the bone and shrinks its
+   points one at a time while keeping the bone inside, then expands it by the
+   chosen %. Midline bones (head/spine/sternum) get a half-shape that mirrors
+   cleanly.
+5. Points are mirrored automatically and there is no switch or extra entry. The
    left and right of a bone are one flesh bone: the panel shows `Humerus`, not
    `Humerus L` and `Humerus R`, so there is never a side to pick. Each
    point is a single entity carrying its own reflection, so deleting or moving it
    affects both sides.
-5. The point list groups points under their bone; click a group to collapse it.
+6. The point list groups points under their bone; click a group to collapse it.
    Click a point in the 3D view (either side) or its row to select it — both dots
-   draw blue and the row highlights. Click it again to deselect;
+   draw blue and the row highlights. Drag in the view to box-select points;
+   Shift-drag adds to the selection. **Show point handles** hides only the bulky
+   point markers; surfaces and connections stay visible. Click again to deselect;
    Shift-click or Ctrl/Cmd-click adds to the selection. The **X / Y / Z** fields
    show the selected point's offset relative to its bone: 0 0 0 is the bone's
    centre and 1 is its surface. Type a value and press Enter to move the point. With several points selected, the fields and the
    nudge buttons move all of them together. Press **Connect** to link them:
-   2 points make a line, 3 make a triangle.
-6. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
+   2 points make a line, 3 make a triangle. In the view, `Z` undoes point
+   edits, `Shift+Z` redoes, `Delete` removes the selection, and `C` toggles
+   connections for the selected points.
+7. Use the **X− / X+ / Y− / Y+ / Z− / Z+** buttons to nudge the selected point in
    steps of 0.05 of the bone box, **Snap to surface** to pull it onto the nearest point of the bone
    surface, or **Onto symmetry axis** to move it onto the plane that cuts the
    body in half (the middle of the head, the spine line).
-7. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
+8. **Delete points** removes the selection (and its mirror twin); **Clear flesh**
    wipes the current sex only. Close the panel with the **×** or by pressing `B`
    again.
 

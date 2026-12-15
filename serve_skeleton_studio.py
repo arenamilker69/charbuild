@@ -2,6 +2,7 @@
 import http.server
 import json
 import os
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -95,8 +96,60 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
             specs.append(spec)
         return specs
 
+    def _run_fit_hex(self, data):
+        verts = data.get('verts') or data.get('boneVerts')
+        midline = bool(data.get('midline'))
+        padding_pct = data.get('paddingPct', 0)
+        point_count = data.get('pointCount')
+        faces = data.get('faces')
+        if not isinstance(verts, list) or len(verts) < 8:
+            return 400, {'ok': False, 'error': 'Expected verts array with at least 8 points.'}
+        try:
+            if point_count is not None:
+                point_count = max(4, int(point_count))
+        except Exception:
+            point_count = None
+        script = os.path.join(ROOT, 'skeleton_fit_flesh_fit.js')
+        payload_obj = {'verts': verts, 'faces': faces, 'midline': midline, 'paddingPct': padding_pct}
+        if point_count is not None:
+            payload_obj['pointCount'] = point_count
+        payload = json.dumps(payload_obj)
+        try:
+            proc = subprocess.run(
+                ['node', script, '--solve'],
+                input=payload.encode('utf-8'),
+                capture_output=True,
+                timeout=300,
+            )
+        except Exception as exc:
+            return 500, {'ok': False, 'error': str(exc)}
+        out = proc.stdout.decode('utf-8', errors='replace').strip()
+        if not out:
+            err = proc.stderr.decode('utf-8', errors='replace').strip()
+            return 500, {'ok': False, 'error': err or f'fit solver exited with code {proc.returncode}'}
+        try:
+            result = json.loads(out)
+        except Exception:
+            err = proc.stderr.decode('utf-8', errors='replace').strip()
+            return 500, {'ok': False, 'error': err or out[:500]}
+        if not result.get('ok'):
+            return 500, result
+        return 200, result
+
     def do_POST(self):
         path = self.path.split('?', 1)[0]
+        if path == '/api/fit-hex':
+            try:
+                length = int(self.headers.get('Content-Length') or '0')
+                if length <= 0 or length > 64 * 1024 * 1024:
+                    self._send_json(400, {'ok': False, 'error': 'Invalid payload size.'})
+                    return
+                data = json.loads(self.rfile.read(length).decode('utf-8'))
+                status, result = self._run_fit_hex(data)
+                self._send_json(status, result)
+            except Exception as exc:
+                self._send_json(500, {'ok': False, 'error': str(exc)})
+            return
         if path != '/api/skeleton-files':
             self._send_json(404, {'error': 'Unknown endpoint.'})
             return

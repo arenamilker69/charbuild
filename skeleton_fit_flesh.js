@@ -5,9 +5,9 @@
 // follow the bone (offset, joint chain, world transform) and scale with it.
 const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
-  const MAX_POINTS = 500;
+  const MAX_POINTS = Number.MAX_SAFE_INTEGER;
   // offsets are fractions of the bone's box, so -1..1 is the box surface
-  const LIMIT = 4;
+  const LIMIT = 50;
   const SKIN = [0.93, 0.63, 0.55];
   const MEMBRANE = [0.95, 0.72, 0.62];
   const LINE = [0.55, 0.20, 0.22];
@@ -171,8 +171,9 @@ const SkeletonFitFlesh = (() => {
     }
     const out = [];
     for (const [a, b] of store.edges) {
-      const shared = [...(neighbours.get(a) || [])].filter(id => id > b && neighbours.get(b).has(id));
-      for (const c of shared) out.push([a, b, c]);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const shared = [...(neighbours.get(lo) || [])].filter(id => id > hi && neighbours.get(hi).has(id));
+      for (const c of shared) out.push([lo, hi, c]);
     }
     return out;
   }
@@ -346,6 +347,124 @@ const SkeletonFitFlesh = (() => {
     }
     return out;
   }
+  const _fit = (typeof SkeletonFitFleshFit !== 'undefined') ? SkeletonFitFleshFit
+    : (typeof require !== 'undefined' ? require('./skeleton_fit_flesh_fit.js') : null);
+  const _geom = (typeof SkeletonFitFleshGeom !== 'undefined') ? SkeletonFitFleshGeom
+    : (typeof require !== 'undefined' ? require('./skeleton_fit_flesh_fit_geom.js') : null);
+  const fitHex = (verts, midline, pad, pointCount, faces) => _fit.fitHex(verts, midline, pad, pointCount, faces);
+  const HEX_SEAM = _fit.HEX_SEAM;
+  const SHAPES = {
+    hexahedron: { label: 'Convex polyhedron', defaultPoints: 8 },
+    polyhedron: { label: 'Convex polyhedron', defaultPoints: 8 }
+  };
+  function normalizePointCount(n, fallback) {
+    if (_fit && _fit.normalizePointCount) return _fit.normalizePointCount(n == null ? fallback : n);
+    const v = Number(n == null ? fallback : n);
+    return Number.isFinite(v) ? Math.max(4, Math.floor(v)) : (fallback || 8);
+  }
+  async function fitHexRemote(mesh, midline, paddingPct, pointCount) {
+    try {
+      const res = await fetch('/api/fit-hex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok || !Array.isArray(data.points)) throw new Error((data && data.error) || 'Flesh fit server failed.');
+      return data.points;
+    } catch (serverError) {
+      if (typeof Worker === 'undefined') throw serverError;
+      const detected = Math.max(1, Number(globalThis.navigator?.hardwareConcurrency) || 2);
+      const starts = Math.max(10, detected), workerCount = detected;
+      const run = (seed, attempts) => new Promise((resolve, reject) => {
+        const worker = new Worker('skeleton_fit_flesh_fit_worker.js');
+        worker.onmessage = event => {
+          worker.terminate();
+          if (Array.isArray(event.data?.points)) resolve(event.data.points);
+          else resolve(null);
+        };
+        worker.onerror = () => { worker.terminate(); resolve(null); };
+        worker.postMessage({ verts: mesh.vertices, faces: mesh.faces, midline, paddingPct, pointCount, seed, attempts });
+      });
+      const batches = Array.from({ length: workerCount }, (_, i) => Math.floor(starts / workerCount) + (i < starts % workerCount ? 1 : 0));
+      const candidates = (await Promise.all(batches.map((attempts, i) => run(i + 1, attempts)))).filter(Boolean);
+      if (!candidates.length) throw new Error('No browser fit worker found a valid fit.');
+      const nearest = _geom.buildNearestIndex(mesh.vertices, mesh.faces);
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of mesh.vertices) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+      const scale = Math.max(1e-8, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.1);
+      const cost = pts => {
+        const distances = pts.map(p => nearest(p).distance);
+        const exp = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
+        return scale * (distances.reduce((sum, d) => sum + exp(d), 0) / distances.length + 0.3 * exp(Math.max(...distances)));
+      };
+      return candidates.reduce((best, candidate) => !best || cost(candidate) < cost(best) ? candidate : best, null);
+    }
+  }
+
+  function hullFacesFromPoints(pts) {
+    if (_geom && _geom.buildHullTopo) {
+      const topo = _geom.buildHullTopo(pts);
+      return topo.faces || topo.tris || [];
+    }
+    // fallback: assume 8-point hexahedron ordering
+    if (pts.length === 8) return [[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[3,2,6],[3,6,7],[0,3,7],[0,7,4],[1,5,6],[1,6,2]];
+    return [];
+  }
+  function applyShape(store, body, boneName, shapeId, paddingPct, fittedPts) {
+    const spec = SHAPES[shapeId] || SHAPES.hexahedron;
+    if (!spec) throw new Error('Unknown flesh shape.');
+    const frame = boneFrame(body, boneName);
+    if (!frame) throw new Error('Bone mesh not available.');
+    if (store.points.length + fittedPts.length > MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
+    const midline = twinBoneOf(boneName, body) === boneName;
+    const locals = fittedPts.map(p => [0,1,2].map(i => clamp((p[i] - frame.center[i]) / frame.half[i], -LIMIT, LIMIT)));
+    if (midline) {
+      for (let i=0;i<locals.length;i++) {
+        if (Math.abs(fittedPts[i][0]) < 1e-4 || (HEX_SEAM && HEX_SEAM.has && HEX_SEAM.has(i) && fittedPts.length === 8)) {
+          locals[i][0] = clamp(-frame.center[0] / frame.half[0], -LIMIT, LIMIT);
+        }
+      }
+    }
+    const ids = locals.map(local => pushPoint(store, boneName, local).id);
+    const faces = hullFacesFromPoints(fittedPts);
+    for (const face of faces) {
+      if (!face || face.length < 3) continue;
+      if (midline) {
+        let allSeam = true;
+        for (const idx of face) { if (Math.abs(fittedPts[idx][0]) > 1e-4) { allSeam = false; break; } }
+        if (allSeam) continue;
+      }
+      for (let i = 0; i < face.length; i++) addEdge(store, ids[face[i]], ids[face[(i + 1) % face.length]]);
+      if (face.length === 4) addEdge(store, ids[face[0]], ids[face[2]]);
+    }
+    return ids;
+  }
+
+  function resolveShapeCtx(body, bone, shapeId, pointCount) {
+    const spec = SHAPES[shapeId] || SHAPES.hexahedron;
+    if (!spec) throw new Error('Unknown flesh shape.');
+    const boneName = fleshBoneOf(bone, body);
+    if (!body.meshes.some(mesh => mesh.name === boneName)) throw new Error('Select a bone in the 3D view first.');
+    const midline = twinBoneOf(boneName, body) === boneName;
+    const mesh = body.meshes.find(m => m.name === boneName);
+    const frame = boneFrame(body, boneName);
+    if (!mesh || !frame) throw new Error('Bone mesh not available.');
+    const pc = normalizePointCount(pointCount, spec.defaultPoints || 8);
+    return { boneName, midline, mesh, spec, pointCount: pc };
+  }
+
+  function addShape(store, body, bone, shapeId, paddingPct, pointCount) {
+    const ctx = resolveShapeCtx(body, bone, shapeId, pointCount);
+    const fittedPts = fitHex(ctx.mesh.vertices, ctx.midline, paddingPct, ctx.pointCount, ctx.mesh.faces);
+    return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
+  }
+
+  async function addShapeAsync(store, body, bone, shapeId, paddingPct, pointCount) {
+    const ctx = resolveShapeCtx(body, bone, shapeId, pointCount);
+    const fittedPts = await fitHexRemote(ctx.mesh, ctx.midline, paddingPct, ctx.pointCount);
+    return applyShape(store, body, ctx.boneName, shapeId, paddingPct, fittedPts);
+  }
 
   return {
     SEXES, MAX_POINTS, LIMIT, emptyStore, newStoreForSexes,
@@ -353,7 +472,8 @@ const SkeletonFitFlesh = (() => {
     findPoint, boneFrame, toFitted, posedPoint, mirroredPosed, mirroredWorld, worldPoint, mirrorLocal, twinBoneOf, addPoint,
     movePoint, connect, disconnect, deletePoints, clearStore, trianglesFor, closestOnMesh,
     buildDrawData, cleanStore, validateStore, summary, serialize,
-    worldToBoneLocal, undoJointChain, undoBoneOffset
+    worldToBoneLocal, undoJointChain, undoBoneOffset,
+    SHAPES, addShape, addShapeAsync, normalizePointCount
   };
 })();
 

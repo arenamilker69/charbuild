@@ -8,7 +8,8 @@ const SkeletonFitFleshUI = (() => {
 
   function createFleshUI(deps) {
     const { canvas, getBody, getStore, setStore, onChange, camera, getSurfacePoint, getSource } = deps;
-    let open = false, sex = null, activeBone = null, activeId = null, selected = [], card = null, message = '', nodes = null, fileInput = null, opacity = 1;
+    let open = false, sex = null, activeBone = null, activeId = null, selected = [], message = '', nodes = null, opacity = 1, showPoints = true;
+    let history;
     const el = (tag, className, text) => {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -38,149 +39,51 @@ const SkeletonFitFleshUI = (() => {
     function prune() {
       setSelection(selected, activeId);
     }
-
-
-    function ensureNodes() {
-      if (card) return;
-      const overlay = el('div');
-      overlay.id = 'fleshOverlay';
-      overlay.hidden = true;
-      card = el('div', 'flesh-card', '');
-      card.setAttribute('role', 'dialog');
-      card.setAttribute('aria-label', 'Flesh editor');
-      const head = el('div', 'flesh-head');
-      head.append(el('h2', '', 'Flesh'), el('span', 'kbd', 'B'), (() => {
-        const x = el('button', 'flesh-x', '×');
-        x.title = 'Close the flesh editor (B)';
-        x.addEventListener('click', () => setOpen(false));
-        return x;
-      })());
-      const tabs = el('div', 'flesh-tabs');
-      for (const s of SEXES) {
-        const b = el('button', '', s === 'male' ? 'Male' : 'Female');
-        b.dataset.sex = s;
-        b.addEventListener('click', () => {
-          sex = s;
-          setSelection([]);
-          const current = body();
-          message = current && current.sex !== s ? `This is the ${s} flesh store. Spawn a ${s} body to edit it.` : '';
-          repaint();
-        });
-        tabs.append(b);
-      }
-      const bone = el('div', 'flesh-bone');
-      bone.id = 'fleshBone';
-      const list = el('div', 'flesh-list');
-      list.id = 'fleshList';
-      const grid = el('div', 'flesh-grid3');
-      const boxes = [];
-      AXES.forEach((axis, i) => {
-        const box = el('div', 'fbox');
-        const label = el('label', '', axis);
-        const input = el('input');
-        input.id = `fleshLocal${axis}`;
-        input.type = 'number';
-        input.step = '0.02';
-        input.min = -SkeletonFitFlesh.LIMIT;
-        input.max = SkeletonFitFlesh.LIMIT;
-        input.addEventListener('change', () => readFields());
-        box.append(label, input);
-        box.dataset.axis = String(i);
-        boxes.push(input);
-        grid.append(box);
-      });
-      const nudge = el('div', 'flesh-nudge');
-      AXES.forEach((axis, i) => {
-        for (const step of [-0.05, 0.05]) {
-          const b = el('button', '', `${axis}${step > 0 ? '+' : '−'}`);
-          b.title = `Nudge ${axis} ${step > 0 ? 'out' : 'in'} by 0.05 of the bone box`;
-          b.addEventListener('click', () => nudgeAxis(i, step));
-          nudge.append(b);
+    history = SkeletonFitFleshHistory.create({
+      sexes: SEXES, getStore, setStore, currentSex: () => sex,
+      getSelection: () => ({ ids: selected.slice(), activeId }),
+      setSelection: state => setSelection(state.ids, state.activeId), onRestore: () => repaint()
+    });
+    function resetHistory() { history.reset(); }
+    function undo() {
+      if (!history.undo(sex)) { setMessage('Nothing to undo.', ''); return; }
+      setMessage('Undid point edit.', 'ok');
+    }
+    function redo() {
+      if (!history.redo(sex)) { setMessage('Nothing to redo.', ''); return; }
+      setMessage('Redid point edit.', 'ok');
+    }
+    function toggleSelectedConnections() {
+      if (selected.length < 2) { setMessage('Select at least two points first.', 'err'); return; }
+      run(() => {
+        const s = store(), ids = new Set(selected), pairs = [];
+        for (let i=0;i<selected.length;i++) for(let j=i+1;j<selected.length;j++) pairs.push([selected[i],selected[j]]);
+        const edgeSet = new Set(s.edges.map(([a,b]) => `${Math.min(a,b)}:${Math.max(a,b)}`));
+        if (pairs.every(([a,b]) => edgeSet.has(`${Math.min(a,b)}:${Math.max(a,b)}`))) {
+          const removed = SkeletonFitFlesh.disconnect(s, [...ids]);
+          message = `Disconnected ${removed} link${removed === 1 ? '' : 's'}.`;
+        } else {
+          const made = SkeletonFitFlesh.connect(s, selected);
+          message = made ? `Connected ${made} link${made === 1 ? '' : 's'}.` : 'Those points are already connected.';
         }
-      });
-      const io = el('div', 'flesh-io');
-      const saveBtn = el('button', '', 'Save flesh JSON');
-      saveBtn.id = 'fleshSave';
-      saveBtn.title = 'Download the flesh points for both sexes as JSON';
-      saveBtn.addEventListener('click', saveFlesh);
-      const loadBtn = el('button', '', 'Load flesh JSON');
-      loadBtn.id = 'fleshLoad';
-      loadBtn.title = 'Replace the flesh points with a saved JSON file';
-      loadBtn.addEventListener('click', () => {
-        if (!fileInput) {
-          fileInput = document.createElement('input');
-          fileInput.type = 'file';
-          fileInput.accept = 'application/json,.json';
-          fileInput.addEventListener('change', loadFlesh);
-        }
-        fileInput.click();
-      });
-      io.append(saveBtn, loadBtn);
-      const actions = el('div', 'flesh-actions');
-      const buttons = new Map();
-      const mk = (id, text, cls, fn, title) => {
-        const b = el('button', cls, text);
-        b.id = id;
-        b.addEventListener('click', fn);
-        buttons.set(id, b);
-        actions.append(b);
-        return b;
-      };
-      mk('fleshAdd', '＋ Add point', 'primary grow', addAtSelection, 'Click a bone in the view, then add a point on it');
-      mk('fleshSurface', 'Snap to surface', '', snapToSurface, 'Move the selected point onto the nearest bone surface');
-      mk('fleshAxis', 'Onto symmetry axis', '', snapToAxis, 'Move the selected point onto the plane that cuts the body in half, for the head and spine');
-      mk('fleshConnect', 'Connect', '', () => run(() => {
-        const s = store();
-        const made = SkeletonFitFlesh.connect(s, selected);
-        if (!made) message = 'Those points are already connected.';
-        else message = `Connected ${made} link${made === 1 ? '' : 's'}.`;
-        return made > 0;
-      }), 'Link the selected points');
-      mk('fleshDisconnect', 'Disconnect', '', () => run(() => {
-        const removed = SkeletonFitFlesh.disconnect(store(), selected);
-        message = removed ? `Removed ${removed} link${removed === 1 ? '' : 's'}.` : 'No links between the selected points.';
-        return removed > 0;
-      }), 'Remove links between the selected points');
-      mk('fleshDelete', 'Delete points', 'danger', () => run(() => {
-        const s = store();
-        const count = SkeletonFitFlesh.deletePoints(s, selected);
-        setSelection([]);
-        message = `Deleted ${count} point${count === 1 ? '' : 's'}.`;
-        return count > 0;
-      }), 'Delete selected points and their links');
-      mk('fleshClear', 'Clear flesh', 'danger', () => run(() => {
-        SkeletonFitFlesh.clearStore(store());
-        setSelection([]);
-        message = 'Flesh cleared for this sex.';
         return true;
-      }), 'Remove all flesh for the current sex');
-      const fade = el('label', 'flesh-check');
-      const fadeInput = el('input');
-      fadeInput.type = 'range';
-      fadeInput.id = 'fleshOpacity';
-      fadeInput.min = '0';
-      fadeInput.max = '1';
-      fadeInput.step = '0.05';
-      fadeInput.value = '1';
-      const fadeText = el('span', '', 'Opacity 100%');
-      fadeInput.addEventListener('input', () => {
-        opacity = clamp(Number(fadeInput.value) || 0, 0, 1);
-        fadeText.textContent = `Opacity ${Math.round(opacity * 100)}%`;
-        onChange();
       });
-      fade.append(fadeInput, fadeText);
-      const msg = el('div', 'flesh-msg');
-      msg.id = 'fleshMsg';
-      const hint = el('p', 'flesh-hint', 'Click two or more points to build a line, three for a membrane.');
-      card.append(head, tabs, bone, fade, list, grid, nudge, actions, io, msg, hint);
-      overlay.append(card);
-      if (document.body) document.body.append(overlay);
-      const widget = id => buttons.get(id);
-      nodes = {
-        overlay, bone, list, msg, tabs, hint, fade: fadeInput, fadeText,
-        button: id => widget(id),
-        input: axis => boxes[axis]
-      };
+    }
+    function onSexChange(next) {
+      sex=next;setSelection([]);const current=body();message=current&&current.sex!==next?`This is the ${next} flesh store. Spawn a ${next} body to edit it.`:'';repaint();
+    }
+    function setShowPoints(value) { showPoints=Boolean(value);onChange(); }
+    function opacityChanged(value,label) { opacity=clamp(value,0,1);label.textContent=`Opacity ${Math.round(opacity*100)}%`;onChange(); }
+    function connectSelected() { run(()=>{const made=SkeletonFitFlesh.connect(store(),selected);message=made?`Connected ${made} link${made===1?'':'s'}.`:'Those points are already connected.';return made>0;}); }
+    function disconnectSelected() { run(()=>{const removed=SkeletonFitFlesh.disconnect(store(),selected);message=removed?`Removed ${removed} link${removed===1?'':'s'}.`:'No links between the selected points.';return removed>0;}); }
+    function deleteSelected() { run(()=>{const count=SkeletonFitFlesh.deletePoints(store(),selected);setSelection([]);message=`Deleted ${count} point${count===1?'':'s'}.`;return count>0;}); }
+    function clearCurrent() { run(()=>{SkeletonFitFlesh.clearStore(store());setSelection([]);message='Flesh cleared for this sex.';return true;}); }
+    function ensureNodes() {
+      if(nodes)return;
+      nodes=SkeletonFitFleshUINodes.create({sexes:SEXES,onSex:onSexChange,setOpen,readFields,nudgeAxis,onPointVisibility:setShowPoints,
+        addShape:addAutoShape,save:saveFlesh,load:loadFlesh,addPoint:addAtSelection,snapSurface:snapToSurface,snapAxis:snapToAxis,
+        connect:connectSelected,disconnect:disconnectSelected,deletePoints:deleteSelected,clear:clearCurrent,
+        opacityChanged,limit:SkeletonFitFlesh.LIMIT});
     }
 
     const setMessage = (text, kind = '') => {
@@ -195,7 +98,8 @@ const SkeletonFitFleshUI = (() => {
         const s = store();
         if (!s) throw new Error('Spawn a body first.');
         if (!editable()) throw new Error(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`);
-        if (fn() !== false) { onChange(); render(); }
+        const before = history.capture(sex);
+        if (fn() !== false) { history.record(sex, before); onChange(); render(); }
       } catch (error) {
         setMessage(error.message, 'err');
       }
@@ -263,6 +167,7 @@ const SkeletonFitFleshUI = (() => {
         }
         const stores = SkeletonFitFlesh.validateStore(flesh, names);
         for (const entry of SkeletonFitFlesh.SEXES) setStore(entry, stores[entry]);
+        resetHistory();
         setSelection([]);
         const total = SkeletonFitFlesh.SEXES.reduce((n, entry) => n + stores[entry].points.length, 0);
         message = `Loaded ${total} flesh point${total === 1 ? '' : 's'}.`;
@@ -328,6 +233,15 @@ const SkeletonFitFleshUI = (() => {
       // 0 0 0 is the middle of the bone, so a new point always starts there
       addPointAt([0, 0, 0], bone);
     }
+    async function addAutoShape() {
+      const b=body();
+      try {
+        await SkeletonFitFleshAuto.add({body:b,sex,anchor:active(),pad:Number(nodes?.pad?.value),pointInput:nodes?.pts,
+          selectedBones:b?.selectedBones,chosenBone,store:storeFor(b),editable:editable(),button:nodes?.addShape,
+          historyBefore:()=>history.capture(b?.sex||sex),recordHistory:(entry,before)=>history.record(entry,before),
+          setMessage,onChange,render,setSelection});
+      } catch (error) { setMessage(error.message || String(error),'err'); }
+    }
     // The body is mirrored about x = 0, and a flesh offset is measured from the
     // middle of its bone, so landing on that plane means local x = -centre.x.
     function snapToAxis() {
@@ -375,6 +289,7 @@ const SkeletonFitFleshUI = (() => {
     function render() {
       ensureNodes();
       nodes.overlay.hidden = !open;
+      nodes.pointVisibility.checked = showPoints;
       if (!open) return;
       const b = body();
       if (!sex) sex = b?.sex || 'male';
@@ -386,6 +301,7 @@ const SkeletonFitFleshUI = (() => {
         nodes.bone.textContent = 'No body — spawn a skeleton to add flesh.';
         nodes.list.textContent = 'Flesh belongs to a body.';
         for (const id of ids) nodes.button(id).disabled = true;
+        if (nodes.addShape) { nodes.addShape.disabled = true; nodes.pad.disabled = true; nodes.pts.disabled = true; }
         return;
       }
       const boneNames = b.meshes.map(mesh => mesh.name);
@@ -443,6 +359,7 @@ const SkeletonFitFleshUI = (() => {
       nodes.button('fleshDisconnect').disabled = !canEdit || count < 2;
       nodes.button('fleshDelete').disabled = !canEdit || count < 1;
       nodes.button('fleshClear').disabled = !canEdit || !(s?.points.length);
+      if (nodes.addShape) { nodes.addShape.disabled = !canEdit; nodes.pad.disabled = !canEdit; nodes.pts.disabled = !canEdit; }
       if (!message) setMessage(`${count} selected${ready} · ${SkeletonFitFlesh.summary(s || SkeletonFitFlesh.emptyStore())}`);
       else setMessage(message);
     }
@@ -485,6 +402,22 @@ const SkeletonFitFleshUI = (() => {
       else selectPoint(best.point.id);
       return true;
     }
+    function selectPointsInBox(x1, y1, x2, y2, additive) {
+      if (!open || !camera) return false;
+      const b = body(), s = storeFor(b);
+      if (!b || !s) return false;
+      const rect = canvas.getBoundingClientRect();
+      const left=Math.min(x1,x2),right=Math.max(x1,x2),top=Math.min(y1,y2),bottom=Math.max(y1,y2),hits=[];
+      for (const point of s.points) {
+        const worlds=[SkeletonFitFlesh.worldPoint(point,b),SkeletonFitFlesh.mirroredWorld(point,b)];
+        if (worlds.some(world=>{const p=world&&SkeletonFitCamera.projectPoint(camera,world,rect);return p&&p[0]>=left&&p[0]<=right&&p[1]>=top&&p[1]<=bottom;})) hits.push(point.id);
+      }
+      const next=additive?[...new Set([...selected,...hits])]:hits;
+      setSelection(next,next[next.length-1]??null);
+      const last=active();if(last)activeBone=SkeletonFitFlesh.fleshBoneOf(last.bone,b);
+      message=`Selected ${next.length} point${next.length===1?'':'s'}.`;
+      repaint();return true;
+    }
     function setBone(name, target) {
       if (!open || !name) return;
       const b = target || body();
@@ -512,11 +445,15 @@ const SkeletonFitFleshUI = (() => {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
         if (SkeletonFitCamera.isTextEditingTarget(event.target)) return;
         const key = (event.key || '').toLowerCase();
-        if (key === 'b') { event.preventDefault(); setOpen(!open); }
+        if (key === 'b' && !event.shiftKey) { event.preventDefault(); setOpen(!open); return; }
+        if (!open) return;
+        if (key === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
+        if (key === 'delete') { if (selected.length) { event.preventDefault(); nodes?.button('fleshDelete')?.click(); } return; }
+        if (key === 'c') { event.preventDefault(); toggleSelectedConnections(); }
       });
     }
     return {
-      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, clearSelection, saveFlesh,
+      bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, selectPointsInBox, clearSelection, saveFlesh, undo, redo, resetHistory,
       // programmatic: make this point the selection's active point without toggling it off
       select: (id, additive) => {
         const next = additive ? [...selected, id] : [id];
@@ -526,6 +463,7 @@ const SkeletonFitFleshUI = (() => {
       }, activeId: () => activeId,
       // 1 = solid, lower lets the bones show through the flesh
       opacity: () => opacity,
+      showPoints: () => showPoints,
       setOpacity: value => {
         opacity = clamp(Number.isFinite(value) ? value : 1, 0, 1);
         if (nodes) {
