@@ -10,7 +10,7 @@ const SkeletonFitJointsUI = (() => {
   };
   const MODE_TEXT = {
     add: 'Click the bone that should move, at the spot it should turn about. Dragging still turns the view. Esc cancels.',
-    pivot: 'Click the spot on a bone where this joint should be. Dragging still turns the view. Esc cancels.',
+    pivot: 'Click the spot on any bone where the point of this joint should be. Dragging still turns the view. Esc cancels.',
     bones: 'Click a bone to add it to this joint, or to take it off. Press Done or Esc when finished.'
   };
   const POSES = [['standing', 'Standing / T-pose'], ['sitting', 'Sitting'], ['squatting', 'Squatting'], ['kneeling', 'Kneeling'], ['allfours', 'Hands and knees'],
@@ -52,12 +52,15 @@ const SkeletonFitJointsUI = (() => {
     const markers = el('input'); markers.type = 'checkbox'; markers.id = 'showJoints'; markers.checked = true;
     markers.addEventListener('change', () => draw());
     const markerLine = el('label', 'joints-check'); markerLine.append(markers, el('span', '', 'Show joint markers (click one to select it)'));
+    const mirrorBox = el('input'); mirrorBox.type = 'checkbox'; mirrorBox.id = 'jointsMirror'; mirrorBox.checked = J.mirrorOn();
+    mirrorBox.addEventListener('change', () => { J.setMirror(mirrorBox.checked); say(mirrorBox.checked ? 'Left and right joints mirror each other again. The next change to a joint copies it to the other side.' : 'Mirroring is off. Changes stay on one side until you tick it again.', 'ok'); render(); });
+    const mirrorLine = el('label', 'joints-check'); mirrorLine.append(mirrorBox, el('span', '', 'Mirror left and right automatically'));
     const file = el('input'); file.type = 'file'; file.accept = 'application/json,.json'; file.hidden = true;
     file.addEventListener('change', loadFile);
     const copyBtn = button('Copy to other bodies', '', copyToOthers, 'Give every other body in the scene this joint setup');
     const io = el('div', 'joints-io');
     io.append(button('Save joints file', '', saveFile, 'Download this body\'s joint setup as a JSON file'), button('Load joints file', '', () => file.click(), 'Replace this body\'s joint setup with a saved file'), copyBtn);
-    main.append(pickRow, editor, alertBox, field('Whole-body pose', poseRow), markerLine, io, el('p', 'joints-hint', 'Green is the allowed range, red is blocked, and the yellow needle is where the joint is now. The joint setup is also stored in the scene file.'), file);
+    main.append(pickRow, editor, alertBox, field('Whole-body pose', poseRow), mirrorLine, markerLine, io, el('p', 'joints-hint', 'Green is the allowed range, red is blocked, and the yellow needle is where the joint is now. The joint setup is also stored in the scene file.'), file);
     card.append(head, status, main);
     overlay.append(card);
     document.body.append(overlay);
@@ -72,8 +75,11 @@ const SkeletonFitJointsUI = (() => {
       render();
       return true;
     }
+    const mirrorNote = (b, id) => { const other = J.mirrorOn() ? J.pairId(b, id) : null; return other ? ` ${J.label(b, other)} was mirrored.` : ''; };
+    const addedText = (b, id, name, from) => `${name} now moves with this joint${from ? `, no longer with ${J.label(b, from)}` : ''}.${mirrorNote(b, id)}`;
+    const removedText = (b, id, name) => { const now = P.bonePath(b, name).slice(-1)[0]; return `Took ${name} off this joint. ${now ? `${J.label(b, now)} moves it now.` : 'No joint moves it now.'}${mirrorNote(b, id)}`; };
     function edit(b, apply, message) {
-      if (mode === 'bones') { change(b, apply, '', true); return; }
+      if (mode === 'bones') { change(b, apply, message, true); return; }
       snapshot(b);
       if (!change(b, apply, message, true)) { undo = null; render(); }
     }
@@ -130,7 +136,7 @@ const SkeletonFitJointsUI = (() => {
       removeBtn.disabled = !isCustom;
       addBtn.textContent = mode === 'add' ? 'Cancel' : '＋ Add joint';
       addBtn.setAttribute('aria-pressed', String(mode === 'add'));
-      const structure = [key, selectedId, meta.type, mode, J.pivotBone(b, selectedId), meta.parent, meta.twin, J.children(b, selectedId).join(',')].join('~');
+      const structure = [key, selectedId, meta.type, mode, J.own(b, selectedId).join(',')].join('~');
       if (structure !== builtKey) {
         const held = editor.contains(document.activeElement) ? document.activeElement.dataset.k : null;
         build(b); builtKey = structure;
@@ -142,34 +148,89 @@ const SkeletonFitJointsUI = (() => {
     function build(b) {
       const id = selectedId, meta = J.meta(b, id), isCustom = !J.isStandard(id), type = meta.type, dof = J.DOF[type];
       const unit = type === 'slider' ? { k: 100, digits: 2, suffix: ' cm', step: 0.5 } : { k: 1, digits: 1, suffix: '°', step: 5 };
-      ctl = { id, unit, rows: [], axis: [], pivot: [], parent: null, count: null, addSelected: null, info: null, sum: null };
+      ctl = { id, unit, rows: [], axis: [], pivot: [], parent: null, auto: null, bone: null, count: null, addSelected: null, carries: null, info: null };
       editor.replaceChildren();
+      const also = () => mirrorNote(b, id);
       const toggle = (kind, text, active, title) => { const node = button(mode === kind ? active : text, mode === kind ? 'primary' : '', () => setMode(mode === kind ? null : kind), title); node.dataset.k = kind; return node; };
-      const place = el('div', 'joints-place');
-      place.append(toggle('pivot', 'Move joint', 'Cancel', 'Then click the spot on a bone where this joint should be'), toggle('bones', 'Choose bones', 'Done', 'Then click bones in the view to add them to this joint or take them off'));
-      ctl.sum = el('div', 'joints-sum');
-      editor.append(place, ctl.sum);
+      const section = (n, title, ...nodes) => { const node = el('div', 'joints-set'), h = el('h3'); h.append(el('i', '', String(n)), el('span', '', title)); node.append(h, ...nodes); return node; };
+      const row = (...nodes) => { const node = el('div', 'joints-pick'); node.append(...nodes); return node; };
+      const boneNames = names(b).slice().sort((x, y) => x.localeCompare(y, 'en', { numeric: true }));
       if (isCustom) {
         const name = el('input'); name.type = 'text'; name.maxLength = 60; name.value = meta.name; name.setAttribute('aria-label', 'Joint name');
         name.addEventListener('change', () => { J.rename(b, id, name.value); say(''); render(); });
         editor.append(field('Name', name));
       }
+      ctl.bone = el('select'); ctl.bone.dataset.k = 'bone'; ctl.bone.setAttribute('aria-label', 'Bone the point is attached to');
+      for (const name of boneNames) ctl.bone.append(new Option(name, name));
+      ctl.bone.addEventListener('change', () => {
+        const bone = ctl.bone.value;
+        let far = false;
+        edit(b, () => { far = J.attach(b, id, bone); }, () => `The point is now attached to ${bone}. ${far ? 'It was too far away, so it moved to the middle of that bone.' : 'It stayed where it was.'}${also()}`);
+      });
+      const xyz = el('div', 'joints-xyz');
+      for (let i = 0; i < 3; i++) {
+        const input = numberInput(0.5, `Position ${'XYZ'[i]} in cm`);
+        input.addEventListener('change', () => edit(b, () => {
+          const rest = ctl.pivot.map(node => (node.value === '' ? NaN : Number(node.value) / 100));
+          if (rest.some(n => !Number.isFinite(n))) throw new Error('The position needs three numbers.');
+          const bone = J.pivotBone(b, id);
+          J.movePivot(b, id, bone, J.localFromRest(b, bone, rest));
+        }, () => `Moved the point.${also()}`));
+        ctl.pivot.push(input); xyz.append(el('b', '', 'XYZ'[i]), input);
+      }
+      xyz.append(el('span', '', 'cm'));
+      const spot = toggle('pivot', 'Click a spot', 'Cancel', 'Then click the spot on any bone where the point of this joint should be');
+      editor.append(section(1, 'Point is attached to', row(ctl.bone, spot), xyz, el('div', 'small', 'The point the bones turn about, in the rest pose. Press Enter after typing.')));
+      ctl.parent = el('select'); ctl.parent.setAttribute('aria-label', 'Linked to'); ctl.parent.dataset.k = 'parent';
+      ctl.auto = new Option('', '');
+      ctl.parent.append(ctl.auto, new Option('Nothing: it stays with the body', 'body'));
+      const group = (label, ids) => { const node = el('optgroup'); node.label = label; for (const other of ids) if (other !== id) node.append(new Option(J.label(b, other), other)); return node; };
+      if (b.customJoints.some(joint => joint.id !== id)) ctl.parent.append(group('Your joints', b.customJoints.map(joint => joint.id)));
+      ctl.parent.append(group('Body joints', P.JOINT_NAMES));
+      ctl.parent.addEventListener('change', () => { const to = ctl.parent.value; edit(b, () => J.setParent(b, id, to || null), () => `${to === 'body' ? 'Now linked to nothing.' : to ? `Now linked to ${J.label(b, to)}.` : 'Linked automatically again.'}${also()}`); });
+      editor.append(section(2, 'Linked to', ctl.parent, el('div', 'small', 'The joint that carries this one and its bones.')));
+      const chips = el('div', 'joints-chips'), listed = J.own(b, id);
+      for (const name of listed) {
+        const chip = el('span', 'joints-chip', name);
+        chip.append(button('×', '', () => edit(b, () => J.removeBone(b, id, name), () => removedText(b, id, name)), `Stop moving ${name} with this joint`));
+        chips.append(chip);
+      }
+      if (!listed.length) chips.append(el('span', 'small', 'No bones yet. Add one from the list or click bones in the view.'));
+      const more = el('select'); more.dataset.k = 'more'; more.setAttribute('aria-label', 'Add a bone');
+      more.append(new Option('Add a bone…', ''));
+      for (const name of boneNames) if (!listed.includes(name)) more.append(new Option(name, name));
+      more.addEventListener('change', () => { const name = more.value; let from = null; if (name) edit(b, () => { from = J.addBone(b, id, name); }, () => addedText(b, id, name, from)); more.value = ''; });
+      const addPicked = () => {
+        const done = [], skipped = [];
+        let why = '';
+        edit(b, () => {
+          for (const name of b.selectedBones) { if (J.own(b, id).includes(name)) continue; try { J.addBone(b, id, name); done.push(name); } catch (error) { skipped.push(name); why = error.message; } }
+          if (!done.length) throw new Error(why || 'Those bones already move with this joint.');
+        }, () => `Added ${plural(done.length, 'bone')}.${skipped.length ? ` Skipped ${skipped.join(', ')}.` : ''}${also()}`);
+      };
+      ctl.addSelected = button('', '', addPicked, 'Add the bones that are selected in the view. Use Select / box to select several.');
+      const tools = el('div', 'joints-actions');
+      tools.append(ctl.addSelected, button('Clear', '', () => edit(b, () => J.clearBones(b, id), () => `Took every bone off this joint.${also()}`), 'Take every bone off this joint'));
+      ctl.carries = el('div', 'small');
+      const moves = section(3, 'Moves these bones', chips, row(more, toggle('bones', 'Click bones', 'Done', 'Then click bones in the view to add them to this joint or take them off')), tools, ctl.carries);
+      ctl.count = el('b'); moves.firstChild.append(ctl.count);
+      editor.append(moves);
       const typeSelect = el('select'); typeSelect.setAttribute('aria-label', 'Joint type'); typeSelect.dataset.k = 'type';
       for (const option of J.TYPES) typeSelect.append(new Option(TYPE_TEXT[option][0], option));
       typeSelect.value = type;
-      typeSelect.addEventListener('change', () => change(b, () => J.setType(b, id, typeSelect.value), ''));
-      editor.append(field('Type', typeSelect, el('div', 'small', TYPE_TEXT[type][1])));
+      typeSelect.addEventListener('change', () => edit(b, () => J.setType(b, id, typeSelect.value), () => also().trim()));
+      const how = section(4, 'How it moves', typeSelect, el('div', 'small', TYPE_TEXT[type][1]));
       if (type === 'hinge' || type === 'slider') {
-        const row = el('div', 'joints-three'), quick = el('div', 'joints-actions');
-        const setAxis = axis => change(b, () => J.setAxis(b, id, axis), '');
+        const three = el('div', 'joints-three'), quick = el('div', 'joints-actions');
+        const setAxis = axis => edit(b, () => J.setAxis(b, id, axis), () => also().trim());
         for (let i = 0; i < 3; i++) {
           const input = numberInput(0.1, `Axis ${'XYZ'[i]}`);
           input.addEventListener('change', () => setAxis(ctl.axis.map(node => (node.value === '' ? NaN : Number(node.value)))));
-          ctl.axis.push(input); row.append(input);
+          ctl.axis.push(input); three.append(input);
           quick.append(button('XYZ'[i], '', () => setAxis([0, 1, 2].map(k => (k === i ? 1 : 0))), AXIS_TEXT[i]));
         }
         quick.append(button('Flip', '', () => setAxis(J.meta(b, id).axis.map(n => -n)), 'Reverse the direction'));
-        editor.append(field(type === 'hinge' ? 'Turns about this axis' : 'Slides along this axis', row, quick));
+        how.append(field(type === 'hinge' ? 'Turns about this axis' : 'Slides along this axis', three, quick));
       }
       if (dof) {
         const grid = el('div', 'joints-range');
@@ -180,7 +241,7 @@ const SkeletonFitJointsUI = (() => {
           range.type = 'range'; range.step = 'any'; range.setAttribute('aria-label', `${axisName} test`);
           const aim = () => { if (focus !== i) { focus = i; draw(); } };
           for (const node of [min, max, range]) node.addEventListener('focus', aim);
-          const limit = (side, node) => node.addEventListener('change', () => { focus = i; change(b, () => J.setLimit(b, id, i, side, node.value === '' ? 0 : Number(node.value) / unit.k), ''); });
+          const limit = (side, node) => node.addEventListener('change', () => { focus = i; edit(b, () => J.setLimit(b, id, i, side, node.value === '' ? 0 : Number(node.value) / unit.k), () => also().trim()); });
           limit('min', min); limit('max', max);
           range.addEventListener('input', () => {
             const value = J.value(b, id);
@@ -193,48 +254,14 @@ const SkeletonFitJointsUI = (() => {
           ctl.rows.push({ min, max, range, out });
           grid.append(el('b', 'jr-axis', dof === 1 ? '' : 'XYZ'[i]), min, range, max, out);
         }
-        editor.append(grid);
+        how.append(grid);
       }
       const actions = el('div', 'joints-actions');
       if (dof) actions.append(button('Reset joint', '', () => change(b, () => J.setValue(b, id, [0, 0, 0]), ''), 'Back to the rest position'));
-      if (!isCustom) actions.append(button('Restore defaults', '', () => edit(b, () => J.restoreDefaults(b, id), `${J.label(b, id)} is back to its default type, limits, position and bones.`), 'Put the type, limits, position and bones of this body joint back'));
-      const across = isCustom ? SkeletonFitBones.counterpart(meta.bone) : null;
-      if (isCustom ? across && across !== meta.bone && names(b).includes(across) : J.counterpartId(id)) {
-        let other = null;
-        actions.append(button('Mirror to other side', '', () => edit(b, () => { other = isCustom ? J.mirrorCustom(b, id) : J.mirrorToOtherSide(b, id); }, () => `Mirrored onto ${J.label(b, other)}.`), 'Copy this joint to the other side of the body'));
-      }
-      editor.append(actions);
-      const chips = el('div', 'joints-chips'), listed = J.children(b, id);
-      const without = name => J.children(b, id).filter(other => other !== name);
-      for (const name of listed) {
-        const chip = el('span', 'joints-chip', name);
-        chip.append(button('×', '', () => edit(b, () => J.setChildren(b, id, without(name)), `Took ${name} off this joint.`), `Stop moving ${name} with this joint`));
-        chips.append(chip);
-      }
-      if (!listed.length) chips.append(el('span', 'small', 'No bones of its own. Press Choose bones and click some.'));
-      const tools = el('div', 'joints-actions');
-      ctl.addSelected = button('', '', () => edit(b, () => J.setChildren(b, id, J.children(b, id).concat([...b.selectedBones])), 'Added the selected bones to this joint.'), 'Add the bones that are selected in the view. Use Select / box to select several.');
-      tools.append(ctl.addSelected, button('Clear', '', () => edit(b, () => J.setChildren(b, id, []), 'Took every bone off this joint.'), 'Take every bone off this joint'));
-      const bones = field('Bones this joint moves', chips, tools);
-      ctl.count = el('b'); bones.firstChild.append(ctl.count);
-      ctl.parent = el('select'); ctl.parent.setAttribute('aria-label', 'Carried by'); ctl.parent.dataset.k = 'parent';
-      const auto = meta.parent ? null : J.parentOf(b, id);
-      ctl.parent.append(new Option(meta.parent ? (isCustom ? 'Automatic (from the bone it sits on)' : 'Automatic (as built in)') : `Automatic: ${auto ? J.label(b, auto) : 'nothing, it stays with the body'}`, ''), new Option('Nothing, it stays with the body', 'body'));
-      for (const other of P.jointIds(b)) if (other !== id) ctl.parent.append(new Option(J.label(b, other), other));
-      ctl.parent.addEventListener('change', () => { const to = ctl.parent.value; edit(b, () => J.setParent(b, id, to || null), to === 'body' ? 'Now carried by nothing.' : to ? `Now carried by ${J.label(b, to)}.` : 'Carried by is automatic again.'); });
-      const pivotRow = el('div', 'joints-three');
-      for (let i = 0; i < 3; i++) {
-        const input = numberInput(0.1, `Position ${'XYZ'[i]} in cm`);
-        input.addEventListener('change', () => edit(b, () => {
-          const rest = ctl.pivot.map(node => (node.value === '' ? NaN : Number(node.value) / 100));
-          if (rest.some(n => !Number.isFinite(n))) throw new Error('The position needs three numbers.');
-          const bone = J.pivotBone(b, id);
-          J.movePivot(b, id, bone, J.localFromRest(b, bone, rest));
-        }, 'Moved the joint.'));
-        ctl.pivot.push(input); pivotRow.append(input);
-      }
+      if (!isCustom) actions.append(button('Restore defaults', '', () => edit(b, () => J.restoreDefaults(b, id), () => `${J.label(b, id)} is back to its default point, link, bones, type and limits.${also()}`), 'Put the point, link, bones, type and limits of this body joint back'));
       ctl.info = el('div', 'joints-readonly');
-      editor.append(bones, field('Carried by', ctl.parent), field(`Position on ${J.pivotBone(b, id)} (X Y Z, cm at rest)`, pivotRow), ctl.info);
+      how.append(actions);
+      editor.append(how, ctl.info);
     }
 
     function refresh(b) {
@@ -247,32 +274,34 @@ const SkeletonFitJointsUI = (() => {
         row.out.classList.toggle('bad', now < lo - 1e-6 || now > hi + 1e-6);
       });
       ctl.axis.forEach((input, i) => { input.value = trim(meta.axis[i], 3); });
-      const moved = P.movedBones(b, id).length, pivot = b.pivots[id] || [0, 0, 0], picked = b.selectedBones.size, up = J.parentOf(b, id);
+      const moved = P.movedBones(b, id).length, pivot = b.pivots[id] || [0, 0, 0], picked = b.selectedBones.size, auto = J.autoParent(b, id), below = J.carried(b, id), pair = J.pairId(b, id);
+      ctl.bone.value = J.pivotBone(b, id);
+      ctl.auto.textContent = auto === undefined ? 'Automatic' : `Automatic: ${auto ? J.label(b, auto) : 'nothing, it stays with the body'}`;
       ctl.parent.value = meta.parent || '';
       ctl.pivot.forEach((input, i) => { input.value = trim(pivot[i] * 100, 2); });
-      ctl.count.textContent = `${J.children(b, id).length} listed · ${moved} moving`;
+      ctl.count.textContent = plural(J.own(b, id).length, 'bone');
       ctl.addSelected.textContent = `Add selected (${picked})`;
       ctl.addSelected.disabled = !picked;
-      ctl.sum.textContent = `Sits on ${J.pivotBone(b, id)} · moves ${plural(moved, 'bone')} (purple) · carried by ${up ? J.label(b, up) : 'nothing'}`;
-      ctl.info.textContent = J.isStandard(id) ? 'Body joint. Restore defaults puts its type, limits, position and bones back.'
-        : meta.twin && J.custom(b, meta.twin) ? `Mirror twin: ${J.label(b, meta.twin)}. Press Mirror again after changing this joint to update it.` : 'Listed bones belong to this joint. Moving counts the bones of the joints it carries too.';
+      ctl.carries.textContent = `${below.length ? `It also carries ${below.map(other => J.label(b, other)).join(', ')}. ` : ''}${plural(moved, 'bone')} ${moved === 1 ? 'moves' : 'move'} in total, purple in the view.`;
+      ctl.info.textContent = !J.mirrorOn() ? 'Mirroring is off, so only this joint changes.' : pair ? `Mirrored automatically: every change here is also made on ${J.label(b, pair)}.` : 'This joint is on the midline, so it has no other side.';
+      mirrorBox.checked = J.mirrorOn();
       const alerts = b.jointAlerts ? [...b.jointAlerts] : [];
       alertBox.hidden = !alerts.length;
       alertText.textContent = `${plural(alerts.length, 'joint is', 'joints are')} outside the limits (red markers): ${alerts.map(other => J.label(b, other)).join(', ')}.`;
       copyBtn.hidden = getBodies().length < 2;
-      const shown = note && (note.kind === 'err' || !mode) ? note : null;
+      const shown = note && (note.kind === 'err' || !mode || mode === 'bones') ? note : null;
       status.className = `joints-msg ${shown ? shown.kind : mode ? 'pick' : ''}`;
-      statusText.textContent = shown ? shown.text : mode ? MODE_TEXT[mode] : `${plural(b.customJoints.length, 'custom joint')} and 15 body joints on this ${b.sex} body. Pick one, then set how it moves, or move it.`;
+      statusText.textContent = shown ? shown.text : mode ? MODE_TEXT[mode] : `${plural(b.customJoints.length, 'custom joint')} and 15 body joints on this ${b.sex} body. Pick one, then change its point, its link and its bones.`;
       undoBtn.hidden = Boolean(mode) || !undo || undo.bodyId !== b.id || Boolean(shown && shown.kind === 'err');
     }
 
     function removeSelected() {
       const b = getBody();
       if (!b || J.isStandard(selectedId) || !J.custom(b, selectedId)) return;
-      const label = J.label(b, selectedId), id = selectedId;
+      const label = J.label(b, selectedId), id = selectedId, up = J.parentOf(b, id), pair = J.mirrorOn() ? J.pairId(b, id) : null;
       snapshot(b);
-      mode = null; selectedId = J.parentOf(b, id) || 'neck';
-      change(b, () => J.remove(b, id), `Removed ${label}.`, true);
+      mode = null; selectedId = up && up !== pair ? up : 'neck';
+      change(b, () => J.remove(b, id), `Removed ${label}${pair ? ` and its mirror twin ${J.label(b, pair)}` : ''}.`, true);
       refreshView();
     }
     function undoLast() {
@@ -346,22 +375,20 @@ const SkeletonFitJointsUI = (() => {
         let id = null;
         mode = null;
         change(b, () => { id = J.add(b, { bone: hit.bone, local }); selectedId = id; focus = 0; }, () => {
-          const count = J.custom(b, id).children.length, more = count > 1 ? ` and ${plural(count - 1, 'bone')} further out` : '';
-          return count ? `Added a hinge on ${hit.bone}. It moves that bone${more}. Set its axis and limits, then drag the slider to test it.`
-            : `Added a joint on ${hit.bone}. Listing that bone would make joints carry each other in a loop, so press Choose bones to pick what it moves.`;
+          const count = J.custom(b, id).children.length, more = count > 1 ? ` and ${plural(count - 1, 'bone')} further out` : '', pair = J.pairId(b, id);
+          const twin = pair ? ` Its mirror twin was added on ${J.custom(b, pair).bone}.` : '';
+          return count ? `Added a hinge on ${hit.bone}. It moves that bone${more}.${twin} Check its link and bones, then set how it moves.`
+            : `Added a joint on ${hit.bone}.${twin} Listing that bone would make joints carry each other in a loop, so pick the bones it moves under 3.`;
         });
         refreshView();
       } else if (action === 'pivot') {
         mode = null;
-        edit(b, () => J.movePivot(b, selectedId, hit.bone, local), `Moved the joint onto ${hit.bone}.`);
+        const pair = J.mirrorOn() ? J.pairId(b, selectedId) : null;
+        edit(b, () => J.movePivot(b, selectedId, hit.bone, local), `Moved the point onto ${hit.bone}.${pair ? ` ${J.label(b, pair)} was mirrored.` : ''}`);
       } else {
-        const list = J.children(b, selectedId), has = list.includes(hit.bone);
-        if (!has && P.movedBones(b, selectedId).includes(hit.bone)) {
-          const path = P.bonePath(b, hit.bone), via = path[path.indexOf(selectedId) + 1];
-          return refuse(`${hit.bone} already moves with this joint, through ${J.label(b, via)}. Select that joint to change it.`);
-        }
-        change(b, () => J.setChildren(b, selectedId, has ? list.filter(name => name !== hit.bone) : list.concat([hit.bone])), '', true);
-        refreshView();
+        const id = selectedId, name = hit.bone, has = J.own(b, id).includes(name);
+        let from = null;
+        if (change(b, () => { if (has) J.removeBone(b, id, name); else from = J.addBone(b, id, name); }, () => (has ? removedText(b, id, name) : addedText(b, id, name, from)), true)) refreshView();
       }
       return true;
     }

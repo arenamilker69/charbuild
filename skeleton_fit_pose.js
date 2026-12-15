@@ -79,6 +79,7 @@ const SkeletonFitPose = (() => {
   }
 
   const stockHome = name => { const chain = boneChain(name); return chain[chain.length - 1] || null; };
+  const stockUp = id => { const chain = STANDARD_PATH[id]; return chain && chain.length > 1 ? chain[chain.length - 2] : null; };
   function boneHome(body, name) {
     const moved = body.boneHome && body.boneHome[name];
     return moved === undefined ? stockHome(name) : moved === 'none' ? null : moved;
@@ -104,12 +105,12 @@ const SkeletonFitPose = (() => {
         const candidate = jointP(j.id);
         if (!path || candidate.length >= path.length) { path = candidate; owner = j; }
       }
-      const last = boneHome(body, name);
+      const home = boneHome(body, name), last = skip && home === skip ? stockUp(skip) : home;
       if (!path) path = last ? jointP(last) : EMPTY;
       else if (last && !path.includes(last)) {
-        const own = jointP(last), home = boneHome(body, owner.bone);
+        const own = jointP(last), seat = boneHome(body, owner.bone);
         if (own.includes(owner.id)) path = own;
-        else if (!home || path.includes(home)) path = path.concat(own.filter(id => !path.includes(id)));
+        else if (!seat || path.includes(seat)) path = path.concat(own.filter(id => !path.includes(id)));
       }
       visiting.delete(key);
       if (!skip) cache.bone.set(name, path);
@@ -124,7 +125,7 @@ const SkeletonFitPose = (() => {
       if (parent === 'body') base = EMPTY;
       else if (parent && parent !== id && (byId.has(parent) || JOINT_ANCHOR[parent])) base = jointP(parent);
       else if (custom) base = custom.bone ? boneP(custom.bone, id) : EMPTY;
-      else if (JOINT_ANCHOR[id]) base = boneP(JOINT_ANCHOR[id]);
+      else if (JOINT_ANCHOR[id]) base = boneP(JOINT_ANCHOR[id], id);
       if (base.includes(id)) cache.cyclic = true;
       const path = base.filter(other => other !== id).concat([id]);
       visiting.delete(`j:${id}`);

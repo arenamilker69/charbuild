@@ -39,23 +39,31 @@ is centred at the scapula–humerus seam, and the complete foot group—includin
 cuboid, navicular and cuneiform meshes—follows the ankle. Pick a joint from the
 list, or click its marker in the view.
 
-**What every joint has**, body joints and your own alike
+**The three settings of every joint**, body joints and your own alike, sit at
+the top of the editor and are numbered. None of them is fixed: every bone and
+every link can be changed.
 
-- **Move joint**: press it, then click the spot on a bone where the joint
-  should be. The joint lands in the middle of the bone's thickness at that
-  spot, not on its surface. **Position** further down shows the same spot as
-  X Y Z in centimetres (rest pose) and can be typed.
-- **Choose bones**: press it, then click bones in the view to add them to the
-  joint or take them off, and press **Done**. **Bones this joint moves** lists
-  the joint's own bones; remove one with its ×, or select bones in the view
-  (also with **Select / box**) and press **Add selected**. "Listed" counts the
-  joint's own bones, "moving" also counts the bones of the joints it carries. A
-  bone that moves through another joint is changed on that joint, and the
-  message says which one. A bone taken off a body joint falls back to the joint
-  above it.
-- **Carried by**: which joint moves this one. *Automatic* is the built-in chain
-  for a body joint, and the joint that moves the bone it sits on for a joint of
-  your own. You can pick another joint, or *Nothing*.
+1. **Point is attached to**: the point the bones turn about, and the bone it
+   sits on. Pick any bone from the list: the point stays where it is and now
+   belongs to that bone (a bone that is far away pulls the point onto its
+   middle, and the message says so). **Click a spot** lets you click the place
+   on a bone in the view; the point lands in the middle of the bone's thickness
+   there. **X Y Z** is the same point in centimetres in the rest pose: type a
+   number and press Enter.
+2. **Linked to**: the joint that carries this one. When that joint moves, this
+   joint and its bones go with it. *Automatic* names the joint it stands for;
+   pick any other joint instead, or *Nothing*.
+3. **Moves these bones**: the bones this joint moves directly. Add one from
+   the **Add a bone** list, or press **Click bones**, click bones in the view to
+   add them or take them off, and press **Done**. **Add selected** adds the
+   bones selected in the view (also with **Select / box**), the × on a bone
+   takes it off and **Clear** takes all off. Adding a bone takes it from the
+   joint that moved it before, and the message names that joint. A bone taken
+   off goes back to its own joint, or to the joint above. The line underneath
+   names the joints this one carries and counts every bone that moves with it.
+
+**How it moves** is the fourth block:
+
 - **Type**: *Hinge* turns about one axis (knee, finger), *Ball* turns about X,
   Y and Z (shoulder, hip), *Slider* slides along one axis without turning, and
   *Fixed* locks the joint.
@@ -67,19 +75,24 @@ list, or click its marker in the view.
 - **Move to test**: a slider between Min and Max. The body moves as you drag,
   so you see at once whether the limits are right. A joint cannot be dragged
   past its limits.
-- **Reset joint** returns it to rest. **Mirror to other side** copies the joint
-  with its position, bones and limits to the other side of the body; joints on
-  a midline bone such as the jaw or a vertebra have no other side and do not
-  show the button.
+- **Reset joint** returns it to rest. **Restore defaults**, on body joints,
+  puts the point, link, bones, type and limits of that joint back.
 
-Moving a joint, changing its bones or its carrier, mirroring and restoring
-defaults all offer **Undo** in the status line. An edit that would make joints
-carry each other in a loop is refused with a message, and nothing changes. On a
-narrow window the popup folds down to its status line while you click in the
-view, with **Cancel** or **Done** next to the message.
+**Left and right mirror automatically.** There is no mirror button. Every
+change to a joint on one side is made on the other side at once: its point, its
+link, its bones, its type, axis and limits. A joint you add on a left or right
+bone gets a twin on the other side, and renaming or removing it covers both.
+The status line names the joint that was mirrored. Only the test slider and
+the pose stay on one side. Joints on the midline, such as the neck, the jaw or
+a vertebra, have no other side. To change one side alone, untick **Mirror left
+and right automatically**; after you tick it again, the next change to a joint
+copies that joint across.
 
-**Body joints** also have **Restore defaults**, which puts the type, limits,
-position, bones and carrier of that joint back.
+Every change to a joint's setup offers **Undo** in the status line, and Undo
+takes back both sides. An edit that would make joints carry each other in
+a loop is refused with a message, and nothing changes. On a narrow window the
+popup folds down to its status line while you click in the view, with
+**Cancel** or **Done** next to the message.
 
 **Your own joints.** The built-in set has no jaw, fingers, toes or spine. Press
 **Add joint**, then click the bone that should move, at the spot it should turn
@@ -116,8 +129,8 @@ is kept in the browser.
 the flesh popup.
 
 Body joints turn about the body's own axes, exactly as before, so the presets
-and scenes saved by earlier versions pose the same until you move a joint or
-change its bones. A joint of your own turns
+and scenes saved by earlier versions pose the same until you change a joint's
+point, link or bones. A joint of your own turns
 about an axis that is carried along by the joints above it, so a finger hinge
 keeps working when the arm is raised.
 

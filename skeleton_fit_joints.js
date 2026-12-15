@@ -67,7 +67,6 @@ const SkeletonFitJoints = (() => {
     body.jointsRev = (body.jointsRev || 0) + 1;
     body.jointsWired = Object.keys(body.boneHome || {}).length > 0 || JOINT_NAMES.some(id => body.jointMeta && body.jointMeta[id].parent);
   };
-  const put = (object, key, v) => { if (v === undefined || v === null) delete object[key]; else object[key] = v; };
 
   function normLimits(type, limits) {
     const hard = HARD[type], out = { min: [0, 0, 0], max: [0, 0, 0] };
@@ -164,34 +163,6 @@ const SkeletonFitJoints = (() => {
     if (m.limits.min[index] > m.limits.max[index]) m.limits[other][index] = m.limits[side][index];
     setValue(body, id, keep);
   }
-  function restoreDefaults(body, id) {
-    if (!STANDARD.has(id)) return;
-    const keep = P.eulerMatrix(ensure(body).joints[id] || [0, 0, 0]);
-    structural(body, () => {
-      body.jointMeta[id] = cloneMeta(DEFAULT_META[id]);
-      for (const [name, to] of Object.entries(body.boneHome)) if (to === id || P.stockHome(name) === id) delete body.boneHome[name];
-    });
-    const m = body.jointMeta[id];
-    delete body.jointSlide[id];
-    setValue(body, id, m.type === 'ball' ? P.matrixToEuler(keep) : [P.twistAngle(keep, m.axis), 0, 0]);
-  }
-  function mirrorToOtherSide(body, id) {
-    const other = counterpartId(id);
-    if (!other) throw new Error('Only left / right body joints have a mirror side.');
-    const keep = P.eulerMatrix(ensure(body).joints[other] || [0, 0, 0]), from = body.jointMeta[id];
-    structural(body, () => {
-      const next = body.jointMeta[other] = mirrorMeta(from);
-      if (from.pivot) next.pivot = flipSpot(body, from.pivot);
-      put(next, 'parent', flipParent(body, from.parent));
-      touch(body);
-      place(body, other, children(body, id).map(name => flipBone(body, name)));
-    });
-    const m = body.jointMeta[other];
-    delete body.jointSlide[other];
-    setValue(body, other, m.type === 'ball' ? P.matrixToEuler(keep) : m.type === 'hinge' ? [P.twistAngle(keep, m.axis), 0, 0] : [0, 0, 0]);
-    return other;
-  }
-
   function boneFrame(body, name) {
     const box = body.partBounds && body.partBounds.get(name);
     return box ? { center: box.center, half: [0, 1, 2].map(i => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5)) } : null;
@@ -212,137 +183,6 @@ const SkeletonFitJoints = (() => {
   }
   const locate = (body, bone, bodyLocalPoint) => localFromRest(body, bone, P.unposePoint(body, bone, bodyLocalPoint));
 
-  function structural(body, change) {
-    const before = body.customJoints.map(j => ({ ...j, children: j.children.slice(), local: j.local.slice() }));
-    const home = { ...body.boneHome }, metas = JOINT_NAMES.map(id => [body.jointMeta[id], body.jointMeta[id].parent, body.jointMeta[id].pivot]);
-    const result = change();
-    touch(body);
-    if (P.hasCycle(body)) {
-      body.customJoints = before; body.boneHome = home;
-      JOINT_NAMES.forEach((id, i) => { const [m, parent, pivot] = metas[i]; body.jointMeta[id] = m; put(m, 'parent', parent); put(m, 'pivot', pivot); });
-      touch(body);
-      throw new Error('That would make joints carry each other in a loop. Pick another bone or parent.');
-    }
-    return result;
-  }
-  const flipBone = (body, name) => { const other = SkeletonFitBones.counterpart(name); return other && boneFrame(body, other) ? other : name; };
-  function flipSpot(body, spot) {
-    const bone = flipBone(body, spot.bone), from = boneFrame(body, spot.bone), to = boneFrame(body, bone);
-    const x = from.center[0] + spot.local[0] * from.half[0];
-    return { bone, local: [tidy((-x - to.center[0]) / to.half[0]), spot.local[1], spot.local[2]] };
-  }
-  function flipParent(body, parent) {
-    const linked = parent && custom(body, parent);
-    return parent === 'body' ? 'body' : STANDARD.has(parent) ? counterpartId(parent) || parent : linked ? linked.twin || null : null;
-  }
-  function children(body, id) {
-    const joint = meta(body, id);
-    if (!joint) return [];
-    return STANDARD.has(id) ? body.meshes.filter(mesh => P.boneHome(body, mesh.name) === id).map(mesh => mesh.name) : joint.children;
-  }
-  function place(body, id, next) {
-    const wanted = new Set(next), above = P.jointPath(body, id).slice(0, -1), top = above[above.length - 1];
-    const back = [...above].reverse().find(other => STANDARD.has(other)) || null, host = top && !STANDARD.has(top) ? custom(body, top) : null;
-    const home = (name, to) => { if (P.stockHome(name) === to) delete body.boneHome[name]; else body.boneHome[name] = to || 'none'; };
-    for (const name of children(body, id)) {
-      if (wanted.has(name)) continue;
-      home(name, back);
-      if (host && !host.children.includes(name)) host.children.push(name);
-    }
-    for (const name of next) home(name, id);
-  }
-  const pivotBone = (body, id) => { const m = meta(body, id); return !m ? null : !STANDARD.has(id) ? m.bone : m.pivot ? m.pivot.bone : P.JOINT_ANCHOR[id]; };
-  const SPINE = ['Sacrum', 'L5', 'L4', 'L3', 'L2', 'L1', 'T12', 'T11', 'T10', 'T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1', 'C7', 'C6', 'C5', 'C4', 'C3', 'C2', 'C1', 'Head', 'Jaw'];
-  const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
-  function outward(body, bone) {
-    const side = /_[LR]$/.test(bone) ? bone.slice(-2) : '', base = side ? bone.slice(0, -2) : bone, out = [];
-    const digit = /^(Hand|Foot)(Meta|ProxP|MidP|DistP)(\d)$/.exec(base), at = SPINE.indexOf(base), top = SPINE.indexOf('T1');
-    if (digit) {
-      for (const part of DIGIT.slice(DIGIT.indexOf(digit[2]) + 1)) out.push(`${digit[1]}${part}${digit[3]}${side}`);
-      if (base === 'FootMeta1') out.push(`FootSesaLat${side}`, `FootSesaMed${side}`);
-    } else if (at > top) out.push(...SPINE.slice(at + 1));
-    else if (at >= 0) {
-      out.push(...SPINE.slice(at + 1, top + 1), 'Sternum');
-      for (const name of [base, ...out]) if (/^T\d+$/.test(name)) out.push(`Rib${name.slice(1)}_L`, `Rib${name.slice(1)}_R`);
-    }
-    return out.filter(name => boneFrame(body, name));
-  }
-  const defaultName = bone => `${bone.replace(/_/g, ' ')} joint`;
-  const freeId = body => { let n = 1; while (exists(body, `custom${n}`)) n++; return `custom${n}`; };
-  function add(body, spec) {
-    ensure(body);
-    if (body.customJoints.length >= MAX_CUSTOM) throw new Error(`A body can hold at most ${MAX_CUSTOM} custom joints.`);
-    if (!boneFrame(body, spec.bone)) throw new Error('Click a bone to place the joint.');
-    const type = TYPES.includes(spec.type) ? spec.type : 'hinge';
-    const joint = {
-      id: freeId(body), name: String(spec.name || defaultName(spec.bone)).slice(0, 60), bone: spec.bone,
-      local: [0, 1, 2].map(i => num(spec.local && spec.local[i])), parent: null, twin: null, children: [spec.bone, ...outward(body, spec.bone)],
-      type, axis: [1, 0, 0], limits: normLimits(type, GENERIC[type]), value: [0, 0, 0]
-    };
-    try { return structural(body, () => { body.customJoints.push(joint); return joint.id; }); }
-    catch (error) { joint.children = []; return structural(body, () => { body.customJoints.push(joint); return joint.id; }); }
-  }
-  function remove(body, id) {
-    ensure(body);
-    if (!custom(body, id)) return false;
-    structural(body, () => {
-      body.customJoints = body.customJoints.filter(j => j.id !== id);
-      for (const j of body.customJoints) {
-        if (j.parent === id) j.parent = null;
-        if (j.twin === id) j.twin = null;
-      }
-      for (const other of JOINT_NAMES) if (body.jointMeta[other].parent === id) delete body.jointMeta[other].parent;
-    });
-    if (body.pivots) delete body.pivots[id];
-    return true;
-  }
-  function setChildren(body, id, names) {
-    const joint = meta(body, id);
-    if (!joint) return;
-    const have = new Set(body.meshes.map(mesh => mesh.name));
-    const next = [...new Set(names)].filter(name => have.has(name));
-    structural(body, () => { if (STANDARD.has(id)) place(body, id, next); else joint.children = next; });
-  }
-  function setParent(body, id, parent) {
-    const joint = meta(body, id);
-    if (!joint) return;
-    const next = parent === 'body' ? 'body' : parent && parent !== id && exists(body, parent) ? parent : null;
-    structural(body, () => { if (STANDARD.has(id)) put(joint, 'parent', next); else joint.parent = next; });
-  }
-  function movePivot(body, id, bone, local) {
-    const joint = meta(body, id);
-    if (!joint || !boneFrame(body, bone)) return;
-    const at = local.map(n => num(n));
-    structural(body, () => { if (STANDARD.has(id)) joint.pivot = { bone, local: at }; else { joint.bone = bone; joint.local = at; } });
-  }
-  function rename(body, id, name) {
-    const joint = custom(body, id);
-    if (joint) joint.name = String(name || '').trim().slice(0, 60) || joint.name;
-  }
-  function mirrorCustom(body, id) {
-    const joint = custom(body, id);
-    if (!joint) return null;
-    const spot = flipSpot(body, joint), bone = spot.bone;
-    if (bone === joint.bone) throw new Error('This joint sits on a midline bone, so it has no other side.');
-    const m = mirrorMeta(joint), parent = flipParent(body, joint.parent);
-    const swap = word => { const other = /left/i.test(word) ? 'right' : 'left'; return word[0] === word[0].toUpperCase() ? other[0].toUpperCase() + other.slice(1) : other; };
-    const name = joint.name === defaultName(joint.bone) ? defaultName(bone) : /left|right/i.test(joint.name) ? joint.name.replace(/left|right/gi, swap) : `${joint.name} (mirror)`.slice(0, 60);
-    return structural(body, () => {
-      let twin = body.customJoints.find(j => j.id !== id && (j.id === joint.twin || j.twin === id));
-      if (!twin) {
-        if (body.customJoints.length >= MAX_CUSTOM) throw new Error(`A body can hold at most ${MAX_CUSTOM} custom joints.`);
-        twin = { id: freeId(body), value: [0, 0, 0] };
-        body.customJoints.push(twin);
-      }
-      Object.assign(twin, {
-        name, bone, local: spot.local, parent, twin: id,
-        children: [...new Set(joint.children.map(name => flipBone(body, name)))], type: m.type, axis: m.axis, limits: m.limits
-      });
-      twin.value = clampValue(twin, twin.value);
-      joint.twin = twin.id;
-      return twin.id;
-    });
-  }
   function parentOf(body, id) {
     const path = P.jointPath(body, id);
     return path.length > 1 ? path[path.length - 2] : null;
@@ -398,9 +238,8 @@ const SkeletonFitJoints = (() => {
   return {
     TYPES, DOF, HARD, GENERIC, DEFAULT_META, LABELS, MAX_CUSTOM,
     ensure, custom, isStandard, exists, meta, label, touch, counterpartId, mirrorMeta, cloneMeta, cloneLimits, normLimits, clampValue,
-    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit, restoreDefaults, mirrorToOtherSide,
-    boneFrame, restPivot, localFromRest, locate, outward, add, remove, children, pivotBone, setChildren, setParent, movePivot, rename, mirrorCustom, parentOf, sync,
-    prune, num, tidy
+    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit,
+    boneFrame, restPivot, localFromRest, locate, parentOf, sync, prune, num, tidy
   };
 })();
 
