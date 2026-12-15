@@ -93,20 +93,23 @@ const SkeletonFitRig = (() => {
       if (![humerus, radius, pelvis, femur, tibia, talus, clavicle, scapula, bone('Sternum')].every(Boolean) || !hand.length) {
         throw new Error(`Missing source bones needed to rig side ${side}.`);
       }
+      const point = (part, a, b) => { const ball = balls[`${part}${side}`]; return ball ? ball.point.slice() : closestSurfaceMidpoint(a, b); };
       return {
         [`girdle${side}`]: closestSurfaceMidpoint(bone('Sternum').vertices, clavicle.vertices),
-        [`shoulder${side}`]: closestSurfaceMidpoint(scapula.vertices, humerus.vertices),
-        [`elbow${side}`]: closestSurfaceMidpoint(humerus.vertices, radius.vertices),
-        [`wrist${side}`]: closestSurfaceMidpoint(radius.vertices, hand),
-        [`hip${side}`]: closestSurfaceMidpoint(pelvis.vertices, femur.vertices),
-        [`knee${side}`]: closestSurfaceMidpoint(femur.vertices, tibia.vertices),
-        [`ankle${side}`]: closestSurfaceMidpoint(tibia.vertices, talus.vertices)
+        [`shoulder${side}`]: point('shoulder', scapula.vertices, humerus.vertices),
+        [`elbow${side}`]: point('elbow', humerus.vertices, radius.vertices),
+        [`wrist${side}`]: point('wrist', radius.vertices, hand),
+        [`hip${side}`]: point('hip', pelvis.vertices, femur.vertices),
+        [`knee${side}`]: point('knee', femur.vertices, tibia.vertices),
+        [`ankle${side}`]: point('ankle', tibia.vertices, talus.vertices)
       };
     };
     body.partBounds = partBounds;
+    const balls = SkeletonFitBalls.forBody(body);
     const neckSeam = closestSurfaceMidpoint(bone('C7').vertices, bone('T1').vertices);
     body.pivots = { neck: [0, neckSeam[1], neckSeam[2]], ...sidePivots('L'), ...sidePivots('R') };
     body.stockPivots = { ...body.pivots };
+    body.stockBalls = balls;
     body.meshBounds = mergedBounds(meshes, () => true);
     body.namedObjects = byName;
   }

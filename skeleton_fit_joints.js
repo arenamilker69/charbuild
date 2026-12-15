@@ -182,6 +182,10 @@ const SkeletonFitJoints = (() => {
     return [0, 1, 2].map(i => tidy((fitted[i] - frame.center[i]) / frame.half[i]));
   }
   const locate = (body, bone, bodyLocalPoint) => localFromRest(body, bone, P.unposePoint(body, bone, bodyLocalPoint));
+  function stockPivot(body, id) {
+    const ball = body.stockBalls && body.stockBalls[id], offset = ball && body.boneTransforms && body.boneTransforms[ball.bone], frame = offset && boneFrame(body, ball.bone);
+    return frame ? SkeletonFitBones.transformPoint(ball.point, frame.center, offset) : (body.stockPivots || body.pivots)[id];
+  }
 
   function parentOf(body, id) {
     const path = P.jointPath(body, id);
@@ -204,7 +208,7 @@ const SkeletonFitJoints = (() => {
     const stock = body.stockPivots || body.pivots;
     for (const id of JOINT_NAMES) {
       const m = body.jointMeta[id], slide = m.type === 'slider' ? num(body.jointSlide[id]) : 0;
-      if (stock[id]) body.pivots[id] = (m.pivot && restPivot(body, m.pivot)) || stock[id];
+      if (stock[id]) body.pivots[id] = (m.pivot && restPivot(body, m.pivot)) || stockPivot(body, id);
       if (!slide) continue;
       ops[id] = { m: P.eulerMatrix(body.joints[id] || [0, 0, 0]), shift: m.axis.map(n => n * slide), body: true };
       any = true;

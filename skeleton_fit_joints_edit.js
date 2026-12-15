@@ -57,7 +57,8 @@ const SkeletonFitJointsEdit = (() => {
 
   const own = (body, id) => body.meshes.filter(mesh => last(P.bonePath(body, mesh.name)) === id).map(mesh => mesh.name);
   const carried = (body, id) => P.jointIds(body).filter(other => parentOf(body, other) === id);
-  const pivotBone = (body, id) => { const m = meta(body, id); return !m ? null : !STANDARD.has(id) ? m.bone : m.pivot ? m.pivot.bone : JOINT_ANCHOR[id]; };
+  const ballBone = (body, id) => { const ball = body.stockBalls && body.stockBalls[id]; return ball && boneFrame(body, ball.bone) ? ball.bone : JOINT_ANCHOR[id]; };
+  const pivotBone = (body, id) => { const m = meta(body, id); return !m ? null : !STANDARD.has(id) ? m.bone : m.pivot ? m.pivot.bone : ballBone(body, id); };
   const setHome = (body, name, to) => { if (P.stockHome(name) === (to || null)) delete body.boneHome[name]; else body.boneHome[name] = to || 'none'; };
   function autoParent(body, id) {
     const m = meta(body, id), kept = m && m.parent;
@@ -75,6 +76,7 @@ const SkeletonFitJointsEdit = (() => {
   function mirrorName(joint, bone) {
     const swap = word => { const other = /left/i.test(word) ? 'right' : 'left'; return word[0] === word[0].toUpperCase() ? other[0].toUpperCase() + other.slice(1) : other; };
     if (joint.name === defaultName(joint.bone)) return defaultName(bone);
+    if (/ [LR] joint$/.test(joint.name) && /_[LR]$/.test(bone)) return `${joint.name.slice(0, -8)} ${bone.slice(-1)} joint`;
     if (/left|right/i.test(joint.name)) return joint.name.replace(/left|right/gi, swap);
     return `${joint.name.replace(/ \(mirror\)$/, '').slice(0, 51)} (${/_L$/.test(bone) ? 'left' : /_R$/.test(bone) ? 'right' : 'mirror'})`;
   }
@@ -238,10 +240,10 @@ const SkeletonFitJointsEdit = (() => {
     ensure(body);
     if (!boneFrame(body, spec.bone)) throw new Error('Click a bone to place the joint.');
     if (body.customJoints.length + (mirror && sided(body, spec.bone) ? 2 : 1) > MAX_CUSTOM) throw new Error(`A body can hold at most ${MAX_CUSTOM} custom joints.`);
-    const type = TYPES.includes(spec.type) ? spec.type : 'hinge';
+    const type = TYPES.includes(spec.type) ? spec.type : 'hinge', root = boneFrame(body, spec.moves) ? spec.moves : spec.bone;
     const make = children => transact(body, () => {
       const joint = {
-        id: freeId(body), name: String(spec.name || defaultName(spec.bone)).slice(0, 60), bone: spec.bone, local: [0, 1, 2].map(i => num(spec.local && spec.local[i])),
+        id: freeId(body), name: String(spec.name || defaultName(root)).slice(0, 60), bone: spec.bone, local: [0, 1, 2].map(i => num(spec.local && spec.local[i])),
         parent: null, twin: null, children, type, axis: [1, 0, 0], limits: normLimits(type, GENERIC[type]), value: [0, 0, 0]
       };
       body.customJoints.push(joint);
@@ -249,7 +251,7 @@ const SkeletonFitJointsEdit = (() => {
       if (mirror) mirrorSetting(body, joint.id);
       return joint.id;
     });
-    try { return make([spec.bone, ...outward(body, spec.bone)]); } catch (error) { if (error.message !== LOOP) throw error; return make([]); }
+    try { return make([root, ...outward(body, root)]); } catch (error) { if (error.message !== LOOP) throw error; return make([]); }
   }
   function remove(body, id) {
     const joint = custom(ensure(body), id);

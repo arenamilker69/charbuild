@@ -374,11 +374,13 @@ const SkeletonFitJointsUI = (() => {
       if (action === 'add') {
         let id = null;
         mode = null;
-        change(b, () => { id = J.add(b, { bone: hit.bone, local }); selectedId = id; focus = 0; }, () => {
-          const count = J.custom(b, id).children.length, more = count > 1 ? ` and ${plural(count - 1, 'bone')} further out` : '', pair = J.pairId(b, id);
-          const twin = pair ? ` Its mirror twin was added on ${J.custom(b, pair).bone}.` : '';
-          return count ? `Added a hinge on ${hit.bone}. It moves that bone${more}.${twin} Check its link and bones, then set how it moves.`
-            : `Added a joint on ${hit.bone}.${twin} Listing that bone would make joints carry each other in a loop, so pick the bones it moves under 3.`;
+        const ball = SkeletonFitBalls.forBone(b, hit.bone), frame = ball && J.boneFrame(b, ball.bone);
+        const spec = frame ? { bone: ball.bone, local: ball.point.map((v, i) => J.tidy((v - frame.center[i]) / frame.half[i])), moves: hit.bone } : { bone: hit.bone, local };
+        change(b, () => { id = J.add(b, spec); selectedId = id; focus = 0; }, () => {
+          const count = J.custom(b, id).children.length, more = count > 1 ? ` and ${plural(count - 1, 'bone')} further out` : '', pair = J.pairId(b, id), other = pair && J.custom(b, pair);
+          const twin = other ? ` Its mirror twin was added on ${other.children[0] || other.bone}.` : '', where = frame ? ` Its point is in the middle of the ball of ${ball.bone} that this bone turns around.` : '';
+          return count ? `Added a hinge on ${hit.bone}.${where} It moves that bone${more}.${twin} Check its link and bones, then set how it moves.`
+            : `Added a joint on ${hit.bone}.${where}${twin} Listing that bone would make joints carry each other in a loop, so pick the bones it moves under 3.`;
         });
         refreshView();
       } else if (action === 'pivot') {

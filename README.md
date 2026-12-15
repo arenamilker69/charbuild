@@ -34,10 +34,18 @@ together: opening one closes the other.
 
 **Body joints.** Every body has 15 built-in joints: the neck, and on each side
 the collarbone / girdle, shoulder, elbow, wrist, hip, knee and ankle. The
-collarbone joint moves the clavicle and scapula with the arm, shoulder rotation
-is centred at the scapula–humerus seam, and the complete foot group—including
-cuboid, navicular and cuneiform meshes—follows the ankle. Pick a joint from the
-list, or click its marker in the view.
+collarbone joint moves the clavicle and scapula with the arm, and the complete
+foot group—including cuboid, navicular and cuneiform meshes—follows the ankle.
+Pick a joint from the list, or click its marker in the view.
+
+**Joint points sit in the middle of the "ball".** Shoulder, elbow, wrist, hip,
+knee and ankle turn about the centre of the rounded bone end in that joint: the
+heads of the humerus and femur, the lower ends of the humerus (elbow) and femur
+(knee), the carpal bones that face the radius, and the talus. The centres are
+measured from the bone meshes of each body (`skeleton_fit_balls.js`), so they
+fit both sexes and every height. The neck and collarbone, and any joint where
+no ball is found, keep the point on the seam between their two bones. A point
+you moved yourself always wins; **Restore defaults** brings the centre back.
 
 **The three settings of every joint**, body joints and your own alike, sit at
 the top of the editor and are numbered. None of them is fixed: every bone and
@@ -99,8 +107,10 @@ popup folds down to its status line while you click in the view, with
 about. The new joint is a hinge. It moves the bone you clicked, plus the bones
 further out when you clicked a finger, a toe or the spine: a finger bone takes
 the rest of that finger, a vertebra takes the spine above it with its ribs, and
-the head and arms follow along. A joint of your own also has a **Name** and
-**Remove**. A body holds up to 200 of them.
+the head and arms follow along. On a finger or toe bone the point goes into the
+ball of the bone before it (the knuckle), wherever you clicked, and is attached
+to that bone. A joint of your own also has a **Name** and **Remove**. A body
+holds up to 200 of them.
 
 **In the view.** The bones a joint moves are tinted purple. Markers show every
 joint of the selected body: grey for body joints, purple for your own, orange
@@ -122,8 +132,9 @@ added. It does not contain the pose. **Load joints file** replaces the selected 
 with a file and keeps the body's pose; joints whose bone the body does not have
 are skipped and counted in the message, and **Undo** restores what was there.
 **Copy to other bodies** gives every other body in the scene the same setup.
-The scene JSON stores each body's joint setup together with its pose. Nothing
-is kept in the browser.
+The scene JSON stores each body's joint setup together with its pose. Only
+points you moved are stored: every other joint of an older scene or file now
+uses its ball centre. Nothing is kept in the browser.
 
 `J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
 the flesh popup.
