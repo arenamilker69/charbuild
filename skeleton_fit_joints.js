@@ -12,20 +12,8 @@ const SkeletonFitJoints = (() => {
     slider: { min: [-0.02, 0, 0], max: [0.02, 0, 0] }, fixed: { min: [0, 0, 0], max: [0, 0, 0] }
   };
   const MAX_CUSTOM = 200;
-  const LABELS = { neck: 'Neck' };
-  for (const [side, word] of [['L', 'Left'], ['R', 'Right']]) {
-    Object.assign(LABELS, {
-      [`girdle${side}`]: `${word} collarbone / girdle`, [`shoulder${side}`]: `${word} shoulder joint`, [`elbow${side}`]: `${word} elbow`,
-      [`wrist${side}`]: `${word} wrist`, [`hip${side}`]: `${word} hip`, [`knee${side}`]: `${word} knee`, [`ankle${side}`]: `${word} ankle`
-    });
-  }
-  const ball = (min, max) => ({ type: 'ball', axis: [1, 0, 0], limits: { min, max } });
-  const hinge = (axis, min, max) => ({ type: 'hinge', axis, limits: { min: [min, 0, 0], max: [max, 0, 0] } });
-  const LEFT = {
-    girdle: ball([-15, -25, -15], [15, 25, 30]), shoulder: ball([-90, -135, -100], [90, 45, 150]),
-    elbow: hinge([0, 0, 1], -150, 0), wrist: ball([-90, -80, -45], [90, 80, 45]),
-    hip: ball([-125, -45, -30], [30, 45, 45]), knee: hinge([1, 0, 0], -35, 150), ankle: hinge([1, 0, 0], -100, 60)
-  };
+  const T = SkeletonFitJointTable, LABELS = {};
+  for (const id of JOINT_NAMES) { const side = T.sideOf(id), label = T.PARTS[T.partOf(id)].label; LABELS[id] = side ? `${side === 'L' ? 'Left' : 'Right'} ${label}` : label; }
   const num = (v, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   const tidy = v => { const r = Math.round(v * 1e6) / 1e6; return r === 0 ? 0 : r; };
   const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -45,14 +33,20 @@ const SkeletonFitJoints = (() => {
     const axis = m.type === 'hinge' ? [m.axis[0], -m.axis[1], -m.axis[2]] : [-m.axis[0], m.axis[1], m.axis[2]];
     return { type: m.type, ...canonical(axis, cloneLimits(l)) };
   }
-  const DEFAULT_META = { neck: ball([-60, -80, -45], [60, 80, 45]) };
-  for (const [part, m] of Object.entries(LEFT)) { DEFAULT_META[`${part}L`] = cloneMeta(m); DEFAULT_META[`${part}R`] = mirrorMeta(m); }
+  const stock = (part, axis) => { const m = T.PARTS[part].meta; return m.type === 'hinge' ? { type: 'hinge', ...canonical(axis || m.axis, cloneLimits(m.limits)) } : cloneMeta(m); };
+  const DEFAULT_META = {};
+  for (const id of JOINT_NAMES) { const m = stock(T.partOf(id)); DEFAULT_META[id] = T.sideOf(id) === 'R' ? mirrorMeta(m) : m; }
+  function defaultMeta(body, id) {
+    const found = body && body.stockBalls && body.stockBalls[id];
+    return found && found.axis && DEFAULT_META[id].type === 'hinge' ? stock(T.partOf(id), found.axis) : cloneMeta(DEFAULT_META[id]);
+  }
 
   function ensure(body) {
     if (!Array.isArray(body.customJoints)) body.customJoints = [];
     if (!body.jointSlide) body.jointSlide = {};
     if (!body.boneHome) body.boneHome = {};
-    if (!body.jointMeta) body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => [id, cloneMeta(DEFAULT_META[id])]));
+    if (!body.jointMeta) body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => [id, defaultMeta(body, id)]));
+    else for (const id of JOINT_NAMES) if (!body.jointMeta[id]) body.jointMeta[id] = defaultMeta(body, id);
     return body;
   }
   const custom = (body, id) => (body.customJoints || []).find(j => j.id === id) || null;
@@ -143,7 +137,7 @@ const SkeletonFitJoints = (() => {
     m.saved = m.saved || {};
     m.saved[m.type] = cloneLimits(m.limits);
     m.type = type;
-    const preset = STANDARD.has(id) && DEFAULT_META[id].type === type ? DEFAULT_META[id].limits : GENERIC[type];
+    const usual = STANDARD.has(id) ? defaultMeta(body, id) : null, preset = usual && usual.type === type ? usual.limits : GENERIC[type];
     m.limits = normLimits(type, m.saved[type] || preset);
     setValue(body, id, type === 'ball' ? P.matrixToEuler(rotation) : type === 'hinge' ? [P.twistAngle(rotation, m.axis), 0, 0] : [0, 0, 0]);
   }
@@ -192,8 +186,20 @@ const SkeletonFitJoints = (() => {
     return path.length > 1 ? path[path.length - 2] : null;
   }
 
+  const sameMeta = (a, b) => a.type === b.type && [0, 1, 2].every(i => Math.abs(a.axis[i] - b.axis[i]) < 1e-9 && a.limits.min[i] === b.limits.min[i] && a.limits.max[i] === b.limits.max[i]);
+  function refresh(body) {
+    if (body.jointStockOf === body.stockBalls) return;
+    const seen = body.jointStock || (body.jointStock = {});
+    for (const id of JOINT_NAMES) {
+      const now = defaultMeta(body, id), was = seen[id], m = body.jointMeta[id];
+      if (was && now.type === 'hinge' && sameMeta(m, was) && !sameMeta(now, was)) { const v = value(body, id); Object.assign(m, now); setValue(body, id, v); }
+      seen[id] = now;
+    }
+    body.jointStockOf = body.stockBalls;
+  }
   function sync(body) {
     ensure(body);
+    refresh(body);
     const ops = {};
     let any = false;
     const keep = new Set(JOINT_NAMES);
@@ -240,7 +246,7 @@ const SkeletonFitJoints = (() => {
   }
 
   return {
-    TYPES, DOF, HARD, GENERIC, DEFAULT_META, LABELS, MAX_CUSTOM,
+    TYPES, DOF, HARD, GENERIC, DEFAULT_META, LABELS, MAX_CUSTOM, defaultMeta, sameMeta,
     ensure, custom, isStandard, exists, meta, label, touch, counterpartId, mirrorMeta, cloneMeta, cloneLimits, normLimits, clampValue,
     value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit,
     boneFrame, restPivot, localFromRest, locate, parentOf, sync, prune, num, tidy

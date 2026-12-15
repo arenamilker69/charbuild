@@ -44,7 +44,7 @@ const SkeletonFitScene = (() => {
       }
     }
     return {
-      version: 2,
+      version: 3,
       selectedIndex: bodies.findIndex(body => body.id === selectedId),
       templates,
       flesh: flesh || undefined,
@@ -99,6 +99,7 @@ const SkeletonFitScene = (() => {
         body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt;
         body.joints = item.joints; body.boneTransforms = item.bones; body.symmetry = item.symmetry;
         if (jointSetups[index]) SkeletonFitJoints.apply(body, jointSetups[index], 'custom');
+        if (scene.version === 2) { SkeletonFitJoints.sync(body); body.joints = SkeletonFitPose.carriedJoints(body); }
         uploadBody(body);
       });
     } catch (error) {

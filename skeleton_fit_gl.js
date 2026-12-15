@@ -51,9 +51,13 @@ const SkeletonFitGL = (() => {
         gl.disable(gl.DEPTH_TEST);
         gl.uniform1f(uniform.alpha, 1);
         gl.uniform1f(uniform.roundPoints, 1);
-        gl.uniform1f(uniform.pointSize, 10 * ratio);
         bindAttributes(body.markerBuffers.position, body.markerBuffers.normal, body.markerBuffers.color);
-        gl.drawArrays(POINTS, 0, body.markerCount);
+        const [from, to] = body.markerSmall, at = body.markerActive;
+        for (const [first, count, size] of [[0, from, 10], [from, to - from, 6], [to, body.markerCount - to, 10], [at, at >= from && at < to ? 1 : 0, 10]]) {
+          if (count <= 0) continue;
+          gl.uniform1f(uniform.pointSize, size * ratio);
+          gl.drawArrays(POINTS, first, count);
+        }
       }
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LESS);
@@ -150,7 +154,7 @@ const SkeletonFitGL = (() => {
         gl.bindBuffer(gl.ARRAY_BUFFER, body.markerBuffers[name]);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       }
-      body.markerCount = marker.count;
+      body.markerCount = marker.count; body.markerSmall = marker.small; body.markerActive = marker.active;
     }
     function createFleshBuffers() {
       return { tri: { position: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer() },

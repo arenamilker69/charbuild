@@ -3,7 +3,7 @@
 const SkeletonFitJointsEdit = (() => {
   const P = SkeletonFitPose, J = SkeletonFitJoints;
   const { JOINT_NAMES, JOINT_ANCHOR } = P;
-  const { MAX_CUSTOM, TYPES, GENERIC, DEFAULT_META, ensure, custom, meta, exists, touch, counterpartId, mirrorMeta, cloneMeta, normLimits, clampValue, boneFrame, parentOf, num, tidy } = J;
+  const { MAX_CUSTOM, TYPES, GENERIC, ensure, custom, meta, exists, touch, counterpartId, mirrorMeta, cloneMeta, normLimits, clampValue, boneFrame, parentOf, num, tidy } = J;
   const STANDARD = new Set(JOINT_NAMES), REACH = 50;
   const raw = { setType: J.setType, setAxis: J.setAxis, setLimit: J.setLimit };
   const LOOP = 'That would make joints carry each other in a loop. Pick another bone or another joint.';
@@ -143,7 +143,7 @@ const SkeletonFitJointsEdit = (() => {
   function restoreDefaults(body, id) {
     if (!STANDARD.has(id)) return;
     edit(ensure(body), id, () => {
-      const was = body.jointMeta[id], value = J.value(body, id), euler = body.joints[id] || [0, 0, 0], next = body.jointMeta[id] = cloneMeta(DEFAULT_META[id]);
+      const was = body.jointMeta[id], value = J.value(body, id), euler = body.joints[id] || [0, 0, 0], next = body.jointMeta[id] = J.defaultMeta(body, id);
       for (const [name, to] of Object.entries(body.boneHome)) if (to === id || P.stockHome(name) === id) delete body.boneHome[name];
       if (!sameMotion(was, next)) J.setValue(body, id, retyped(was, next, value, () => P.eulerMatrix(euler)));
     });

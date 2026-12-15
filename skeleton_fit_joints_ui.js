@@ -129,7 +129,7 @@ const SkeletonFitJointsUI = (() => {
       const key = `${b.id}#${b.customJoints.map(joint => `${joint.id}:${joint.name}`).join('|')}`;
       if (key !== listKey) {
         const group = (label, ids) => { const node = el('optgroup'); node.label = label; for (const id of ids) node.append(new Option(J.label(b, id), id)); return node; };
-        list.replaceChildren(...(b.customJoints.length ? [group('Your joints', b.customJoints.map(joint => joint.id))] : []), group('Body joints', P.JOINT_NAMES));
+        list.replaceChildren(...(b.customJoints.length ? [group('Your joints', b.customJoints.map(joint => joint.id))] : []), ...SkeletonFitJointTable.GROUPS.map(([label, ids]) => group(label, ids)));
         listKey = key;
       }
       list.value = selectedId;
@@ -186,7 +186,7 @@ const SkeletonFitJointsUI = (() => {
       ctl.parent.append(ctl.auto, new Option('Nothing: it stays with the body', 'body'));
       const group = (label, ids) => { const node = el('optgroup'); node.label = label; for (const other of ids) if (other !== id) node.append(new Option(J.label(b, other), other)); return node; };
       if (b.customJoints.some(joint => joint.id !== id)) ctl.parent.append(group('Your joints', b.customJoints.map(joint => joint.id)));
-      ctl.parent.append(group('Body joints', P.JOINT_NAMES));
+      ctl.parent.append(...SkeletonFitJointTable.GROUPS.map(([label, ids]) => group(label, ids)));
       ctl.parent.addEventListener('change', () => { const to = ctl.parent.value; edit(b, () => J.setParent(b, id, to || null), () => `${to === 'body' ? 'Now linked to nothing.' : to ? `Now linked to ${J.label(b, to)}.` : 'Linked automatically again.'}${also()}`); });
       editor.append(section(2, 'Linked to', ctl.parent, el('div', 'small', 'The joint that carries this one and its bones.')));
       const chips = el('div', 'joints-chips'), listed = J.own(b, id);
@@ -291,7 +291,7 @@ const SkeletonFitJointsUI = (() => {
       copyBtn.hidden = getBodies().length < 2;
       const shown = note && (note.kind === 'err' || !mode || mode === 'bones') ? note : null;
       status.className = `joints-msg ${shown ? shown.kind : mode ? 'pick' : ''}`;
-      statusText.textContent = shown ? shown.text : mode ? MODE_TEXT[mode] : `${plural(b.customJoints.length, 'custom joint')} and 15 body joints on this ${b.sex} body. Pick one, then change its point, its link and its bones.`;
+      statusText.textContent = shown ? shown.text : mode ? MODE_TEXT[mode] : `${plural(b.customJoints.length, 'custom joint')} and ${P.JOINT_NAMES.length} body joints on this ${b.sex} body. Pick one, then change its point, its link and its bones.`;
       undoBtn.hidden = Boolean(mode) || !undo || undo.bodyId !== b.id || Boolean(shown && shown.kind === 'err');
     }
 
@@ -331,7 +331,7 @@ const SkeletonFitJointsUI = (() => {
       const b = getBody();
       if (!b) return;
       SkeletonFitScene.saveText('skeleton_studio_joints.json', `${JSON.stringify(J.serialize(b, false), null, 2)}\n`, 'application/json');
-      say(`Downloaded skeleton_studio_joints.json with ${plural(b.customJoints.length, 'custom joint')} and the type and limits of the 15 body joints.`, 'ok');
+      say(`Downloaded skeleton_studio_joints.json with ${plural(b.customJoints.length, 'custom joint')} and the type and limits of the ${P.JOINT_NAMES.length} body joints.`, 'ok');
       render();
     }
     async function loadFile() {
@@ -374,8 +374,8 @@ const SkeletonFitJointsUI = (() => {
       if (action === 'add') {
         let id = null;
         mode = null;
-        const ball = SkeletonFitBalls.forBone(b, hit.bone), frame = ball && J.boneFrame(b, ball.bone);
-        const spec = frame ? { bone: ball.bone, local: ball.point.map((v, i) => J.tidy((v - frame.center[i]) / frame.half[i])), moves: hit.bone } : { bone: hit.bone, local };
+        const ball = SkeletonFitBalls.forBone(b, hit.bone), frame = ball && J.boneFrame(b, hit.bone);
+        const spec = { bone: hit.bone, local: frame ? ball.point.map((v, i) => J.tidy((v - frame.center[i]) / frame.half[i])) : local };
         change(b, () => { id = J.add(b, spec); selectedId = id; focus = 0; }, () => {
           const count = J.custom(b, id).children.length, more = count > 1 ? ` and ${plural(count - 1, 'bone')} further out` : '', pair = J.pairId(b, id), other = pair && J.custom(b, pair);
           const twin = other ? ` Its mirror twin was added on ${other.children[0] || other.bone}.` : '', where = frame ? ` Its point is in the middle of the ball of ${ball.bone} that this bone turns around.` : '';

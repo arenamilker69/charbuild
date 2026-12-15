@@ -176,7 +176,8 @@ async function changeBodySex(body, sex) {
       id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt,
       joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry,
       selectedBone: body.selectedBone, selectedBones: body.selectedBones,
-      jointMeta: body.jointMeta, customJoints: body.customJoints, jointSlide: body.jointSlide, boneHome: body.boneHome
+      jointMeta: body.jointMeta, customJoints: body.customJoints, jointSlide: body.jointSlide, boneHome: body.boneHome,
+      jointStock: body.jointStock, jointStockOf: body.jointStockOf
     };
     Object.assign(body, replacement, old);
     joints.prune(body);

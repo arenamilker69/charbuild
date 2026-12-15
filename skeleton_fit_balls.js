@@ -1,21 +1,15 @@
 'use strict';
 
 const SkeletonFitBalls = (() => {
-  const JOINTS = {
-    shoulder: { ball: ['Humerus'], cups: ['Scapula'] },
-    elbow: { ball: ['Humerus'], cups: ['Ulna', 'Radius'], axis: [0, 0, 1], range: [-150, 0] },
-    wrist: { ball: ['HandScaphoid', 'HandLuna', 'HandTriquetrum'], cups: ['Radius', 'Ulna'] },
-    hip: { ball: ['Femur'], cups: ['Pelvis'] },
-    knee: { ball: ['Femur'], cups: ['Tibia'], axis: [1, 0, 0], range: [-35, 150] },
-    ankle: { ball: ['Tal'], cups: ['Tibia', 'Fibula'] }
-  };
-  const MARGIN = 0.0035, CAP = -0.34, BAND = 0.12, STEPS = 6, SAMPLES = 120, END = 0.25;
+  const { PARTS } = SkeletonFitJointTable;
+  const MARGIN = 0.0035, CAP = -0.34, BAND = 0.12, STEPS = 6, SAMPLES = 120, END = 0.25, WIDE = 0.12, REACH = 0.01;
   const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const mean = points => { const m = [0, 0, 0]; for (const p of points) for (let i = 0; i < 3; i++) m[i] += p[i] / points.length; return m; };
   const across = (v, axis) => { const s = dot(v, axis); return [v[0] - axis[0] * s, v[1] - axis[1] * s, v[2] - axis[2] * s]; };
+  const unit = v => { const n = Math.hypot(...v); return n > 1e-12 ? v.map(x => x / n) : null; };
 
   function solve(A, b) {
     const n = b.length, M = A.map((row, i) => row.concat([b[i]]));
@@ -172,13 +166,99 @@ const SkeletonFitBalls = (() => {
     const found = axis ? hinge(mesh, cups, picked, axis, range, margin) : sphere(mesh.vertices, [...picked].map(i => mesh.vertices[i]));
     return found && found.radius > 0 && found.radius <= margin * 12 && found.centre.every(Number.isFinite) ? found : null;
   }
+  const patch = (mesh, other, margin) => [...facing(mesh.vertices, [other.vertices], margin)].map(i => mesh.vertices[i]);
+  const far = (mesh, from) => mesh.vertices.reduce((best, p) => (Math.hypot(...sub(p, from)) > Math.hypot(...sub(best, from)) ? p : best));
+  function ends(ball, cup, margin, part) {
+    const V = ball.vertices, seen = patch(ball, cup, margin);
+    if (seen.length < 3) return null;
+    const from = mean(seen), along = unit(sub(mean(V), from));
+    if (!along) return null;
+    const reach = V.map(p => dot(sub(p, from), along));
+    let lo = Infinity, hi = -Infinity;
+    for (const s of reach) { if (s < lo) lo = s; if (s > hi) hi = s; }
+    const flat = V.filter((p, i) => reach[i] - lo <= (hi - lo) * part).map(p => across(sub(p, from), along));
+    return flat.length < 6 ? null : { from, along, lo, flat };
+  }
+  function tip(ball, cup, margin) {
+    const end = ends(ball, cup, margin, END);
+    if (!end) return null;
+    const middle = mean(end.flat);
+    let radius = 0;
+    for (const p of end.flat) radius += Math.hypot(...sub(p, middle)) / end.flat.length;
+    const centre = [0, 1, 2].map(i => end.from[i] + middle[i] + end.along[i] * (end.lo + radius));
+    return radius > 0 && centre.every(Number.isFinite) ? { centre, radius } : null;
+  }
+  function wide(ball, cup, margin) {
+    const end = ends(ball, cup, margin, WIDE);
+    if (!end) return null;
+    const middle = mean(end.flat), C = [0, 0, 0, 0, 0, 0];
+    for (const p of end.flat) { const d = sub(p, middle); C[0] += d[0] * d[0]; C[1] += d[0] * d[1]; C[2] += d[0] * d[2]; C[3] += d[1] * d[1]; C[4] += d[1] * d[2]; C[5] += d[2] * d[2]; }
+    let v = unit(cross(end.along, Math.abs(end.along[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    for (let round = 0; round < 80 && v; round++) v = unit([C[0] * v[0] + C[1] * v[1] + C[2] * v[2], C[1] * v[0] + C[3] * v[1] + C[4] * v[2], C[2] * v[0] + C[4] * v[1] + C[5] * v[2]]);
+    return v;
+  }
+  function seam(a, b, margin) {
+    const pa = patch(a, b, margin), pb = patch(b, a, margin);
+    if (pa.length < 3 || pb.length < 3) return null;
+    const ma = mean(pa), mb = mean(pb);
+    return { centre: [(ma[0] + mb[0]) / 2, (ma[1] + mb[1]) / 2, (ma[2] + mb[2]) / 2], radius: Math.max(Math.hypot(...sub(ma, mb)) / 2, margin * 0.25) };
+  }
+  function side(get, margin) {
+    const out = {}, has = (...names) => names.every(get), range = part => { const l = PARTS[part].meta.limits; return [l.min[0], l.max[0]]; };
+    const put = (part, found, bone, axis) => {
+      if (found && found.radius > 0 && found.centre.every(Number.isFinite)) out[part] = { point: found.centre, bone, radius: found.radius, ...(axis && axis.every(Number.isFinite) ? { axis } : {}) };
+    };
+    if (has('Humerus', 'Scapula')) put('shoulder', centre([get('Humerus')], [get('Scapula')], margin), 'Humerus');
+    if (has('Humerus', 'Ulna', 'Radius')) {
+      const lateral = sub(mean(patch(get('Radius'), get('Humerus'), margin)), mean(patch(get('Ulna'), get('Humerus'), margin)));
+      let axis = wide(get('Humerus'), get('Ulna'), margin);
+      if (axis && dot(axis, lateral) > 0) axis = axis.map(v => -v);
+      if (axis) put('elbow', centre([get('Humerus')], [get('Ulna'), get('Radius')], margin, axis, range('elbow')), 'Humerus', axis);
+      const carpals = ['HandLuna', 'HandTriquetrum', 'HandScaphoid'].map(get).filter(Boolean);
+      const head = tip(get('Radius'), get('Humerus'), margin), foot = carpals.length ? tip(get('Ulna'), join(carpals), margin) : null;
+      if (head && foot) put('forearm', head, 'Radius', unit(sub(foot.centre, head.centre)));
+    }
+    if (has('HandScaphoid', 'HandLuna', 'HandTriquetrum', 'Radius', 'Ulna')) put('wrist', centre(['HandScaphoid', 'HandLuna', 'HandTriquetrum'].map(get), [get('Radius'), get('Ulna')], margin), 'HandScaphoid');
+    if (has('Femur', 'Pelvis')) put('hip', centre([get('Femur')], [get('Pelvis')], margin), 'Femur');
+    if (has('Femur', 'Tibia')) put('knee', centre([get('Femur')], [get('Tibia')], margin, PARTS.knee.meta.axis, range('knee')), 'Femur');
+    if (has('Tal', 'Tibia', 'Fibula')) put('ankle', centre([get('Tal')], [get('Tibia'), get('Fibula')], margin), 'Tal');
+    if (has('Tal', 'Nav', 'Cal')) {
+      const head = centre([get('Tal')], [get('Nav')], margin);
+      if (head) put('subtalar', head, 'Tal', unit(sub(head.centre, far(get('Cal'), head.centre))));
+    }
+    const digits = Object.entries(PARTS).filter(([, spec]) => spec.digit), at = {};
+    for (const [part, { digit }] of digits) if (has(digit.ball, digit.cup)) at[part] = digit.saddle ? seam(get(digit.ball), get(digit.cup), margin) : tip(get(digit.ball), get(digit.cup), margin);
+    const knuckle = (kind, k) => { const hit = digits.find(([, spec]) => spec.digit.kind === kind && spec.digit.k === k && spec.digit.ball.includes('Meta')); return hit ? at[hit[0]] : null; };
+    const flat = (kind, base) => {
+      const first = knuckle(kind, 2), last = knuckle(kind, 5), normal = first && last && base ? unit(cross(sub(first.centre, base), sub(last.centre, base))) : null;
+      return normal ? normal.map(v => -v) : null;
+    };
+    const heel = get('Cal') && knuckle('Foot', 2) && knuckle('Foot', 5) ? far(get('Cal'), mean([knuckle('Foot', 2).centre, knuckle('Foot', 5).centre])) : null;
+    const pad = { Hand: flat('Hand', out.wrist ? out.wrist.point : null), Foot: flat('Foot', heel) };
+    for (const [part, spec] of digits) {
+      const here = at[part], { kind, k, ball, cup } = spec.digit;
+      if (!here) continue;
+      const next = digits.find(([, other]) => other.up === part), along = unit(sub(next && at[next[0]] ? at[next[0]].centre : far(get(cup), here.centre), here.centre));
+      const little = kind === 'Hand' && k === 1 ? knuckle('Hand', 5) : null, to = little && along ? unit(across(sub(little.centre, here.centre), along)) : pad[kind];
+      put(part, here, ball, spec.meta.type === 'hinge' && along && to ? unit(cross(along, to)) : null);
+    }
+    return out;
+  }
   function standard(byName, height) {
     const out = {}, margin = MARGIN * height;
-    for (const side of ['L', 'R']) for (const [part, spec] of Object.entries(JOINTS)) {
-      const balls = spec.ball.map(name => byName.get(`${name}_${side}`)), cups = spec.cups.map(name => byName.get(`${name}_${side}`));
-      const axis = spec.axis && side === 'R' ? [spec.axis[0], -spec.axis[1], -spec.axis[2]] : spec.axis;
-      const found = balls.every(Boolean) && cups.every(Boolean) ? centre(balls, cups, margin, axis, spec.range) : null;
-      if (found) out[`${part}${side}`] = { point: found.centre, bone: balls[0].name, radius: found.radius };
+    for (const flip of [false, true]) {
+      const letter = flip ? 'R' : 'L', seen = new Map();
+      const get = name => {
+        if (!seen.has(name)) {
+          const mesh = byName.get(`${name}_${letter}`);
+          seen.set(name, mesh && flip ? { name: mesh.name, vertices: mesh.vertices.map(p => [-p[0], p[1], p[2]]), faces: (mesh.faces || []).map(f => [f[0], f[2], f[1]]) } : mesh);
+        }
+        return seen.get(name);
+      };
+      for (const [part, found] of Object.entries(side(get, margin))) {
+        const p = found.point, a = found.axis;
+        out[part + letter] = { point: flip ? [-p[0], p[1], p[2]] : p, bone: `${found.bone}_${letter}`, radius: found.radius, ...(a ? { axis: flip ? [a[0], -a[1], -a[2]] : a } : {}) };
+      }
     }
     return out;
   }
@@ -190,27 +270,13 @@ const SkeletonFitBalls = (() => {
     const base = G.makeBaseFit(body.meta), out = {};
     let found = known.get(source);
     if (!found) { found = standard(new Map(source.objects.map(mesh => [mesh.name, mesh])), base.height); known.set(source, found); }
-    for (const [id, ball] of Object.entries(found)) {
-      const point = G.transformToFit({ objects: [{ name: ball.bone, vertices: [ball.point] }] }, base, body.fit)[0].vertices[0];
-      out[id] = { point, bone: ball.bone, radius: ball.radius * body.height / base.height };
-    }
+    const ids = Object.keys(found), ahead = ({ point, axis }) => [point[0] + axis[0] * REACH, point[1] + axis[1] * REACH, point[2] + axis[2] * REACH];
+    const moved = G.transformToFit({ objects: ids.map(id => ({ name: found[id].bone, vertices: found[id].axis ? [found[id].point, ahead(found[id])] : [found[id].point] })) }, base, body.fit);
+    ids.forEach((id, i) => {
+      const [point, tipPoint] = moved[i].vertices, axis = tipPoint ? unit(sub(tipPoint, point)) : null;
+      out[id] = { point, bone: found[id].bone, radius: found[id].radius * body.height / base.height, ...(axis ? { axis } : {}) };
+    });
     return out;
-  }
-  function tip(ball, cup, margin) {
-    const V = ball.vertices, picked = facing(V, [cup.vertices], margin);
-    if (picked.size < 3) return null;
-    const from = mean([...picked].map(i => V[i])), raw = sub(mean(V), from), length = Math.hypot(...raw);
-    if (!(length > 0)) return null;
-    const along = raw.map(v => v / length), reach = V.map(p => dot(sub(p, from), along));
-    let lo = Infinity, hi = -Infinity;
-    for (const s of reach) { if (s < lo) lo = s; if (s > hi) hi = s; }
-    const end = V.filter((p, i) => reach[i] - lo <= (hi - lo) * END).map(p => across(sub(p, from), along));
-    if (end.length < 6) return null;
-    const middle = mean(end);
-    let radius = 0;
-    for (const p of end) radius += Math.hypot(...sub(p, middle)) / end.length;
-    const centre = [0, 1, 2].map(i => from[i] + middle[i] + along[i] * (lo + radius));
-    return radius > 0 && centre.every(Number.isFinite) ? { centre, radius } : null;
   }
   function forBone(body, name) {
     const found = /^(Hand|Foot)(ProxP|MidP|DistP)(\d)(_[LR])$/.exec(name), cup = found && body.meshes.find(mesh => mesh.name === name);
@@ -223,7 +289,7 @@ const SkeletonFitBalls = (() => {
     return null;
   }
 
-  return { JOINTS, MARGIN, sphereFit, finder, facing, sphere, centre, tip, standard, forBody, forBone };
+  return { MARGIN, sphereFit, finder, facing, sphere, centre, tip, wide, seam, standard, forBody, forBone };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitBalls;

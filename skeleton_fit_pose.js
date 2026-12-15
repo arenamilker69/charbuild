@@ -1,41 +1,14 @@
 'use strict';
 
 const SkeletonFitPose = (() => {
-  const JOINT_NAMES = ['neck', 'girdleL', 'shoulderL', 'elbowL', 'wristL', 'girdleR', 'shoulderR', 'elbowR', 'wristR', 'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR'];
-  const JOINT_MARKERS = [
-    ['neck', 'neck', []],
-    ['girdleL', 'girdleL', []], ['shoulderL', 'shoulderL', ['girdleL']], ['elbowL', 'elbowL', ['girdleL', 'shoulderL']], ['wristL', 'wristL', ['girdleL', 'shoulderL', 'elbowL']],
-    ['girdleR', 'girdleR', []], ['shoulderR', 'shoulderR', ['girdleR']], ['elbowR', 'elbowR', ['girdleR', 'shoulderR']], ['wristR', 'wristR', ['girdleR', 'shoulderR', 'elbowR']],
-    ['hipL', 'hipL', []], ['kneeL', 'kneeL', ['hipL']], ['ankleL', 'ankleL', ['hipL', 'kneeL']],
-    ['hipR', 'hipR', []], ['kneeR', 'kneeR', ['hipR']], ['ankleR', 'ankleR', ['hipR', 'kneeR']]
-  ];
-  const STANDARD_PATH = Object.fromEntries(JOINT_MARKERS.map(([id, , chain]) => [id, chain.concat([id])]));
-  const JOINT_ANCHOR = { neck: 'T1' };
-  for (const side of ['L', 'R']) {
-    Object.assign(JOINT_ANCHOR, {
-      [`girdle${side}`]: 'Sternum', [`shoulder${side}`]: `Scapula_${side}`, [`elbow${side}`]: `Humerus_${side}`, [`wrist${side}`]: `Radius_${side}`,
-      [`hip${side}`]: `Pelvis_${side}`, [`knee${side}`]: `Femur_${side}`, [`ankle${side}`]: `Tibia_${side}`
-    });
-  }
+  const { NAMES: JOINT_NAMES, STANDARD_PATH, JOINT_ANCHOR, chainOf: boneChain } = SkeletonFitJointTable;
+  const JOINT_MARKERS = JOINT_NAMES.map(id => [id, id, STANDARD_PATH[id].slice(0, -1)]);
   const D2R = Math.PI / 180, R2D = 180 / Math.PI;
   const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1], ZERO = [0, 0, 0], EMPTY = [];
 
   function isFootBone(name) {
     return /^Foot/.test(name) || /^(Tal|Cal|Cub|Nav|InterCun|LatCun|MedCun)_/.test(name);
   }
-  function boneChain(name) {
-    if (['Head', 'Jaw', 'C1'].includes(name) || /^C[2-7]$/.test(name)) return ['neck'];
-    const side = name.endsWith('_L') ? 'L' : 'R';
-    if (name.startsWith('Scapula_') || name.startsWith('Clavicula_')) return [`girdle${side}`];
-    if (name.startsWith('Humerus_')) return [`girdle${side}`, `shoulder${side}`];
-    if (name.startsWith('Radius_') || name.startsWith('Ulna_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
-    if (name.startsWith('Hand')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`, `wrist${side}`];
-    if (name.startsWith('Femur_')) return [`hip${side}`];
-    if (name.startsWith('Patella_') || name.startsWith('Tibia_') || name.startsWith('Fibula_')) return [`hip${side}`, `knee${side}`];
-    if (isFootBone(name)) return [`hip${side}`, `knee${side}`, `ankle${side}`];
-    return [];
-  }
-
   function eulerMatrix(d) {
     const cx = Math.cos(d[0] * D2R), sx = Math.sin(d[0] * D2R), cy = Math.cos(d[1] * D2R), sy = Math.sin(d[1] * D2R), cz = Math.cos(d[2] * D2R), sz = Math.sin(d[2] * D2R);
     return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx];
@@ -161,12 +134,12 @@ const SkeletonFitPose = (() => {
     return JOINT_NAMES.concat((body.customJoints || EMPTY).map(j => j.id));
   }
 
-  function chainAffine(body, chain, upto = chain.length) {
+  function chainAffine(body, chain, upto = chain.length, legacy = false) {
     let m = IDENTITY, t = ZERO, mc = IDENTITY;
     for (let k = 0; k < upto; k++) {
       const id = chain[k], op = body.jointOps && body.jointOps[id], p = body.pivots[id] || ZERO;
       const c = [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2]];
-      const carried = Boolean(op && !op.body), frame = carried ? m : mc, turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO);
+      const carried = !legacy || Boolean(op && !op.body), frame = carried ? m : mc, turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO);
       const r = frame === IDENTITY ? turn : mul(mul(frame, turn), transpose(frame));
       const s = !op || !op.shift ? ZERO : frame === IDENTITY ? op.shift : mulVec(frame, op.shift);
       const rc = mulVec(r, c), rt = mulVec(r, t);
@@ -192,10 +165,18 @@ const SkeletonFitPose = (() => {
     if (!xf) { xf = chainAffine(body, path); memo.set(key, xf); }
     return xf;
   }
+  function carriedJoints(body) {
+    const out = {};
+    for (const id of JOINT_NAMES) {
+      const euler = body.joints[id] || ZERO, path = jointPath(body, id), before = chainAffine(body, path, path.length - 1, true);
+      const still = !euler[0] && !euler[1] && !euler[2], spin = still ? null : mul(mul(before.mc, eulerMatrix(euler)), transpose(before.mc));
+      out[id] = still ? [0, 0, 0] : matrixToEuler(mul(transpose(before.m), mul(spin, before.m)));
+    }
+    return out;
+  }
   function jointFrame(body, id) {
-    const path = jointPath(body, id), op = body.jointOps && body.jointOps[id];
-    const xf = chainAffine(body, path, path.length - 1);
-    return { origin: apply(xf, body.pivots[id] || ZERO), m: op && !op.body ? xf.m : xf.mc, xf };
+    const path = jointPath(body, id), xf = chainAffine(body, path, path.length - 1);
+    return { origin: apply(xf, body.pivots[id] || ZERO), m: xf.m, xf };
   }
   function movedBones(body, id) {
     return (body.meshes || EMPTY).filter(mesh => bonePath(body, mesh.name).includes(id)).map(mesh => mesh.name);
@@ -208,7 +189,7 @@ const SkeletonFitPose = (() => {
     JOINT_NAMES, JOINT_MARKERS, JOINT_ANCHOR, IDENTITY, isFootBone, boneChain,
     eulerMatrix, matrixToEuler, axisMatrix, unit, mul, transpose, mulVec, twistAngle, rotationAngle,
     stockHome, boneHome, bonePath, jointPath, hasCycle, jointIds, chainAffine, apply, applyInverse, boneAffine,
-    jointFrame, jointPoint, posePoint, unposePoint, movedBones
+    jointFrame, jointPoint, posePoint, unposePoint, movedBones, carriedJoints
   };
 })();
 

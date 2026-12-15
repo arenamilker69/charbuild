@@ -33,7 +33,8 @@ const SkeletonFitRig = (() => {
   }
   function updateGroundHeight(body) {
     if (!body.meshBounds) return;
-    const floor = Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
+    const posed = body.posedFloor && body.posedFloor.tilt === body.tilt ? body.posedFloor.y : null;
+    const floor = posed !== null ? posed : Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
     body.worldY = -floor;
   }
   function worldBounds(body) {
@@ -79,35 +80,24 @@ const SkeletonFitRig = (() => {
     return bestA.map((value, i) => (value + bestB[i]) * 0.5);
   }
   function buildPivots(body) {
-    const meshes = body.meshes;
+    const meshes = body.meshes, T = SkeletonFitJointTable;
     const byName = new Map(meshes.map(obj => [obj.name, obj]));
     const partBounds = new Map(meshes.map(obj => [obj.name, bounds(obj.vertices)]));
-    const bone = name => byName.get(name);
-    const handVertices = side => meshes.filter(obj => obj.name.startsWith('Hand') && obj.name.endsWith(`_${side}`)).flatMap(obj => obj.vertices);
-    const sidePivots = side => {
-      const humerus = bone(`Humerus_${side}`), radius = bone(`Radius_${side}`);
-      const pelvis = bone(`Pelvis_${side}`), femur = bone(`Femur_${side}`);
-      const tibia = bone(`Tibia_${side}`), talus = bone(`Tal_${side}`);
-      const clavicle = bone(`Clavicula_${side}`), scapula = bone(`Scapula_${side}`);
-      const hand = handVertices(side);
-      if (![humerus, radius, pelvis, femur, tibia, talus, clavicle, scapula, bone('Sternum')].every(Boolean) || !hand.length) {
-        throw new Error(`Missing source bones needed to rig side ${side}.`);
-      }
-      const point = (part, a, b) => { const ball = balls[`${part}${side}`]; return ball ? ball.point.slice() : closestSurfaceMidpoint(a, b); };
-      return {
-        [`girdle${side}`]: closestSurfaceMidpoint(bone('Sternum').vertices, clavicle.vertices),
-        [`shoulder${side}`]: point('shoulder', scapula.vertices, humerus.vertices),
-        [`elbow${side}`]: point('elbow', humerus.vertices, radius.vertices),
-        [`wrist${side}`]: point('wrist', radius.vertices, hand),
-        [`hip${side}`]: point('hip', pelvis.vertices, femur.vertices),
-        [`knee${side}`]: point('knee', femur.vertices, tibia.vertices),
-        [`ankle${side}`]: point('ankle', tibia.vertices, talus.vertices)
-      };
-    };
+    const vertices = (what, side) => (what instanceof RegExp
+      ? meshes.filter(obj => obj.name.endsWith(`_${side}`) && what.test(obj.name.slice(0, -2))).flatMap(obj => obj.vertices)
+      : (byName.get(what.endsWith('_') ? what + side : what) || { vertices: [] }).vertices);
     body.partBounds = partBounds;
-    const balls = SkeletonFitBalls.forBody(body);
-    const neckSeam = closestSurfaceMidpoint(bone('C7').vertices, bone('T1').vertices);
-    body.pivots = { neck: [0, neckSeam[1], neckSeam[2]], ...sidePivots('L'), ...sidePivots('R') };
+    const balls = SkeletonFitBalls.forBody(body), pivots = {};
+    for (const id of JOINT_NAMES) {
+      const side = T.sideOf(id), spec = T.PARTS[T.partOf(id)];
+      if (balls[id]) { pivots[id] = balls[id].point.slice(); continue; }
+      const [a, b] = spec.between.map(what => vertices(what, side));
+      if (a.length && b.length) pivots[id] = closestSurfaceMidpoint(a, b);
+      else if (spec.digit) pivots[id] = pivots[T.STANDARD_PATH[id].slice(-2)[0]].slice();
+      else throw new Error(side ? `Missing source bones needed to rig side ${side}.` : 'Missing source bones needed to rig the neck.');
+    }
+    pivots.neck = [0, pivots.neck[1], pivots.neck[2]];
+    body.pivots = pivots;
     body.stockPivots = { ...body.pivots };
     body.stockBalls = balls;
     body.meshBounds = mergedBounds(meshes, () => true);
@@ -126,8 +116,8 @@ const SkeletonFitRig = (() => {
     const positions = new Float32Array(vertexCount * 3);
     const normals = new Float32Array(vertexCount * 3);
     const colors = new Float32Array(vertexCount * 3);
-    const memo = new Map(), tint = body.jointTint;
-    let cursor = 0;
+    const memo = new Map(), tint = body.jointTint, lean = (body.tilt || 0) * Math.PI / 180, up = Math.cos(lean), back = Math.sin(lean);
+    let cursor = 0, floor = Infinity;
     body.pickMeshes = [];
     for (const obj of body.meshes) {
       const selected = body.selectedBones.has(obj.name);
@@ -140,6 +130,7 @@ const SkeletonFitRig = (() => {
         const p = offset ? SkeletonFitBones.transformPoint(source[i], center, offset) : source[i];
         const x = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], y = m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], z = m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2];
         vertices[i] = [x, y, z];
+        if (y * up - z * back < floor) floor = y * up - z * back;
         if (x < min[0]) min[0] = x; if (x > max[0]) max[0] = x;
         if (y < min[1]) min[1] = y; if (y > max[1]) max[1] = y;
         if (z < min[2]) min[2] = z; if (z > max[2]) max[2] = z;
@@ -161,6 +152,7 @@ const SkeletonFitRig = (() => {
         }
       }
     }
+    body.posedFloor = { tilt: body.tilt, y: floor };
     return { positions, normals, colors, vertexCount };
   }
   function jointMarkerPoints(body, activeJoint) {
@@ -171,50 +163,34 @@ const SkeletonFitRig = (() => {
       const color = id === activeJoint ? [0.88, 0.48, 0.08] : alerts && alerts.has(id) ? [0.84, 0.22, 0.24] : i >= JOINT_NAMES.length ? [0.55, 0.40, 0.78] : [0.45, 0.53, 0.59];
       positions.set(point, i * 3); normals.set([0, 1, 0], i * 3); colors.set(color, i * 3);
     });
-    return { positions, normals, colors, count };
+    return { positions, normals, colors, count, small: [SkeletonFitJointTable.MAIN.length, JOINT_NAMES.length], active: ids.indexOf(activeJoint) };
   }
   function resetPose(body) {
     body.joints = createJointState();
     body.jointSlide = {};
     for (const joint of body.customJoints || []) joint.value = [0, 0, 0];
   }
+  const POSES = {
+    sitting: { hip: [-85, 0, 0], knee: 90, shoulder: [110, 0, -78], elbow: 20 },
+    squatting: { hip: [-100, 0, 12], knee: 120, ankle: -20, shoulder: [100, -60, -60], elbow: 30 },
+    kneeling: { knee: 110, ankle: -20, toe1Mtp: -70, toe2Mtp: -40, toe3Mtp: -40, toe4Mtp: -40, toe5Mtp: -40, shoulder: [110, 0, -80], elbow: 10 },
+    allfours: { tilt: 65, hip: [-65, 0, 0], knee: 90, ankle: 40, shoulder: [100, -65, -90], forearm: 80, wrist: [0, 70, 0] },
+    elbowsKnees: { tilt: 102, hip: [-102, 0, 0], knee: 90, ankle: 40, shoulder: [115, -102, -90], elbow: 90, forearm: 80 },
+    onBelly: { tilt: 90, knee: 20, ankle: 30, shoulder: [100, 0, -85] },
+    onBack: { tilt: -90, hip: [-20, 0, 0], knee: 40, shoulder: [100, 0, -80] },
+    armsRaised: { shoulder: [100, 0, 85] }
+  };
   function applyPosePreset(body, preset) {
     resetPose(body);
-    body.tilt = 0;
-    const set = (key, values) => { body.joints[key] = values.slice(); };
-    if (preset === 'sitting') {
-      set('hipL', [-78, 0, 0]); set('hipR', [-78, 0, 0]);
-      set('kneeL', [78, 0, 0]); set('kneeR', [78, 0, 0]);
-      set('shoulderL', [0, 0, -22]); set('shoulderR', [0, 0, 22]);
-    } else if (preset === 'squatting') {
-      set('hipL', [-55, 0, -12]); set('hipR', [-55, 0, 12]);
-      set('kneeL', [100, 0, 0]); set('kneeR', [100, 0, 0]);
-      set('ankleL', [-38, 0, 0]); set('ankleR', [-38, 0, 0]);
-      set('shoulderL', [0, 0, -35]); set('shoulderR', [0, 0, 35]);
-    } else if (preset === 'kneeling') {
-      set('hipL', [-25, 0, -8]); set('hipR', [-25, 0, 8]);
-      set('kneeL', [125, 0, 0]); set('kneeR', [125, 0, 0]);
-      set('ankleL', [-95, 0, 0]); set('ankleR', [-95, 0, 0]);
-    } else if (preset === 'allfours') {
-      set('hipL', [-72, 0, -10]); set('hipR', [-72, 0, 10]);
-      set('kneeL', [95, 0, 0]); set('kneeR', [95, 0, 0]);
-      set('shoulderL', [0, 0, -58]); set('shoulderR', [0, 0, 58]);
-      set('elbowL', [0, 0, -18]); set('elbowR', [0, 0, 18]);
-    } else if (preset === 'elbowsKnees') {
-      set('hipL', [-68, 0, -8]); set('hipR', [-68, 0, 8]);
-      set('kneeL', [100, 0, 0]); set('kneeR', [100, 0, 0]);
-      set('shoulderL', [0, 0, -62]); set('shoulderR', [0, 0, 62]);
-      set('elbowL', [0, 0, -82]); set('elbowR', [0, 0, 82]);
-    } else if (preset === 'onBelly') {
-      body.tilt = 90;
-      set('hipL', [-8, 0, -8]); set('hipR', [-8, 0, 8]);
-      set('kneeL', [28, 0, 0]); set('kneeR', [28, 0, 0]);
-    } else if (preset === 'onBack') {
-      body.tilt = -90;
-      set('hipL', [12, 0, -8]); set('hipR', [12, 0, 8]);
-      set('kneeL', [-32, 0, 0]); set('kneeR', [-32, 0, 0]);
-    } else if (preset === 'armsRaised') {
-      set('shoulderL', [0, 0, 145]); set('shoulderR', [0, 0, -145]);
+    const pose = POSES[preset] || {}, parts = SkeletonFitJointTable.PARTS;
+    body.tilt = pose.tilt || 0;
+    for (const [part, value] of Object.entries(pose)) {
+      if (!parts[part]) continue;
+      for (const side of ['L', 'R']) {
+        const id = part + side, found = body.stockBalls && body.stockBalls[id], base = parts[part].meta.axis;
+        if (Array.isArray(value)) body.joints[id] = side === 'L' ? value.slice() : [value[0], -value[1], -value[2]];
+        else body.joints[id] = P.matrixToEuler(P.axisMatrix(found && found.axis ? found.axis : side === 'L' ? base : [base[0], -base[1], -base[2]], value));
+      }
     }
     updateGroundHeight(body);
   }
@@ -420,7 +396,7 @@ const SkeletonFitRig = (() => {
     transformJointChain, worldToBodyLocal, isFootBone, boneChain, bounds, localBoxCorners,
     updateGroundHeight, worldBounds, mergedBounds, createJointState,
     closestSurfaceMidpoint, buildPivots, transformBonePoint, posedBonePoint,
-    packGeometry, jointMarkerPoints, resetPose, applyPosePreset,
+    packGeometry, jointMarkerPoints, resetPose, applyPosePreset, POSES,
     transformLocalToWorld, targetLocalPoint, limbReach, targetRadius,
     evaluateReach, serializeOBJ, buildFitJson, hitRay, raySpan, surfaceGapBetween
   };

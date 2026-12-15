@@ -6,14 +6,16 @@ const SkeletonFitJointsIO = (() => {
   const { TYPES, GENERIC, DEFAULT_META, MAX_CUSTOM, ensure, touch, cloneMeta, cloneLimits, normLimits, clampValue, value, setValue, tidy } = J;
   const STANDARD = new Set(JOINT_NAMES), APP = 'skeleton-studio-joints';
   const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const T = SkeletonFitJointTable, OLD = {};
+  for (const id of JOINT_NAMES) { const m = T.LEGACY[T.partOf(id)]; if (m) OLD[id] = T.sideOf(id) === 'R' ? J.mirrorMeta(m) : cloneMeta(m); }
 
   function serialize(body, withValues = true) {
     ensure(body);
     const entry = (m, v) => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(withValues ? { value: v.slice() } : {}) });
     const wired = m => ({ ...(m.pivot ? { pivot: { bone: m.pivot.bone, local: m.pivot.local.slice() } } : {}), ...(m.parent ? { parent: m.parent } : {}) });
     return {
-      app: APP, version: 1, sex: body.sex,
-      standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]) }])),
+      app: APP, version: 2, sex: body.sex,
+      standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]), ...(J.sameMeta(body.jointMeta[id], J.defaultMeta(body, id)) ? { stock: true } : {}) }])),
       bones: { ...body.boneHome },
       custom: body.customJoints.map(j => ({ id: j.id, name: j.name, bone: j.bone, local: j.local.slice(), parent: j.parent, twin: j.twin || null, children: j.children.slice(), ...entry(j, j.value) }))
     };
@@ -32,13 +34,14 @@ const SkeletonFitJointsIO = (() => {
   function validate(raw, boneNames) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Skeleton Studio joints file.');
     if (raw.app !== APP) throw new Error(Array.isArray(raw.bodies) ? 'This is a scene file. Use Open scene JSON for it.' : 'This is not a Skeleton Studio joints file.');
-    if (raw.version !== 1) throw new Error('Unsupported joints file version.');
+    if (raw.version !== 1 && raw.version !== 2) throw new Error('Unsupported joints file version.');
     const have = new Set(boneNames), standard = {};
     const given = raw.standard === undefined ? {} : raw.standard;
     if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Error('Joints file: "standard" is not an object.');
     for (const id of JOINT_NAMES) {
       const g = given[id];
-      standard[id] = g === undefined ? { ...cloneMeta(DEFAULT_META[id]), value: [0, 0, 0] } : readMeta(g, DEFAULT_META[id], id);
+      standard[id] = g === undefined ? { ...cloneMeta(DEFAULT_META[id]), value: [0, 0, 0], stock: true } : readMeta(g, DEFAULT_META[id], id);
+      if (g !== undefined && (g.stock === true || (raw.version === 1 && OLD[id] && J.sameMeta(standard[id], OLD[id])))) standard[id].stock = true;
       if (!g || g.pivot === undefined || g.pivot === null) continue;
       if (typeof g.pivot !== 'object' || typeof g.pivot.bone !== 'string' || !triple(g.pivot.local)) throw new Error(`Joints file: ${id} has no valid position.`);
       if (have.has(g.pivot.bone)) standard[id].pivot = { bone: g.pivot.bone, local: g.pivot.local.map(n => clampNum(n, -50, 50)) };
@@ -83,7 +86,7 @@ const SkeletonFitJointsIO = (() => {
   function apply(body, data, values = 'all') {
     ensure(body);
     body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => {
-      const from = data.standard[id], m = cloneMeta(from);
+      const from = data.standard[id], m = from.stock ? J.defaultMeta(body, id) : cloneMeta(from);
       if (from.pivot) m.pivot = { bone: from.pivot.bone, local: from.pivot.local.slice() };
       if (from.parent) m.parent = from.parent;
       return [id, m];
