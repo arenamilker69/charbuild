@@ -78,9 +78,13 @@ const SkeletonFitPose = (() => {
     return Math.acos(Math.max(-1, Math.min(1, (m[0] + m[4] + m[8] - 1) / 2))) * R2D;
   }
 
-  const innermost = name => { const chain = boneChain(name); return chain[chain.length - 1] || null; };
+  const stockHome = name => { const chain = boneChain(name); return chain[chain.length - 1] || null; };
+  function boneHome(body, name) {
+    const moved = body.boneHome && body.boneHome[name];
+    return moved === undefined ? stockHome(name) : moved === 'none' ? null : moved;
+  }
   function buildPaths(body) {
-    const customs = body.customJoints;
+    const customs = body.customJoints || EMPTY, metas = body.jointMeta || EMPTY;
     const cache = { rev: body.jointsRev || 0, src: customs, count: customs.length, bone: new Map(), joint: new Map(), cyclic: false };
     const byId = new Map(customs.map(j => [j.id, j]));
     const claims = new Map();
@@ -100,10 +104,10 @@ const SkeletonFitPose = (() => {
         const candidate = jointP(j.id);
         if (!path || candidate.length >= path.length) { path = candidate; owner = j; }
       }
-      const last = innermost(name);
+      const last = boneHome(body, name);
       if (!path) path = last ? jointP(last) : EMPTY;
       else if (last && !path.includes(last)) {
-        const own = jointP(last), home = innermost(owner.bone);
+        const own = jointP(last), home = boneHome(body, owner.bone);
         if (own.includes(owner.id)) path = own;
         else if (!home || path.includes(home)) path = path.concat(own.filter(id => !path.includes(id)));
       }
@@ -115,12 +119,12 @@ const SkeletonFitPose = (() => {
       if (cache.joint.has(id)) return cache.joint.get(id);
       if (visiting.has(`j:${id}`)) { cache.cyclic = true; return [id]; }
       visiting.add(`j:${id}`);
-      const custom = byId.get(id);
+      const custom = byId.get(id), parent = custom ? custom.parent : (metas[id] || EMPTY).parent;
       let base = EMPTY;
-      if (!custom) base = JOINT_ANCHOR[id] ? boneP(JOINT_ANCHOR[id]) : EMPTY;
-      else if (custom.parent === 'body') base = EMPTY;
-      else if (custom.parent && custom.parent !== id && (byId.has(custom.parent) || JOINT_ANCHOR[custom.parent])) base = jointP(custom.parent);
-      else if (custom.bone) base = boneP(custom.bone, id);
+      if (parent === 'body') base = EMPTY;
+      else if (parent && parent !== id && (byId.has(parent) || JOINT_ANCHOR[parent])) base = jointP(parent);
+      else if (custom) base = custom.bone ? boneP(custom.bone, id) : EMPTY;
+      else if (JOINT_ANCHOR[id]) base = boneP(JOINT_ANCHOR[id]);
       if (base.includes(id)) cache.cyclic = true;
       const path = base.filter(other => other !== id).concat([id]);
       visiting.delete(`j:${id}`);
@@ -134,8 +138,8 @@ const SkeletonFitPose = (() => {
     return cache;
   }
   function paths(body) {
-    const customs = body.customJoints;
-    if (!customs || !customs.length) return null;
+    const customs = body.customJoints || EMPTY;
+    if (!customs.length && !body.jointsWired) return null;
     const cache = body.rigPaths;
     if (cache && cache.src === customs && cache.count === customs.length && cache.rev === (body.jointsRev || 0)) return cache;
     return (body.rigPaths = buildPaths(body));
@@ -202,7 +206,7 @@ const SkeletonFitPose = (() => {
   return {
     JOINT_NAMES, JOINT_MARKERS, JOINT_ANCHOR, IDENTITY, isFootBone, boneChain,
     eulerMatrix, matrixToEuler, axisMatrix, unit, mul, transpose, mulVec, twistAngle, rotationAngle,
-    bonePath, jointPath, hasCycle, jointIds, chainAffine, apply, applyInverse, boneAffine,
+    stockHome, boneHome, bonePath, jointPath, hasCycle, jointIds, chainAffine, apply, applyInverse, boneAffine,
     jointFrame, jointPoint, posePoint, unposePoint, movedBones
   };
 })();

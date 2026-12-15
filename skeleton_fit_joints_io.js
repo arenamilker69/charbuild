@@ -1,0 +1,114 @@
+'use strict';
+
+const SkeletonFitJointsIO = (() => {
+  const P = SkeletonFitPose, J = SkeletonFitJoints;
+  const { JOINT_NAMES } = P;
+  const { TYPES, GENERIC, DEFAULT_META, MAX_CUSTOM, ensure, touch, cloneMeta, cloneLimits, normLimits, clampValue, value, setValue, tidy } = J;
+  const STANDARD = new Set(JOINT_NAMES), APP = 'skeleton-studio-joints';
+  const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  function serialize(body, withValues = true) {
+    ensure(body);
+    const entry = (m, v) => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(withValues ? { value: v.slice() } : {}) });
+    const wired = m => ({ ...(m.pivot ? { pivot: { bone: m.pivot.bone, local: m.pivot.local.slice() } } : {}), ...(m.parent ? { parent: m.parent } : {}) });
+    return {
+      app: APP, version: 1, sex: body.sex,
+      standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]) }])),
+      bones: { ...body.boneHome },
+      custom: body.customJoints.map(j => ({ id: j.id, name: j.name, bone: j.bone, local: j.local.slice(), parent: j.parent, twin: j.twin || null, children: j.children.slice(), ...entry(j, j.value) }))
+    };
+  }
+  const triple = v => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n));
+  function readMeta(raw, fallback, what) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`Joints file: ${what} is not an object.`);
+    if (!TYPES.includes(raw.type)) throw new Error(`Joints file: ${what} has an unknown type.`);
+    if (raw.axis !== undefined && (!triple(raw.axis) || Math.hypot(...raw.axis) < 1e-6)) throw new Error(`Joints file: ${what} has an invalid axis.`);
+    if (raw.value !== undefined && !triple(raw.value)) throw new Error(`Joints file: ${what} has an invalid value.`);
+    const l = raw.limits;
+    if (l !== undefined && (!l || !triple(l.min) || !triple(l.max))) throw new Error(`Joints file: ${what} has invalid limits.`);
+    const m = { type: raw.type, axis: raw.axis ? P.unit(raw.axis).map(tidy) : fallback.axis.slice(), limits: normLimits(raw.type, l || (fallback.type === raw.type ? fallback.limits : GENERIC[raw.type])) };
+    return { ...m, value: clampValue(m, raw.value || [0, 0, 0]) };
+  }
+  function validate(raw, boneNames) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Skeleton Studio joints file.');
+    if (raw.app !== APP) throw new Error(Array.isArray(raw.bodies) ? 'This is a scene file. Use Open scene JSON for it.' : 'This is not a Skeleton Studio joints file.');
+    if (raw.version !== 1) throw new Error('Unsupported joints file version.');
+    const have = new Set(boneNames), standard = {};
+    const given = raw.standard === undefined ? {} : raw.standard;
+    if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Error('Joints file: "standard" is not an object.');
+    for (const id of JOINT_NAMES) {
+      const g = given[id];
+      standard[id] = g === undefined ? { ...cloneMeta(DEFAULT_META[id]), value: [0, 0, 0] } : readMeta(g, DEFAULT_META[id], id);
+      if (!g || g.pivot === undefined || g.pivot === null) continue;
+      if (typeof g.pivot !== 'object' || typeof g.pivot.bone !== 'string' || !triple(g.pivot.local)) throw new Error(`Joints file: ${id} has no valid position.`);
+      if (have.has(g.pivot.bone)) standard[id].pivot = { bone: g.pivot.bone, local: g.pivot.local.map(n => clampNum(n, -50, 50)) };
+    }
+    const bones = {}, map = raw.bones === undefined ? {} : raw.bones;
+    if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('Joints file: "bones" is not an object.');
+    for (const [name, to] of Object.entries(map)) {
+      if (to !== 'none' && !STANDARD.has(to)) throw new Error('Joints file: "bones" names an unknown joint.');
+      if (have.has(name) && P.stockHome(name) !== (to === 'none' ? null : to)) bones[name] = to;
+    }
+    const list = raw.custom === undefined ? [] : raw.custom;
+    if (!Array.isArray(list)) throw new Error('Joints file: "custom" is not a list.');
+    if (list.length > MAX_CUSTOM) throw new Error(`Joints file: more than ${MAX_CUSTOM} custom joints.`);
+    const custom = [], seen = new Set();
+    let skipped = 0;
+    for (const item of list) {
+      const what = `custom joint ${custom.length + skipped + 1}`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`Joints file: ${what} is not an object.`);
+      if (typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(item.id) || STANDARD.has(item.id) || item.id === 'body' || seen.has(item.id)) throw new Error(`Joints file: ${what} has a missing or duplicate id.`);
+      if (typeof item.bone !== 'string' || !triple(item.local)) throw new Error(`Joints file: ${what} has no valid position.`);
+      if (item.children !== undefined && (!Array.isArray(item.children) || item.children.some(n => typeof n !== 'string'))) throw new Error(`Joints file: ${what} has an invalid bone list.`);
+      seen.add(item.id);
+      if (!have.has(item.bone)) { skipped++; continue; }
+      custom.push({
+        id: item.id, name: String(typeof item.name === 'string' && item.name.trim() ? item.name.trim() : item.id).slice(0, 60), bone: item.bone,
+        local: item.local.map(n => clampNum(n, -50, 50)), parent: typeof item.parent === 'string' ? item.parent : null, twin: typeof item.twin === 'string' ? item.twin : null,
+        children: [...new Set(item.children || [])].filter(name => have.has(name)), ...readMeta(item, { type: 'hinge', axis: [1, 0, 0], limits: GENERIC.hinge }, what)
+      });
+    }
+    const ids = new Set(custom.map(j => j.id));
+    for (const j of custom) {
+      if (j.parent !== 'body' && (j.parent === j.id || !(STANDARD.has(j.parent) || ids.has(j.parent)))) j.parent = null;
+      if (j.twin === j.id || !ids.has(j.twin)) j.twin = null;
+    }
+    for (const id of JOINT_NAMES) {
+      const to = given[id] && given[id].parent;
+      if (to === 'body' || (typeof to === 'string' && to !== id && (STANDARD.has(to) || ids.has(to)))) standard[id].parent = to;
+    }
+    if (P.hasCycle({ meshes: boneNames.map(name => ({ name })), customJoints: custom, jointMeta: standard, boneHome: bones, jointsWired: true })) throw new Error('Joints file: the joints carry each other in a loop.');
+    return { standard, custom, skipped, bones };
+  }
+  function apply(body, data, values = 'all') {
+    ensure(body);
+    body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => {
+      const from = data.standard[id], m = cloneMeta(from);
+      if (from.pivot) m.pivot = { bone: from.pivot.bone, local: from.pivot.local.slice() };
+      if (from.parent) m.parent = from.parent;
+      return [id, m];
+    }));
+    body.boneHome = { ...(data.bones || {}) };
+    body.customJoints = data.custom.map(j => ({ id: j.id, name: j.name, bone: j.bone, local: j.local.slice(), parent: j.parent, twin: j.twin, children: j.children.slice(), ...cloneMeta(j), value: [0, 0, 0] }));
+    body.jointSlide = {};
+    touch(body);
+    for (const id of JOINT_NAMES) {
+      const m = body.jointMeta[id], v = data.standard[id].value;
+      if (values === 'all') setValue(body, id, v);
+      else if (values === 'custom' && m.type === 'slider' && v[0]) body.jointSlide[id] = clampValue(m, v)[0];
+    }
+    for (const j of data.custom) setValue(body, j.id, values === 'none' ? [0, 0, 0] : j.value);
+    return body;
+  }
+  function copySetup(source, target) {
+    const data = validate(JSON.parse(JSON.stringify(serialize(source, false))), target.meshes.map(mesh => mesh.name));
+    apply(target, data, 'none');
+    return data;
+  }
+
+  return { serialize, validate, apply, copySetup };
+})();
+
+Object.assign(SkeletonFitJoints, SkeletonFitJointsIO);
+
+if (typeof module !== 'undefined') module.exports = SkeletonFitJointsIO;

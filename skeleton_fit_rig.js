@@ -106,6 +106,7 @@ const SkeletonFitRig = (() => {
     body.partBounds = partBounds;
     const neckSeam = closestSurfaceMidpoint(bone('C7').vertices, bone('T1').vertices);
     body.pivots = { neck: [0, neckSeam[1], neckSeam[2]], ...sidePivots('L'), ...sidePivots('R') };
+    body.stockPivots = { ...body.pivots };
     body.meshBounds = mergedBounds(meshes, () => true);
     body.namedObjects = byName;
   }
