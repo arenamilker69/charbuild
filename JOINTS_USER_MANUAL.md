@@ -65,9 +65,26 @@ With the default limits the whole neck bends 57° forward and 58° back, turns
 62° and tilts 34° to each side. The chest gives 17° and 14°, 21° and 18°; the
 lower back 52° and 16°, 6° and 19.5°.
 
+**Limits of a whole region.** The **Min** and **Max** next to these sliders
+are the limits of the whole region, and you can type new ones. Type 40 as the
+Max of Bend and the whole neck bends 40° forward at most. The limit of every
+joint in the region changes by the same factor, so the eight limits add up to
+40 and each joint keeps its share.
+
+- Max is the limit forward (Bend), to the left (Turn) and to the right (Tilt);
+  Min is the limit the other way. The sign you type does not matter: 25 as a
+  Min means 25° back and is shown as −25.
+- A limit you set on a single joint keeps its share as well: a joint you
+  closed stays closed, a joint you widened stays wider.
+- A region that is bent further than its new limit comes along to that limit.
+- A joint you made *Fixed* (or gave any type other than *Ball*) is left out.
+
+**Restore neck limits**, **Restore chest limits** or **Restore lower back
+limits** gives every joint of that region its default limits again.
+
 **Straighten the neck**, **Straighten the chest** or **Straighten the lower
 back** puts every joint of that region back to rest. **Undo** in the status
-line bends it back.
+line takes any of these back.
 
 ## The jaw
 

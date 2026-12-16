@@ -49,7 +49,7 @@ A test passed when its line shows `exit 0`, `FAIL lines 0`, `fails 0` and
 | `t4`, `t6`, `t10`, `t12`, `t15`, `t18`, `t21`, `t22` | the popup: point, link, bones, types, limits, own joints, mirroring, poses, files, scenes |
 | `t23` | scenes and joints files, refused files, the jaw in a scene |
 | `t26` | the jaw joint, profile change and Undo |
-| `t27` | the spine, whole-region sliders, Straighten, reach check |
+| `t27` | the spine, whole-region sliders and limits, Straighten, reach check |
 | `t28` | Copy to other bodies, flagged joints, Pull into range, Undo, scene round trip |
 | `t29` | axis buttons, a typed axis, a joints file from a body of another size, small windows |
 | `t8`, `t25` | flesh on a finger joint; a joint added on the neck |

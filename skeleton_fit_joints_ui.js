@@ -276,19 +276,24 @@ const SkeletonFitJointsUI = (() => {
       }
       const actions = el('div', 'joints-actions');
       if (region) {
-        const whole = el('div', 'joints-range named'), part = region.label.toLowerCase();
+        const whole = el('div', 'joints-range named'), part = region.label.toLowerCase(), both = el('div', 'joints-actions');
         ctl.region = { key: region.key, rows: [] };
+        whole.append(el('span'), el('span', 'jr-h', 'Min'), el('span', 'jr-h', 'Move to test'), el('span', 'jr-h', 'Max'), el('span'));
         BENDS.forEach((name, i) => {
-          const low = el('span', 'jr-h'), high = el('span', 'jr-h'), range = el('input'), out = el('output');
+          const low = numberInput(0.1, `${name} minimum of the whole ${part}`), high = numberInput(0.1, `${name} maximum of the whole ${part}`), range = el('input'), out = el('output');
           range.type = 'range'; range.step = 'any'; range.dataset.k = `region${i}`; range.setAttribute('aria-label', `${name} the whole ${part}`);
           range.addEventListener('input', () => { S.bend(b, region.key, i, Math.round(Number(range.value) * 10) / 10); commit(b); refresh(b); });
+          const told = () => { const [lo, hi] = S.span(b, region.key, i); return `${name} of the whole ${part} is now ${trim(lo, 2)}° to ${trim(hi, 2)}°, shared by ${plural(S.members(b, region.key).length, 'joint')} in proportion.`; };
+          const limit = (side, node) => { node.dataset.k = `region${side}${i}`; node.addEventListener('change', () => edit(b, () => S.setSpan(b, region.key, i, side, node.value === '' ? 0 : Number(node.value)), told)); };
+          limit('min', low); limit('max', high);
           ctl.region.rows.push({ low, high, range, out });
           whole.append(el('b', 'jr-axis', name), low, range, high, out);
         });
         how.append(el('div', 'small', 'Bend is forward (+) and back (−), Turn is to the left (+) and right (−), Tilt is to the right (+) and left (−).'),
           el('h4', 'joints-sub', `Whole ${part}: all ${region.ids.length} joints together`), whole,
-          el('div', 'small', 'Every joint takes the share of the movement that its own range allows.'));
-        actions.append(button(`Straighten the ${part}`, '', () => edit(b, () => { for (const other of region.ids) J.setValue(b, other, [0, 0, 0]); }, `The ${part} is straight again.`), 'Put every joint of this part of the spine back to rest'));
+          el('div', 'small', 'Every joint takes the share of the movement that its own range allows. Change a Min or Max here and the limits of all these joints change in proportion.'), both);
+        both.append(button(`Straighten the ${part}`, '', () => edit(b, () => { for (const other of region.ids) J.setValue(b, other, [0, 0, 0]); }, `The ${part} is straight again.`), 'Put every joint of this part of the spine back to rest'),
+          button(`Restore ${part} limits`, '', () => edit(b, () => S.resetSpan(b, region.key), `Every joint of the ${part} has its default limits again.`), 'Give every joint of this part of the spine its default limits again'));
       }
       if (dof) actions.append(button('Reset joint', '', () => change(b, () => J.setValue(b, id, [0, 0, 0]), ''), 'Back to the rest position'));
       if (!isCustom) actions.append(button('Restore defaults', '', () => edit(b, () => J.restoreDefaults(b, id), () => `${J.label(b, id)} is back to its default point, link, bones, type and limits.${also()}`), 'Put the point, link, bones, type and limits of this body joint back'));
@@ -309,7 +314,7 @@ const SkeletonFitJointsUI = (() => {
       ctl.track.forEach((input, i) => { input.value = trim(meta.track[i] * TRACK_TEXT[i][1].k, 2); });
       if (ctl.region) ctl.region.rows.forEach((row, i) => {
         const [lo, hi] = S.span(b, ctl.region.key, i), now = S.total(b, ctl.region.key, i);
-        row.low.textContent = `${trim(lo, 1)}°`; row.high.textContent = `${trim(hi, 1)}°`; row.out.textContent = `${trim(now, 1)}°`;
+        row.low.value = trim(lo, 2); row.high.value = trim(hi, 2); row.out.textContent = `${trim(now, 1)}°`;
         row.range.min = String(lo); row.range.max = String(hi); row.range.disabled = hi <= lo; row.range.value = String(now);
       });
       ctl.axis.forEach((input, i) => { input.value = trim(meta.axis[i], 3); });

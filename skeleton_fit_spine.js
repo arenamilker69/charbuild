@@ -98,15 +98,32 @@ const SkeletonFitSpine = (() => {
     return out;
   }
 
+  const members = (body, region) => REGIONS[region].ids.filter(id => SkeletonFitJoints.meta(body, id).type === 'ball');
+  const add = list => list.reduce((sum, n) => sum + n, 0);
   function span(body, region, axis) {
     let min = 0, max = 0;
-    for (const id of REGIONS[region].ids) { const m = SkeletonFitJoints.meta(body, id); if (m.type === 'ball') { min += m.limits.min[axis]; max += m.limits.max[axis]; } }
+    for (const id of members(body, region)) { const l = SkeletonFitJoints.meta(body, id).limits; min += l.min[axis]; max += l.max[axis]; }
     return [min, max];
   }
   function total(body, region, axis) {
-    let sum = 0;
-    for (const id of REGIONS[region].ids) if (SkeletonFitJoints.meta(body, id).type === 'ball') sum += SkeletonFitJoints.value(body, id)[axis];
-    return sum;
+    return add(members(body, region).map(id => SkeletonFitJoints.value(body, id)[axis]));
+  }
+  function setSpan(body, region, axis, side, degrees) {
+    const J = SkeletonFitJoints, ids = members(body, region), sign = side === 'min' ? -1 : 1;
+    const now = ids.map(id => J.meta(body, id).limits[side][axis]), usual = ids.map(id => J.defaultMeta(body, id).limits[side][axis]);
+    const k = add(usual) ? add(now) / add(usual) : 0, scaled = now.every((n, i) => Math.abs(n - usual[i] * k) <= 0.0101);
+    const base = scaled || sign * add(now) <= 0 ? usual : now, whole = add(base);
+    if (!whole) return 0;
+    const goal = Math.round(Math.abs(Number.isFinite(degrees) ? degrees : 0) * 100), exact = base.map(n => n * goal / whole), parts = exact.map(Math.floor);
+    const order = exact.map((n, i) => i).sort((p, q) => (exact[q] - parts[q]) - (exact[p] - parts[p]) || p - q);
+    for (let i = 0, rest = goal - add(parts); i < rest && i < order.length; i++) parts[order[i]]++;
+    ids.forEach((id, i) => J.setLimit(body, id, axis, side, sign * parts[i] / 100 || 0));
+    return ids.length;
+  }
+  function resetSpan(body, region) {
+    const J = SkeletonFitJoints, ids = members(body, region);
+    for (const id of ids) { const usual = J.defaultMeta(body, id).limits; for (let axis = 0; axis < 3; axis++) for (const side of ['min', 'max']) J.setLimit(body, id, axis, side, usual[side][axis]); }
+    return ids.length;
   }
   function bend(body, region, axis, degrees) {
     const [min, max] = span(body, region, axis), room = degrees < 0 ? min : max, share = room ? Math.min(1, degrees / room) : 0;
@@ -119,7 +136,7 @@ const SkeletonFitSpine = (() => {
     }
   }
 
-  return { loops, front, plate, peg, points, span, total, bend };
+  return { loops, front, plate, peg, points, members, span, total, bend, setSpan, resetSpan };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitSpine;

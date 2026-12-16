@@ -254,7 +254,10 @@ finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling.
 The jaw has three rows: Open 0 to 33 (+ opens the mouth), Forward −1 to 11 mm
 (+ is forward) and Side −10 to 10 mm (+ is toward the body's left). A spine
 joint has Bend (+ is forward), Turn (+ is to the left) and Tilt (+ is to the
-right).
+right). Under them the editor shows the same three rows for the whole neck,
+chest or lower back. Their Min and Max are the sums in the table above; a
+number typed there changes the limit of every joint in the region by the same
+factor.
 
 ## Sources
 

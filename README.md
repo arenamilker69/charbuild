@@ -42,7 +42,9 @@ together: opening one closes the other. This is the short version;
   points and hinge lines are measured from the bone meshes of each body.
 - **The spine** bends, turns and tilts joint by joint, or a whole region at
   once with the **Whole neck**, **Whole chest** and **Whole lower back**
-  sliders. A vertebra takes its ribs along; the pelvis stays.
+  sliders. The limits of a whole region can be typed there as well: every
+  joint in it keeps its share. A vertebra takes its ribs along; the pelvis
+  stays.
 - **The jaw** moves like a real one: it turns while its two knobs slide
   forward and down, and it can slide forward and to either side.
 - **Everything can be changed**: the point of a joint, the joint that carries
