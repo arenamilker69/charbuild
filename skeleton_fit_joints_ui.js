@@ -283,8 +283,8 @@ const SkeletonFitJointsUI = (() => {
           const low = numberInput(0.1, `${name} minimum of the whole ${part}`), high = numberInput(0.1, `${name} maximum of the whole ${part}`), range = el('input'), out = el('output');
           range.type = 'range'; range.step = 'any'; range.dataset.k = `region${i}`; range.setAttribute('aria-label', `${name} the whole ${part}`);
           range.addEventListener('input', () => { S.bend(b, region.key, i, Math.round(Number(range.value) * 10) / 10); commit(b); refresh(b); });
-          const told = () => { const [lo, hi] = S.span(b, region.key, i); return `${name} of the whole ${part} is now ${trim(lo, 2)}° to ${trim(hi, 2)}°, shared by ${plural(S.members(b, region.key).length, 'joint')} in proportion.`; };
-          const limit = (side, node) => { node.dataset.k = `region${side}${i}`; node.addEventListener('change', () => edit(b, () => S.setSpan(b, region.key, i, side, node.value === '' ? 0 : Number(node.value)), told)); };
+          const told = shared => { const [lo, hi] = S.span(b, region.key, i); return `${name} of the whole ${part} is now ${trim(lo, 2)}° to ${trim(hi, 2)}°, shared by ${plural(shared, 'joint')} in proportion.`; };
+          const limit = (side, node) => { node.dataset.k = `region${side}${i}`; node.addEventListener('change', () => { let shared = 0; edit(b, () => { shared = S.setSpan(b, region.key, i, side, node.value === '' ? 0 : Number(node.value)); }, () => told(shared)); }); };
           limit('min', low); limit('max', high);
           ctl.region.rows.push({ low, high, range, out });
           whole.append(el('b', 'jr-axis', name), low, range, high, out);

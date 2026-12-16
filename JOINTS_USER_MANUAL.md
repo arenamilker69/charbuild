@@ -74,9 +74,14 @@ joint in the region changes by the same factor, so the eight limits add up to
 - Max is the limit forward (Bend), to the left (Turn) and to the right (Tilt);
   Min is the limit the other way. The sign you type does not matter: 25 as a
   Min means 25° back and is shown as −25.
-- A limit you set on a single joint keeps its share as well: a joint you
-  closed stays closed, a joint you widened stays wider.
 - A region that is bent further than its new limit comes along to that limit.
+- A limit you set on a single joint keeps its share as well: a joint you
+  closed stays closed, a joint you widened stays wider. Shares are kept to
+  0.01°. After a region limit of 0 the joints take their default shares again.
+- A joint whose own Max is below 0, or whose own Min is above 0, keeps that
+  limit. The other joints make up the total.
+- No joint goes beyond ±180°. A joint that gets there stops, and the others
+  take the rest.
 - A joint you made *Fixed* (or gave any type other than *Ball*) is left out.
 
 **Restore neck limits**, **Restore chest limits** or **Restore lower back

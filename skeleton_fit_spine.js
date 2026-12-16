@@ -108,16 +108,27 @@ const SkeletonFitSpine = (() => {
   function total(body, region, axis) {
     return add(members(body, region).map(id => SkeletonFitJoints.value(body, id)[axis]));
   }
+  function shares(base, left, cap) {
+    const parts = base.map(() => 0);
+    let open = parts.map((n, i) => i).filter(i => base[i] > 0);
+    for (let full; (full = open.filter(i => base[i] * left > cap * add(open.map(j => base[j])))).length;) {
+      for (const i of full) { parts[i] = cap; left -= cap; }
+      open = open.filter(i => !full.includes(i));
+    }
+    const whole = add(open.map(i => base[i])), exact = open.map(i => base[i] * left / whole), floor = exact.map(Math.floor);
+    const order = exact.map((n, i) => i).sort((p, q) => (exact[q] - floor[q]) - (exact[p] - floor[p]) || p - q);
+    for (let i = 0, rest = left - add(floor); i < rest && i < order.length; i++) floor[order[i]]++;
+    open.forEach((i, at) => { parts[i] = floor[at]; });
+    return parts;
+  }
   function setSpan(body, region, axis, side, degrees) {
-    const J = SkeletonFitJoints, ids = members(body, region), sign = side === 'min' ? -1 : 1;
-    const now = ids.map(id => J.meta(body, id).limits[side][axis]), usual = ids.map(id => J.defaultMeta(body, id).limits[side][axis]);
-    const k = add(usual) ? add(now) / add(usual) : 0, scaled = now.every((n, i) => Math.abs(n - usual[i] * k) <= 0.0101);
-    const base = scaled || sign * add(now) <= 0 ? usual : now, whole = add(base);
-    if (!whole) return 0;
-    const goal = Math.round(Math.abs(Number.isFinite(degrees) ? degrees : 0) * 100), exact = base.map(n => n * goal / whole), parts = exact.map(Math.floor);
-    const order = exact.map((n, i) => i).sort((p, q) => (exact[q] - parts[q]) - (exact[p] - parts[p]) || p - q);
-    for (let i = 0, rest = goal - add(parts); i < rest && i < order.length; i++) parts[order[i]]++;
-    ids.forEach((id, i) => J.setLimit(body, id, axis, side, sign * parts[i] / 100 || 0));
+    const J = SkeletonFitJoints, sign = side === 'min' ? -1 : 1, cap = J.HARD.ball[axis] * 100, size = id => sign * J.meta(body, id).limits[side][axis];
+    const all = members(body, region), kept = all.filter(id => size(id) < 0), ids = kept.length < all.length ? all.filter(id => size(id) >= 0) : all;
+    const now = ids.map(size), usual = ids.map(id => sign * J.defaultMeta(body, id).limits[side][axis]);
+    const plain = add(now) <= 0 || shares(usual, Math.round(add(now) * 100), cap).every((n, i) => Math.abs(n / 100 - now[i]) <= 0.0101);
+    const base = plain ? usual : now, goal = Math.round((Math.abs(Number.isFinite(degrees) ? degrees : 0) - (ids === all ? 0 : add(kept.map(size)))) * 100);
+    if (!base.some(n => n > 0)) return 0;
+    shares(base, goal, cap).forEach((n, i) => J.setLimit(body, ids[i], axis, side, sign * n / 100 || 0));
     return ids.length;
   }
   function resetSpan(body, region) {
@@ -126,14 +137,10 @@ const SkeletonFitSpine = (() => {
     return ids.length;
   }
   function bend(body, region, axis, degrees) {
-    const [min, max] = span(body, region, axis), room = degrees < 0 ? min : max, share = room ? Math.min(1, degrees / room) : 0;
-    for (const id of REGIONS[region].ids) {
-      const m = SkeletonFitJoints.meta(body, id);
-      if (m.type !== 'ball') continue;
-      const value = SkeletonFitJoints.value(body, id);
-      value[axis] = share * (degrees < 0 ? m.limits.min[axis] : m.limits.max[axis]);
-      SkeletonFitJoints.setValue(body, id, value);
-    }
+    const J = SkeletonFitJoints, ids = members(body, region), limits = ids.map(id => J.meta(body, id).limits);
+    const rest = limits.map(l => Math.min(Math.max(0, l.min[axis]), l.max[axis])), start = add(rest), ends = limits.map(l => (degrees < start ? l.min[axis] : l.max[axis]));
+    const room = add(ends) - start, share = room ? Math.min(1, Math.max(0, (degrees - start) / room)) : 0;
+    ids.forEach((id, i) => { const value = J.value(body, id); value[axis] = rest[i] + share * (ends[i] - rest[i]); J.setValue(body, id, value); });
   }
 
   return { loops, front, plate, peg, points, members, span, total, bend, setSpan, resetSpan };

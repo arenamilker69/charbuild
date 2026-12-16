@@ -319,4 +319,59 @@ for (const sex of ['male', 'female']) for (const region of ['neck', 'chest', 'ba
   }
   ok(good && worst <= 0.0101 && ids.every(id => J.sameMeta(b.jointMeta[id], J.defaultMeta(b, id))), `${sex} ${region} axis ${axis} ${side}: nine totals in a row are exact, in proportion, and the last one is the default again`, String(worst));
 }
+{
+  const ids = T.REGIONS.neck.ids, lim = (b, side, axis) => ids.map(id => b.jointMeta[id].limits[side][axis]), stock = b => ids.every(id => J.sameMeta(b.jointMeta[id], J.defaultMeta(b, id)));
+  const b = make('male', 1.722), usual = lim(b, 'min', 0), rest = ids.filter(id => id !== 'c3c4');
+  J.setLimit(b, 'c3c4', 0, 'min', 2); J.setLimit(b, 'c3c4', 0, 'max', 5); J.setValue(b, 'c3c4', [3, 0, 0]);
+  const own = JSON.stringify(b.jointMeta.c3c4), maxes = JSON.stringify(lim(b, 'max', 0));
+  ok(S.setSpan(b, 'neck', 0, 'min', 30) === 7, 'a joint whose own Min lies above 0 takes no part: 7 joints share the change');
+  let now = lim(b, 'min', 0);
+  ok(near(sum(now), -30, 1e-9) && JSON.stringify(b.jointMeta.c3c4) === own && JSON.stringify(lim(b, 'max', 0)) === maxes && ids.every((id, i) => id === 'c3c4' || near(now[i], usual[i] * 32 / 52.2, 0.0101)), 'it keeps its limit, the other seven make up the total of 30 in proportion', JSON.stringify(now));
+  S.setSpan(b, 'neck', 0, 'min', 120); now = lim(b, 'min', 0);
+  ok(near(sum(now), -120, 1e-9) && JSON.stringify(b.jointMeta.c3c4) === own && J.value(b, 'c3c4')[0] === 3 && !b.jointAlerts, 'a wider limit of the whole neck leaves that joint and its pose alone', JSON.stringify(now));
+  S.setSpan(b, 'neck', 0, 'min', 50.2);
+  ok(rest.every(id => J.sameMeta(b.jointMeta[id], J.defaultMeta(b, id))) && JSON.stringify(b.jointMeta.c3c4) === own && near(S.span(b, 'neck', 0)[0], -50.2, 1e-9), 'typing 50.2, the usual total with that joint at +2, gives the seven their default limits back');
+  for (const id of ids) J.setLimit(b, id, 1, 'max', 0);
+  J.setLimit(b, 'c1c2', 1, 'max', 5); J.setLimit(b, 'c2c3', 1, 'min', -9); J.setLimit(b, 'c2c3', 1, 'max', -4.99);
+  ok(S.setSpan(b, 'neck', 1, 'max', 40) === 7 && JSON.stringify(lim(b, 'max', 1)) === '[0,44.99,-4.99,0,0,0,0,0]' && near(S.span(b, 'neck', 1)[1], 40, 1e-9), 'limits that nearly cancel out: the total is still what was typed, closed joints stay closed', JSON.stringify(lim(b, 'max', 1)));
+  ok(S.resetSpan(b, 'neck') === 8 && stock(b), 'resetSpan brings all eight back, the joint with its own Min included');
+}
+{
+  const ids = T.REGIONS.neck.ids, lim = b => ids.map(id => b.jointMeta[id].limits.max[1]), stock = b => ids.every(id => J.sameMeta(b.jointMeta[id], J.defaultMeta(b, id)));
+  const b = make('male', 1.722), usual = lim(b);
+  S.setSpan(b, 'neck', 1, 'max', 360);
+  let now = lim(b);
+  ok(near(sum(now), 360, 1e-9) && now[1] === 180 && now.every((n, i) => i === 1 || near(n, usual[i] * 180 / (sum(usual) - usual[1]), 0.0101)), 'a turn of 360: C1-C2 stops at its cap of 180, the others make up the rest in proportion', JSON.stringify(now));
+  S.setSpan(b, 'neck', 1, 'max', 61.8);
+  ok(stock(b), 'from there the usual 61.8 gives the default limits back', JSON.stringify(lim(b)));
+  for (const total of [1440, 2000, 1e300]) {
+    S.setSpan(b, 'neck', 1, 'max', total);
+    ok(lim(b).every(n => n === 180) && S.span(b, 'neck', 1)[1] === 1440, `a turn of ${total}: every joint at 180, 1440 in all`);
+    S.setSpan(b, 'neck', 1, 'max', 61.8);
+    ok(stock(b), `after ${total} the usual 61.8 gives the default limits back`);
+  }
+  J.setLimit(b, 'c1c2', 1, 'max', 0); S.setSpan(b, 'neck', 1, 'max', 5000);
+  ok(JSON.stringify(lim(b)) === '[180,0,180,180,180,180,180,180]', 'a joint closed by hand stays closed under any total', JSON.stringify(lim(b)));
+  for (const region of ['chest', 'back']) for (let axis = 0; axis < 3; axis++) for (const side of ['min', 'max']) {
+    const n = T.REGIONS[region].ids.length, sign = side === 'min' ? -1 : 1, was = S.span(b, region, axis)[side === 'min' ? 0 : 1];
+    S.setSpan(b, region, axis, side, 180 * n - 0.01);
+    const top = T.REGIONS[region].ids.map(id => b.jointMeta[id].limits[side][axis]);
+    S.setSpan(b, region, axis, side, Math.abs(was));
+    ok(near(sum(top), sign * (180 * n - 0.01), 1e-6) && top.every(v => sign * v <= 180) && T.REGIONS[region].ids.every(id => J.sameMeta(b.jointMeta[id], J.defaultMeta(b, id))), `${region} axis ${axis} ${side}: one hundredth below the most it can hold, and back to the defaults`, JSON.stringify(top));
+  }
+}
+{
+  const ids = T.REGIONS.neck.ids, b = make('male', 1.722), inside = () => ids.every(id => { const v = J.value(b, id)[0], l = b.jointMeta[id].limits; return v >= l.min[0] - 1e-12 && v <= l.max[0] + 1e-12; });
+  J.setLimit(b, 'c3c4', 0, 'min', 2); J.setLimit(b, 'c3c4', 0, 'max', 5); S.setSpan(b, 'neck', 0, 'min', 30);
+  const [lo, hi] = S.span(b, 'neck', 0);
+  let good = near(lo, -30, 1e-9) && near(hi, 53.4, 1e-9);
+  for (const total of [lo, -15, 0, 1, 2, 20, hi]) { S.bend(b, 'neck', 0, total); J.sync(b); if (!near(S.total(b, 'neck', 0), total, 1e-5) || !inside() || b.jointAlerts) good = false; }
+  ok(good, 'with a joint that cannot reach 0, bend still gives every total between the ends', JSON.stringify([lo, hi]));
+  S.bend(b, 'neck', 0, 2);
+  ok(ids.every(id => J.value(b, id)[0] === (id === 'c3c4' ? 2 : 0)), 'at a total of 2 that joint is at its own Min and the others are straight', JSON.stringify(ids.map(id => J.value(b, id)[0])));
+  S.bend(b, 'neck', 0, -100);
+  const low = S.total(b, 'neck', 0);
+  S.bend(b, 'neck', 0, 100);
+  ok(near(low, lo, 1e-9) && near(S.total(b, 'neck', 0), hi, 1e-9) && inside(), 'beyond an end bend stops at that end');
+}
 console.log(`spine: ${checks} checks, ${fails} fails`);
