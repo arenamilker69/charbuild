@@ -255,10 +255,11 @@ const SkeletonFitBalls = (() => {
       found.push({ centre: [c[0] * way, c[1], c[2]], radius: round ? fit.radius : reach * 0.5 });
     }
     const axis = unit(sub(found[0].centre, found[1].centre));
-    return axis ? { point: mean([found[0].centre, found[1].centre]), bone: mesh.name, radius: (found[0].radius + found[1].radius) * 0.5, axis } : null;
+    return axis ? { point: mean([found[0].centre, found[1].centre]), bone: mesh.name, radius: (found[0].radius + found[1].radius) * 0.5, axis, width: Math.hypot(...sub(found[0].centre, found[1].centre)) } : null;
   }
   function standard(byName, height) {
-    const out = {}, margin = MARGIN * height, jaw = byName.get('Jaw'), hinge = jaw ? knobs(jaw, margin) : null;
+    const margin = MARGIN * height, jaw = byName.get('Jaw'), hinge = jaw ? knobs(jaw, margin) : null;
+    const out = SkeletonFitSpine.points(name => byName.get(name), (ball, cup) => centre([ball], [cup], margin));
     if (hinge) out.jaw = hinge;
     for (const flip of [false, true]) {
       const letter = flip ? 'R' : 'L', seen = new Map();
@@ -285,10 +286,11 @@ const SkeletonFitBalls = (() => {
     let found = known.get(source);
     if (!found) { found = standard(new Map(source.objects.map(mesh => [mesh.name, mesh])), base.height); known.set(source, found); }
     const ids = Object.keys(found), ahead = ({ point, axis }) => [point[0] + axis[0] * REACH, point[1] + axis[1] * REACH, point[2] + axis[2] * REACH];
-    const moved = G.transformToFit({ objects: ids.map(id => ({ name: found[id].bone, vertices: found[id].axis ? [found[id].point, ahead(found[id])] : [found[id].point] })) }, base, body.fit);
+    const knob = ({ point, axis, width }) => [point[0] + axis[0] * width / 2, point[1] + axis[1] * width / 2, point[2] + axis[2] * width / 2];
+    const moved = G.transformToFit({ objects: ids.map(id => ({ name: found[id].bone, vertices: found[id].axis ? [found[id].point, ahead(found[id]), ...(found[id].width ? [knob(found[id])] : [])] : [found[id].point] })) }, base, body.fit);
     ids.forEach((id, i) => {
-      const [point, tipPoint] = moved[i].vertices, axis = tipPoint ? unit(sub(tipPoint, point)) : null;
-      out[id] = { point, bone: found[id].bone, radius: found[id].radius * body.height / base.height, ...(axis ? { axis } : {}) };
+      const [point, tipPoint, side] = moved[i].vertices, axis = tipPoint ? unit(sub(tipPoint, point)) : null;
+      out[id] = { point, bone: found[id].bone, radius: found[id].radius * body.height / base.height, ...(axis ? { axis } : {}), ...(side ? { width: Math.hypot(...sub(side, point)) * 2 } : {}) };
     });
     return out;
   }

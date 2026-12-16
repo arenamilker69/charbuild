@@ -1,10 +1,11 @@
 'use strict';
 
 const SkeletonFitJointsUI = (() => {
-  const P = SkeletonFitPose, J = SkeletonFitJoints;
+  const P = SkeletonFitPose, J = SkeletonFitJoints, S = SkeletonFitSpine, FIRST = P.JOINT_NAMES[0];
   const TYPE_TEXT = {
     hinge: ['Hinge', 'Turns about one axis, like a knee or a finger joint.'],
     ball: ['Ball', 'Turns about X, Y and Z, like a shoulder or a hip.'],
+    jaw: ['Jaw joint', 'Opens about one axis while its two knobs slide forward and down. It can also slide forward and to one side.'],
     slider: ['Slider', 'Slides along one axis without turning.'],
     fixed: ['Fixed', 'Locked. The bones cannot move at this joint.']
   };
@@ -16,6 +17,9 @@ const SkeletonFitJointsUI = (() => {
   const POSES = [['standing', 'Standing / T-pose'], ['sitting', 'Sitting'], ['squatting', 'Squatting'], ['kneeling', 'Kneeling'], ['allfours', 'Hands and knees'],
     ['elbowsKnees', 'Elbows and knees'], ['onBelly', 'On belly'], ['onBack', 'On back'], ['armsRaised', 'Arms raised']];
   const AXIS_TEXT = ['X: left / right', 'Y: up / down', 'Z: front / back'];
+  const DEG = { k: 1, digits: 1, suffix: '°', step: 5 }, CM = { k: 100, digits: 2, suffix: ' cm', step: 0.5 }, MM = { k: 1000, digits: 1, suffix: ' mm', step: 1 };
+  const ROWS = { jaw: ['Open', 'Forward', 'Side'] }, BENDS = ['Bend', 'Turn', 'Tilt'];
+  const TRACK_TEXT = [['Knob slide of a fully open jaw', MM], ['Slope of the slide, down from level', DEG], ['Inward turn of a side slide', DEG], ['Distance between the knobs', MM]];
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
   const button = (text, cls, onClick, title) => { const node = el('button', cls, text); node.type = 'button'; if (title) node.title = title; node.addEventListener('click', onClick); return node; };
   const numberInput = (step, label) => { const node = el('input'); node.type = 'number'; node.step = String(step); node.title = label; node.setAttribute('aria-label', label); return node; };
@@ -25,7 +29,7 @@ const SkeletonFitJointsUI = (() => {
 
   function create(deps) {
     const { canvas, getBody, getBodies, rig, commit, draw, refreshView, worldHit, selectBody, onOpen } = deps;
-    let open = false, selectedId = 'neck', mode = null, focus = 0, note = null, undo = null, builtKey = '', listKey = '', lastBody = null, ctl = null;
+    let open = false, selectedId = FIRST, mode = null, focus = 0, note = null, undo = null, builtKey = '', listKey = '', lastBody = null, ctl = null;
 
     const overlay = el('div'); overlay.id = 'jointsOverlay'; overlay.hidden = true;
     const card = el('div', 'joints-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Joint editor');
@@ -124,7 +128,7 @@ const SkeletonFitJointsUI = (() => {
       if (!b) { status.className = 'joints-msg'; statusText.textContent = 'Spawn or select a body to edit its joints.'; undoBtn.hidden = true; builtKey = listKey = ''; lastBody = null; return; }
       J.ensure(b);
       if (lastBody !== b.id) { if (lastBody !== null) { mode = null; note = null; } lastBody = b.id; focus = 0; canvas.classList.toggle('picking', Boolean(mode)); card.classList.toggle('picking', Boolean(mode)); stopBtn.hidden = !mode; }
-      if (!J.exists(b, selectedId)) selectedId = 'neck';
+      if (!J.exists(b, selectedId)) selectedId = FIRST;
       const meta = J.meta(b, selectedId), isCustom = !J.isStandard(selectedId);
       const key = `${b.id}#${b.customJoints.map(joint => `${joint.id}:${joint.name}`).join('|')}`;
       if (key !== listKey) {
@@ -147,8 +151,9 @@ const SkeletonFitJointsUI = (() => {
 
     function build(b) {
       const id = selectedId, meta = J.meta(b, id), isCustom = !J.isStandard(id), type = meta.type, dof = J.DOF[type];
-      const unit = type === 'slider' ? { k: 100, digits: 2, suffix: ' cm', step: 0.5 } : { k: 1, digits: 1, suffix: '°', step: 5 };
-      ctl = { id, unit, rows: [], axis: [], pivot: [], parent: null, auto: null, bone: null, count: null, addSelected: null, carries: null, info: null };
+      const region = type === 'ball' ? SkeletonFitJointTable.regionOf(id) : null;
+      const units = type === 'slider' ? [CM] : type === 'jaw' ? [DEG, MM, MM] : [DEG, DEG, DEG], named = ROWS[type] || (region ? BENDS : null);
+      ctl = { id, units, rows: [], track: [], axis: [], pivot: [], region: null, parent: null, auto: null, bone: null, count: null, addSelected: null, carries: null, info: null };
       editor.replaceChildren();
       const also = () => mirrorNote(b, id);
       const toggle = (kind, text, active, title) => { const node = button(mode === kind ? active : text, mode === kind ? 'primary' : '', () => setMode(mode === kind ? null : kind), title); node.dataset.k = kind; return node; };
@@ -220,7 +225,7 @@ const SkeletonFitJointsUI = (() => {
       typeSelect.value = type;
       typeSelect.addEventListener('change', () => edit(b, () => J.setType(b, id, typeSelect.value), () => also().trim()));
       const how = section(4, 'How it moves', typeSelect, el('div', 'small', TYPE_TEXT[type][1]));
-      if (type === 'hinge' || type === 'slider') {
+      if (type !== 'ball' && type !== 'fixed') {
         const three = el('div', 'joints-three'), quick = el('div', 'joints-actions');
         const setAxis = axis => edit(b, () => J.setAxis(b, id, axis), () => also().trim());
         for (let i = 0; i < 3; i++) {
@@ -230,13 +235,23 @@ const SkeletonFitJointsUI = (() => {
           quick.append(button('XYZ'[i], '', () => setAxis([0, 1, 2].map(k => (k === i ? 1 : 0))), AXIS_TEXT[i]));
         }
         quick.append(button('Flip', '', () => setAxis(J.meta(b, id).axis.map(n => -n)), 'Reverse the direction'));
-        how.append(field(type === 'hinge' ? 'Turns about this axis' : 'Slides along this axis', three, quick));
+        how.append(field(type === 'slider' ? 'Slides along this axis' : type === 'jaw' ? 'Opens about this axis, which runs through both knobs' : 'Turns about this axis', three, quick));
+      }
+      if (type === 'jaw') {
+        const grid = el('div', 'joints-track');
+        TRACK_TEXT.forEach(([text, unit], i) => {
+          const input = numberInput(unit.step, text);
+          input.dataset.k = `track${i}`;
+          input.addEventListener('change', () => edit(b, () => J.setTrack(b, id, i, input.value === '' ? NaN : Number(input.value) / unit.k), () => also().trim()));
+          ctl.track.push(input); grid.append(el('span', '', `${text} (${unit.suffix.trim()})`), input);
+        });
+        how.append(grid);
       }
       if (dof) {
-        const grid = el('div', 'joints-range');
+        const grid = el('div', named ? 'joints-range named' : 'joints-range');
         grid.append(el('span'), el('span', 'jr-h', 'Min'), el('span', 'jr-h', 'Move to test'), el('span', 'jr-h', 'Max'), el('span'));
         for (let i = 0; i < dof; i++) {
-          const axisName = dof === 1 ? (type === 'slider' ? 'Slide' : 'Angle') : 'XYZ'[i];
+          const unit = units[i], axisName = named ? named[i] : dof === 1 ? (type === 'slider' ? 'Slide' : 'Angle') : 'XYZ'[i];
           const min = numberInput(unit.step, `${axisName} minimum`), max = numberInput(unit.step, `${axisName} maximum`), range = el('input'), out = el('output');
           range.type = 'range'; range.step = 'any'; range.setAttribute('aria-label', `${axisName} test`);
           const aim = () => { if (focus !== i) { focus = i; draw(); } };
@@ -252,11 +267,27 @@ const SkeletonFitJointsUI = (() => {
             refresh(b);
           });
           ctl.rows.push({ min, max, range, out });
-          grid.append(el('b', 'jr-axis', dof === 1 ? '' : 'XYZ'[i]), min, range, max, out);
+          grid.append(el('b', 'jr-axis', named ? named[i] : dof === 1 ? '' : 'XYZ'[i]), min, range, max, out);
         }
         how.append(grid);
+        if (type === 'jaw') how.append(el('div', 'small', 'Forward and Side count how far the knobs slide. A knob cannot slide farther than it does in a fully open jaw, so opening wide leaves no room to go forward or sideways.'));
       }
       const actions = el('div', 'joints-actions');
+      if (region) {
+        const whole = el('div', 'joints-range named'), part = region.label.toLowerCase();
+        ctl.region = { key: region.key, rows: [] };
+        BENDS.forEach((name, i) => {
+          const low = el('span', 'jr-h'), high = el('span', 'jr-h'), range = el('input'), out = el('output');
+          range.type = 'range'; range.step = 'any'; range.dataset.k = `region${i}`; range.setAttribute('aria-label', `${name} the whole ${part}`);
+          range.addEventListener('input', () => { S.bend(b, region.key, i, Math.round(Number(range.value) * 10) / 10); commit(b); refresh(b); });
+          ctl.region.rows.push({ low, high, range, out });
+          whole.append(el('b', 'jr-axis', name), low, range, high, out);
+        });
+        how.append(el('div', 'small', 'Bend is forward (+) and back (−), Turn is to the left (+) and right (−), Tilt is to the right (+) and left (−).'),
+          el('h4', 'joints-sub', `Whole ${part}: all ${region.ids.length} joints together`), whole,
+          el('div', 'small', 'Every joint takes the share of the movement that its own range allows.'));
+        actions.append(button(`Straighten the ${part}`, '', () => change(b, () => { for (const other of region.ids) J.setValue(b, other, [0, 0, 0]); }, ''), 'Put every joint of this part of the spine back to rest'));
+      }
       if (dof) actions.append(button('Reset joint', '', () => change(b, () => J.setValue(b, id, [0, 0, 0]), ''), 'Back to the rest position'));
       if (!isCustom) actions.append(button('Restore defaults', '', () => edit(b, () => J.restoreDefaults(b, id), () => `${J.label(b, id)} is back to its default point, link, bones, type and limits.${also()}`), 'Put the point, link, bones, type and limits of this body joint back'));
       ctl.info = el('div', 'joints-readonly');
@@ -265,13 +296,19 @@ const SkeletonFitJointsUI = (() => {
     }
 
     function refresh(b) {
-      const id = ctl.id, meta = J.meta(b, id), value = J.value(b, id), { k, digits, suffix } = ctl.unit;
+      const id = ctl.id, meta = J.meta(b, id), value = J.value(b, id), room = J.reach(meta, value);
       ctl.rows.forEach((row, i) => {
-        const lo = meta.limits.min[i] * k, hi = meta.limits.max[i] * k, now = value[i] * k;
+        const { k, digits, suffix } = ctl.units[i], lo = meta.limits.min[i] * k, hi = meta.limits.max[i] * k, now = value[i] * k, from = room.min[i] * k, to = room.max[i] * k;
         row.min.value = trim(lo, 2); row.max.value = trim(hi, 2);
-        row.range.min = String(lo); row.range.max = String(hi); row.range.disabled = hi <= lo; row.range.value = String(now);
+        row.range.min = String(from); row.range.max = String(to); row.range.disabled = to <= from; row.range.value = String(now);
         row.out.textContent = `${trim(now, digits)}${suffix}`;
         row.out.classList.toggle('bad', now < lo - 1e-6 || now > hi + 1e-6);
+      });
+      ctl.track.forEach((input, i) => { input.value = trim(meta.track[i] * TRACK_TEXT[i][1].k, 2); });
+      if (ctl.region) ctl.region.rows.forEach((row, i) => {
+        const [lo, hi] = S.span(b, ctl.region.key, i), now = S.total(b, ctl.region.key, i);
+        row.low.textContent = `${trim(lo, 1)}°`; row.high.textContent = `${trim(hi, 1)}°`; row.out.textContent = `${trim(now, 1)}°`;
+        row.range.min = String(lo); row.range.max = String(hi); row.range.disabled = hi <= lo; row.range.value = String(now);
       });
       ctl.axis.forEach((input, i) => { input.value = trim(meta.axis[i], 3); });
       const moved = P.movedBones(b, id).length, pivot = b.pivots[id] || [0, 0, 0], picked = b.selectedBones.size, auto = J.autoParent(b, id), below = J.carried(b, id), pair = J.pairId(b, id);
@@ -300,7 +337,7 @@ const SkeletonFitJointsUI = (() => {
       if (!b || J.isStandard(selectedId) || !J.custom(b, selectedId)) return;
       const label = J.label(b, selectedId), id = selectedId, up = J.parentOf(b, id), pair = J.mirrorOn() ? J.pairId(b, id) : null;
       snapshot(b);
-      mode = null; selectedId = up && up !== pair ? up : 'neck';
+      mode = null; selectedId = up && up !== pair ? up : FIRST;
       change(b, () => J.remove(b, id), `Removed ${label}${pair ? ` and its mirror twin ${J.label(b, pair)}` : ''}.`, true);
       refreshView();
     }

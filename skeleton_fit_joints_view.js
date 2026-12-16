@@ -88,6 +88,16 @@ const SkeletonFitJointsView = (() => {
     }
   }
 
+  function rail(b, origin, n, p, q, half, lo, hi, now, strong, from = lo, to = hi) {
+    const red = strong ? RED : faded(RED), green = strong ? GREEN : faded(GREEN), yellow = strong ? YELLOW : faded(YELLOW), extra = Math.max(half * 2.6, (to - from) * 0.3);
+    ribbon(b, red, along(origin, n, from - extra), along(origin, n, lo), p, q, half);
+    ribbon(b, green, along(origin, n, lo), along(origin, n, hi), p, q, half);
+    ribbon(b, red, along(origin, n, hi), along(origin, n, to + extra), p, q, half);
+    const at = along(origin, n, now);
+    for (const side of [p, q]) b.seg(yellow, along(at, side, -half * 3.2), along(at, side, half * 3.2));
+    if (strong) bead(b, yellow, at, half * 2.2);
+  }
+
   function rangeOverlay(body, id, focus = 0) {
     const m = J.meta(body, id);
     if (!m || !body.pivots || !body.pivots[id]) return null;
@@ -108,15 +118,15 @@ const SkeletonFitJointsView = (() => {
         const e = unitAxis(i), ref = perpendicular(e, own), M = P.mul(F, outer[i]);
         ring(b, origin, P.mulVec(M, ref), P.mulVec(M, cross(e, ref)), radius * [1, 0.86, 0.72][i], m.limits.min[i], m.limits.max[i], value[i], i === focus);
       }
+    } else if (m.type === 'jaw') {
+      const ways = J.jawWays(m), n = P.mulVec(F, ways.a), up = P.mulVec(F, ways.lift), slide = P.mulVec(F, ways.slide), ref = perpendicular(ways.a, own), room = J.reach(m, value), l = m.limits;
+      ring(b, origin, P.mulVec(F, ref), P.mulVec(F, cross(ways.a, ref)), radius, l.min[0], l.max[0], value[0], focus === 0);
+      b.seg(AXIS, along(origin, n, -radius * 0.7), along(origin, n, radius * 0.7));
+      rail(b, origin, slide, n, cross(slide, n), 0.0016 * scale, room.min[1], room.max[1], value[1], focus === 1, l.min[1], l.max[1]);
+      rail(b, origin, n, up, cross(n, up), 0.0016 * scale, room.min[2], room.max[2], value[2], focus === 2, l.min[2], l.max[2]);
     } else if (m.type === 'slider') {
-      const axis = P.unit(m.axis), n = P.mulVec(F, axis), p = P.mulVec(F, perpendicular(axis, null)), q = cross(n, p);
-      const lo = m.limits.min[0], hi = m.limits.max[0], extra = Math.max(0.012 * scale, (hi - lo) * 0.3), half = 0.0045 * scale;
-      ribbon(b, RED, along(origin, n, lo - extra), along(origin, n, lo), p, q, half);
-      ribbon(b, GREEN, along(origin, n, lo), along(origin, n, hi), p, q, half);
-      ribbon(b, RED, along(origin, n, hi), along(origin, n, hi + extra), p, q, half);
-      const at = along(origin, n, value[0]);
-      for (const side of [p, q]) b.seg(YELLOW, along(at, side, -half * 3.2), along(at, side, half * 3.2));
-      bead(b, YELLOW, at, half * 2.2);
+      const axis = P.unit(m.axis), n = P.mulVec(F, axis), p = P.mulVec(F, perpendicular(axis, null));
+      rail(b, origin, n, p, cross(n, p), 0.0045 * scale, m.limits.min[0], m.limits.max[0], value[0], true);
     } else {
       const r = radius * 0.55;
       for (let i = 0; i < 3; i++) {

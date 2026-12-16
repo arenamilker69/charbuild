@@ -44,7 +44,7 @@ const SkeletonFitScene = (() => {
       }
     }
     return {
-      version: 3,
+      version: 4,
       selectedIndex: bodies.findIndex(body => body.id === selectedId),
       templates,
       flesh: flesh || undefined,

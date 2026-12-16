@@ -3,16 +3,16 @@
 const SkeletonFitJointsIO = (() => {
   const P = SkeletonFitPose, J = SkeletonFitJoints;
   const { JOINT_NAMES } = P;
-  const { TYPES, GENERIC, DEFAULT_META, MAX_CUSTOM, ensure, touch, cloneMeta, cloneLimits, normLimits, clampValue, value, setValue, tidy } = J;
+  const { TYPES, GENERIC, TRACK, DEFAULT_META, MAX_CUSTOM, ensure, touch, cloneMeta, cloneLimits, normLimits, normTrack, clampValue, value, setValue, tidy } = J;
   const STANDARD = new Set(JOINT_NAMES), APP = 'skeleton-studio-joints';
   const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   function serialize(body, withValues = true) {
     ensure(body);
-    const entry = (m, v) => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(withValues ? { value: v.slice() } : {}) });
+    const entry = (m, v) => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(m.type === 'jaw' ? { track: m.track.slice() } : {}), ...(withValues ? { value: v.slice() } : {}) });
     const wired = m => ({ ...(m.pivot ? { pivot: { bone: m.pivot.bone, local: m.pivot.local.slice() } } : {}), ...(m.parent ? { parent: m.parent } : {}) });
     return {
-      app: APP, version: 2, sex: body.sex,
+      app: APP, version: 3, sex: body.sex,
       standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]), ...(J.sameMeta(body.jointMeta[id], J.defaultMeta(body, id)) ? { stock: true } : {}) }])),
       bones: { ...body.boneHome },
       custom: body.customJoints.map(j => ({ id: j.id, name: j.name, bone: j.bone, local: j.local.slice(), parent: j.parent, twin: j.twin || null, children: j.children.slice(), ...entry(j, j.value) }))
@@ -24,15 +24,17 @@ const SkeletonFitJointsIO = (() => {
     if (!TYPES.includes(raw.type)) throw new Error(`Joints file: ${what} has an unknown type.`);
     if (raw.axis !== undefined && (!triple(raw.axis) || Math.hypot(...raw.axis) < 1e-6)) throw new Error(`Joints file: ${what} has an invalid axis.`);
     if (raw.value !== undefined && !triple(raw.value)) throw new Error(`Joints file: ${what} has an invalid value.`);
-    const l = raw.limits;
+    const l = raw.limits, t = raw.track;
     if (l !== undefined && (!l || !triple(l.min) || !triple(l.max))) throw new Error(`Joints file: ${what} has invalid limits.`);
+    if (t !== undefined && (!Array.isArray(t) || t.length !== 4 || t.some(n => typeof n !== 'number' || !Number.isFinite(n)))) throw new Error(`Joints file: ${what} has an invalid slide.`);
     const m = { type: raw.type, axis: raw.axis ? P.unit(raw.axis).map(tidy) : fallback.axis.slice(), limits: normLimits(raw.type, l || (fallback.type === raw.type ? fallback.limits : GENERIC[raw.type])) };
+    if (raw.type === 'jaw') m.track = normTrack(t || fallback.track || TRACK);
     return { ...m, value: clampValue(m, raw.value || [0, 0, 0]) };
   }
   function validate(raw, boneNames) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Skeleton Studio joints file.');
     if (raw.app !== APP) throw new Error(Array.isArray(raw.bodies) ? 'This is a scene file. Use Open scene JSON for it.' : 'This is not a Skeleton Studio joints file.');
-    if (raw.version !== 2) throw new Error('Unsupported joints file version.');
+    if (raw.version !== 3) throw new Error('Unsupported joints file version.');
     const have = new Set(boneNames), standard = {};
     const given = raw.standard === undefined ? {} : raw.standard;
     if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Error('Joints file: "standard" is not an object.');
@@ -97,6 +99,7 @@ const SkeletonFitJointsIO = (() => {
       const m = body.jointMeta[id], v = data.standard[id].value;
       if (values === 'all') setValue(body, id, v);
       else if (values === 'custom' && m.type === 'slider' && v[0]) body.jointSlide[id] = clampValue(m, v)[0];
+      else if (values === 'custom' && m.type === 'jaw' && (v[1] || v[2])) body.jointSlide[id] = clampValue(m, [J.value(body, id)[0], v[1], v[2]]).slice(1);
     }
     for (const j of data.custom) setValue(body, j.id, values === 'none' ? [0, 0, 0] : j.value);
     return body;

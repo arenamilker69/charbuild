@@ -5,7 +5,7 @@ const SkeletonFitJointsEdit = (() => {
   const { JOINT_NAMES, JOINT_ANCHOR } = P;
   const { MAX_CUSTOM, TYPES, GENERIC, ensure, custom, meta, exists, touch, counterpartId, mirrorMeta, cloneMeta, normLimits, clampValue, boneFrame, parentOf, num, tidy } = J;
   const STANDARD = new Set(JOINT_NAMES), REACH = 50;
-  const raw = { setType: J.setType, setAxis: J.setAxis, setLimit: J.setLimit };
+  const raw = { setType: J.setType, setAxis: J.setAxis, setLimit: J.setLimit, setTrack: J.setTrack };
   const LOOP = 'That would make joints carry each other in a loop. Pick another bone or another joint.';
   const put = (object, key, v) => { if (v === undefined || v === null) delete object[key]; else object[key] = v; };
   const last = list => list[list.length - 1];
@@ -52,8 +52,8 @@ const SkeletonFitJointsEdit = (() => {
     if (m.saved) out.saved = Object.fromEntries(Object.entries(m.saved).map(([type, limits]) => [type, mirrorMeta({ type, axis: m.axis, limits }).limits]));
     return out;
   }
-  const sameMotion = (a, b) => a.type === b.type && JSON.stringify([a.axis, a.limits]) === JSON.stringify([b.axis, b.limits]);
-  const retyped = (was, next, value, turn) => (next.type === was.type ? value : next.type === 'ball' ? P.matrixToEuler(turn()) : next.type === 'hinge' ? [P.twistAngle(turn(), next.axis), 0, 0] : [0, 0, 0]);
+  const sameMotion = (a, b) => a.type === b.type && JSON.stringify([a.axis, a.limits, a.track]) === JSON.stringify([b.axis, b.limits, b.track]);
+  const retyped = (was, next, value, turn) => (next.type === was.type ? value : next.type === 'ball' ? P.matrixToEuler(turn()) : J.turns(next.type) ? [P.twistAngle(turn(), next.axis), 0, 0] : [0, 0, 0]);
 
   const own = (body, id) => body.meshes.filter(mesh => last(P.bonePath(body, mesh.name)) === id).map(mesh => mesh.name);
   const carried = (body, id) => P.jointIds(body).filter(other => parentOf(body, other) === id);
@@ -100,8 +100,8 @@ const SkeletonFitJointsEdit = (() => {
       twin = { id: freeId(body), name: mirrorName(joint, flipBone(body, joint.bone)), type: null, value: [0, 0, 0], children: joint.children.filter(name => sided(body, name)).map(name => flipBone(body, name)) };
       body.customJoints.push(twin);
     }
-    const next = mirrorAll(joint), spot = flipSpot(body, joint), was = { type: twin.type, axis: twin.axis, limits: twin.limits }, value = twin.value;
-    const turn = () => (was.type === 'ball' ? P.eulerMatrix(value) : was.type === 'hinge' ? P.axisMatrix(was.axis, value[0]) : P.IDENTITY);
+    const next = mirrorAll(joint), spot = flipSpot(body, joint), was = { type: twin.type, axis: twin.axis, limits: twin.limits, track: twin.track }, value = twin.value;
+    const turn = () => (was.type === 'ball' ? P.eulerMatrix(value) : J.turns(was.type) ? P.axisMatrix(was.axis, value[0]) : P.IDENTITY);
     Object.assign(twin, next, { bone: spot.bone, local: spot.local, parent: flipId(body, joint.parent), twin: id });
     if (!next.saved) delete twin.saved;
     if (!was.type || !sameMotion(was, next)) twin.value = clampValue(twin, retyped(was, next, value, turn));
@@ -140,6 +140,7 @@ const SkeletonFitJointsEdit = (() => {
   const setType = (body, id, type) => { if (meta(body, id)) edit(body, id, () => raw.setType(body, id, type)); };
   const setAxis = (body, id, axis) => edit(body, id, () => raw.setAxis(body, id, axis));
   const setLimit = (body, id, index, side, amount) => { if (meta(body, id)) edit(body, id, () => raw.setLimit(body, id, index, side, amount)); };
+  const setTrack = (body, id, index, amount) => { if (meta(body, id)) edit(body, id, () => raw.setTrack(body, id, index, amount)); };
   function restoreDefaults(body, id) {
     if (!STANDARD.has(id)) return;
     edit(ensure(body), id, () => {
@@ -221,19 +222,14 @@ const SkeletonFitJointsEdit = (() => {
     if (twin) twin.name = mirrorName(joint, twin.bone);
   }
 
-  const SPINE = ['Sacrum', 'L5', 'L4', 'L3', 'L2', 'L1', 'T12', 'T11', 'T10', 'T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1', 'C7', 'C6', 'C5', 'C4', 'C3', 'C2', 'C1', 'Head'];
   const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
   function outward(body, bone) {
     const side = /_[LR]$/.test(bone) ? bone.slice(-2) : '', base = side ? bone.slice(0, -2) : bone, out = [];
-    const digit = /^(Hand|Foot)(Meta|ProxP|MidP|DistP)(\d)$/.exec(base), at = SPINE.indexOf(base), top = SPINE.indexOf('T1');
+    const digit = /^(Hand|Foot)(Meta|ProxP|MidP|DistP)(\d)$/.exec(base), home = P.stockHome(bone), spine = home && SkeletonFitJointTable.PARTS[home] && SkeletonFitJointTable.PARTS[home].spine;
     if (digit) {
       for (const part of DIGIT.slice(DIGIT.indexOf(digit[2]) + 1)) out.push(`${digit[1]}${part}${digit[3]}${side}`);
       if (base === 'FootMeta1') out.push(`FootSesaLat${side}`, `FootSesaMed${side}`);
-    } else if (at > top) out.push(...SPINE.slice(at + 1));
-    else if (at >= 0) {
-      out.push(...SPINE.slice(at + 1, top + 1), 'Sternum');
-      for (const name of [base, ...out]) if (/^T\d+$/.test(name)) out.push(`Rib${name.slice(1)}_L`, `Rib${name.slice(1)}_R`);
-    }
+    } else if (spine && spine.upper === bone) for (const mesh of body.meshes) if (mesh.name !== bone && P.stockHome(mesh.name) === home) out.push(mesh.name);
     return out.filter(name => boneFrame(body, name));
   }
   function add(body, spec) {
@@ -244,7 +240,7 @@ const SkeletonFitJointsEdit = (() => {
     const make = children => transact(body, () => {
       const joint = {
         id: freeId(body), name: String(spec.name || defaultName(root)).slice(0, 60), bone: spec.bone, local: [0, 1, 2].map(i => num(spec.local && spec.local[i])),
-        parent: null, twin: null, children, type, axis: [1, 0, 0], limits: normLimits(type, GENERIC[type]), value: [0, 0, 0]
+        parent: null, twin: null, children, type, axis: [1, 0, 0], limits: normLimits(type, GENERIC[type]), value: [0, 0, 0], ...(type === 'jaw' ? { track: J.TRACK.slice() } : {})
       };
       body.customJoints.push(joint);
       touch(body);
@@ -270,7 +266,7 @@ const SkeletonFitJointsEdit = (() => {
   }
 
   return {
-    setMirror, mirrorOn, setType, setAxis, setLimit, restoreDefaults, own, carried, pivotBone, pairId, autoParent, outward,
+    setMirror, mirrorOn, setType, setAxis, setLimit, setTrack, restoreDefaults, own, carried, pivotBone, pairId, autoParent, outward,
     add, remove, addBone, removeBone, clearBones, setParent, movePivot, attach, rename
   };
 })();

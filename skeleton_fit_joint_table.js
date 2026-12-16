@@ -3,10 +3,10 @@
 const SkeletonFitJointTable = (() => {
   const ball = (min, max) => ({ type: 'ball', axis: [1, 0, 0], limits: { min, max } });
   const hinge = (axis, min, max) => ({ type: 'hinge', axis, limits: { min: [min, 0, 0], max: [max, 0, 0] } });
+  const jaw = (min, max, track) => ({ type: 'jaw', axis: [1, 0, 0], limits: { min, max }, track });
   const PARTS = {
-    neck: { label: 'Neck', midline: true, anchor: 'T1', between: ['C7', 'T1'], bones: /^(Head|C[1-7])$/, meta: ball([-45, -60, -45], [45, 60, 45]) },
-    jaw: { label: 'Jaw', midline: true, up: 'neck', anchor: 'Head', between: ['Head', 'Jaw'], bones: /^Jaw$/, meta: hinge([1, 0, 0], 0, 35) },
-    girdle: { label: 'collarbone / girdle', anchor: 'Sternum', between: ['Sternum', 'Clavicula_'], bones: /^(Scapula|Clavicula)$/, meta: ball([-40, -15, -10], [10, 15, 45]) },
+    jaw: { label: 'Jaw', midline: true, up: 'c0c1', anchor: 'Head', between: ['Head', 'Jaw'], bones: /^Jaw$/, meta: jaw([0, -0.001, -0.01], [33, 0.011, 0.01], [0.015, 40, 15, 0.1065]) },
+    girdle: { label: 'collarbone / girdle', up: 't4t5', anchor: 'Sternum', between: ['Sternum', 'Clavicula_'], bones: /^(Scapula|Clavicula)$/, meta: ball([-40, -15, -10], [10, 15, 45]) },
     shoulder: { label: 'shoulder joint', up: 'girdle', anchor: 'Scapula_', between: ['Scapula_', 'Humerus_'], bones: /^Humerus$/, meta: ball([0, -130, -130], [180, 45, 90]) },
     elbow: { label: 'elbow', up: 'shoulder', anchor: 'Humerus_', between: ['Humerus_', 'Radius_'], bones: /^Ulna$/, meta: hinge([0, 0.5, 0.866], 0, 150) },
     forearm: { label: 'forearm turn', up: 'elbow', anchor: 'Ulna_', between: ['Ulna_', 'Radius_'], bones: /^Radius$/, meta: hinge([1, 0, 0], -80, 80) },
@@ -20,6 +20,25 @@ const SkeletonFitJointTable = (() => {
       digit: { kind: 'Hand', k: 1, ball: 'HandTrapezium', cup: 'HandMeta1', saddle: true }
     }
   };
+  const SPINE_BONES = ['Head', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'L1', 'L2', 'L3', 'L4', 'L5', 'Sacrum'];
+  const SPINE_ROWS = [
+    ['neck', 'Neck', [[3.5, 21, 2.4, 0.95], [8.1, 5.6, 38.5, 3.8], [5.6, 3.9, 3.1, 5.65, 0.59, 0.41], [8.8, 6.1, 4, 6.2, 0.6, 0.34], [11.4, 8, 5.3, 4.9, 0.31, 0.19], [10.1, 7, 4.6, 5, 0.46, 0.16], [7.3, 5, 2.3, 5.3, 0.21, 0.12], [2.4, 1.7, 1.6, 2.5, 0.21, 0.12]]],
+    ['chest', 'Chest', [[2.1, 1.8, 1.2, 1.4], [1.4, 1.2, 1.6, 1.3], [0.7, 0.5, 1.4, 1.4], [0.5, 0.4, 1.6, 0.9], [0.8, 0.7, 1.8, 0.8], [1.2, 0.9, 1.9, 1.1], [1, 0.9, 2.3, 1.7], [1.5, 1.2, 2.5, 1.3], [1.8, 1.5, 2.7, 1.6], [2, 1.6, 2.6, 1.8], [2.1, 1.7, 1.3, 2.3], [2.3, 1.9, 0.5, 2.2, 0, 0.25]].map(row => (row.length > 4 ? row : [...row, 0.2, 0]))],
+    ['back', 'Lower back', [[8, 5, 1, 5], [10, 3, 1, 5], [12, 1, 1.5, 5], [13, 2, 1.5, 3], [9, 5, 1, 1.5]].map(row => [...row, 0, 0.25])]
+  ];
+  const SPINE = [], REGIONS = {}, short = bone => (bone === 'Head' ? 'c0' : bone === 'Sacrum' ? 's1' : bone.toLowerCase()), spoken = bone => (bone === 'Head' ? 'skull' : bone === 'Sacrum' ? 'sacrum' : bone);
+  for (const [region, word, rows] of SPINE_ROWS) {
+    REGIONS[region] = { label: word, ids: [] };
+    for (const [bend, back, turn, tilt, below, behind] of rows) {
+      const upper = SPINE_BONES[SPINE.length], lower = SPINE_BONES[SPINE.length + 1], id = short(upper) + short(lower), rib = /^T\d+$/.test(upper) ? `|Rib${upper.slice(1)}` : '';
+      PARTS[id] = {
+        label: `${word} ${spoken(upper)}–${spoken(lower)}`, midline: true, anchor: lower, between: [lower, upper], bones: new RegExp(`^(${upper}${rib}${upper === 'T4' ? '|Sternum' : ''})$`),
+        meta: ball([-back, -turn, -tilt], [bend, turn, tilt]), spine: { region, upper, lower, ...(below === undefined ? {} : { centre: [below, behind] }) }
+      };
+      if (SPINE.length) PARTS[SPINE[SPINE.length - 1]].up = id;
+      SPINE.push(id); REGIONS[region].ids.push(id);
+    }
+  }
   const ARM = ['girdle', 'shoulder', 'elbow', 'forearm', 'wrist'], LEG = ['hip', 'knee', 'ankle', 'subtalar'], HAND = ['thumbCmc'], FOOT = [];
   const digit = (list, part, label, up, kind, k, from, to, meta) => {
     const ball = `${kind}${from}${k}`, cup = `${kind}${to}${k}`;
@@ -42,13 +61,14 @@ const SkeletonFitJointTable = (() => {
   }
 
   const on = (list, side) => list.map(part => part + side);
-  const MAIN = ['neck', 'jaw', ...on(ARM, 'L'), ...on(ARM, 'R'), ...on(LEG, 'L'), ...on(LEG, 'R')];
-  const GROUPS = [['Body joints', MAIN], ['Left hand', on(HAND, 'L')], ['Right hand', on(HAND, 'R')], ['Left foot', on(FOOT, 'L')], ['Right foot', on(FOOT, 'R')]];
+  const MAIN = ['jaw', ...on(ARM, 'L'), ...on(ARM, 'R'), ...on(LEG, 'L'), ...on(LEG, 'R')];
+  const GROUPS = [['Body joints', MAIN], ['Spine', SPINE], ['Left hand', on(HAND, 'L')], ['Right hand', on(HAND, 'R')], ['Left foot', on(FOOT, 'L')], ['Right foot', on(FOOT, 'R')]];
   const NAMES = GROUPS.flatMap(([, ids]) => ids);
   const partOf = id => (PARTS[id] ? id : id.slice(0, -1));
   const sideOf = id => (PARTS[id] ? '' : id.slice(-1));
   const path = part => (PARTS[part].up ? path(PARTS[part].up).concat([part]) : [part]);
-  const STANDARD_PATH = Object.fromEntries(NAMES.map(id => [id, path(partOf(id)).map(part => part + sideOf(id))]));
+  const named = (parts, side) => parts.map(part => (PARTS[part].midline ? part : part + side));
+  const STANDARD_PATH = Object.fromEntries(NAMES.map(id => [id, named(path(partOf(id)), sideOf(id))]));
   const JOINT_ANCHOR = Object.fromEntries(NAMES.map(id => { const bone = PARTS[partOf(id)].anchor; return [id, bone.endsWith('_') ? bone + sideOf(id) : bone]; }));
   const chains = new Map();
   function chainOf(name) {
@@ -57,16 +77,17 @@ const SkeletonFitJointTable = (() => {
     const sided = /_([LR])$/.exec(name), base = sided ? name.slice(0, -2) : name;
     let best = null, depth = 0;
     for (const [part, spec] of Object.entries(PARTS)) {
-      if (Boolean(spec.midline) === Boolean(sided) || !spec.bones.test(base)) continue;
+      if ((!spec.midline && !sided) || !spec.bones.test(base)) continue;
       const length = path(part).length;
       if (length > depth) { best = part; depth = length; }
     }
-    chain = Object.freeze(best ? path(best).map(part => (sided ? part + sided[1] : part)) : []);
+    chain = Object.freeze(best ? named(path(best), sided ? sided[1] : '') : []);
     chains.set(name, chain);
     return chain;
   }
 
-  return { PARTS, NAMES, MAIN, GROUPS, STANDARD_PATH, JOINT_ANCHOR, partOf, sideOf, chainOf };
+  const regionOf = id => (PARTS[id] && PARTS[id].spine ? { key: PARTS[id].spine.region, ...REGIONS[PARTS[id].spine.region] } : null);
+  return { PARTS, NAMES, MAIN, GROUPS, SPINE, REGIONS, STANDARD_PATH, JOINT_ANCHOR, partOf, sideOf, chainOf, regionOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitJointTable;

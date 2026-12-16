@@ -88,7 +88,7 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || scene.version !== 3 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || scene.version !== 4 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
     const templates = {};
     if (scene.templates !== undefined) {

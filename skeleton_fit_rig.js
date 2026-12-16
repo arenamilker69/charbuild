@@ -87,13 +87,13 @@ const SkeletonFitRig = (() => {
       : (byName.get(what.endsWith('_') ? what + side : what) || { vertices: [] }).vertices);
     body.partBounds = partBounds;
     const balls = SkeletonFitBalls.forBody(body), pivots = {};
-    for (const id of JOINT_NAMES) {
+    for (const id of JOINT_NAMES.slice().sort((x, y) => T.STANDARD_PATH[x].length - T.STANDARD_PATH[y].length)) {
       const side = T.sideOf(id), spec = T.PARTS[T.partOf(id)];
       if (balls[id]) { pivots[id] = balls[id].point.slice(); continue; }
       const [a, b] = spec.between.map(what => vertices(what, side));
       if (a.length && b.length) { const p = closestSurfaceMidpoint(a, b); pivots[id] = spec.midline ? [0, p[1], p[2]] : p; }
       else if (spec.up && (spec.digit || spec.midline)) pivots[id] = pivots[T.STANDARD_PATH[id].slice(-2)[0]].slice();
-      else throw new Error(side ? `Missing source bones needed to rig side ${side}.` : 'Missing source bones needed to rig the neck.');
+      else throw new Error(side ? `Missing source bones needed to rig side ${side}.` : 'Missing source bones needed to rig the spine.');
     }
     body.pivots = pivots;
     body.stockPivots = { ...body.pivots };
@@ -209,6 +209,7 @@ const SkeletonFitRig = (() => {
   function targetLocalPoint(body, target) {
     switch (target) {
       case 'head': return posedBonePoint(body.partBounds.get('Head').center, body, 'Head');
+      case 'neck': return P.jointPoint(body, 'c7t1');
       case 'chest': return P.posePoint(body, 'Sternum', boneCenter(body, name => /^T\d+$|^Rib|^Sternum$/.test(name)));
       case 'pelvis': return P.posePoint(body, 'Sacrum', boneCenter(body, name => /^Pelvis_|^Sacrum$/.test(name)));
       case 'handL': return posedBonePoint(body.partBounds.get('HandDistP3_L').center, body, 'HandDistP3_L');
