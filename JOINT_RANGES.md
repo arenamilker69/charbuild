@@ -54,8 +54,10 @@ commit `1d619fe`.
 | Ankle | toes up / toes down | 20 / 50 [1][3][4], measured 13 to 14 / 55 to 62 [5] | 100 / 60 | 20 / 50 |
 | Foot tilt | sole inward / outward | 35 / 15 [4] | no joint | 35 / 15, a joint of its own |
 | Big toe base | lift / curl | 70 / 45 [9][10] | no joint | 70 / 45 |
+| | toward / away from the second toe | 10 to 20 / about 10 [38][39] | no joint | 20 / 10 |
 | Big toe end joint | curl / straighten | 90 / 0 [9][10] | no joint | 90 / 0 |
 | Other toes, base | lift / curl | 40 / 40 [9][10] | no joint | 40 / 40 |
+| | sideways | less than the bend [40]; no measured value found | no joint | 10 each way |
 | Other toes, middle joint | curl / straighten | 35 / 0 [9][10] | no joint | 35 / 0 |
 | Other toes, end joint | curl / stretch back | 60 / 30 [9][10] | no joint | 60 / 30 |
 
@@ -85,6 +87,14 @@ commit `1d619fe`.
    hand), which covers about 60° away from the palm and 60° in the palm plane.
 6. **Fingers and toes** have joints of their own, with their points in the
    knuckles and their hinge lines across the finger or toe, measured per body.
+   The base joint of every toe is a ball joint like a finger knuckle. It bends
+   and moves sideways and does not twist: the joint in the head of the first
+   metatarsal lets the big toe turn up and down and sideways, and keeps it from
+   rolling about its own length [38]. In walking the big toe moves 10 to 20°
+   toward the second toe [38], and people who spread their toes on purpose
+   move it about 10° the other way [39]. For the other toes the sideways
+   movement is only described as smaller than the bend [40]; the 10° each way
+   is an estimate.
 7. **Poses.** The stock poses broke the corrected limits (an ankle bent up by
    95°, knees bent backward by 32°, arms crossed through the neck), so they
    were set up again inside the limits.
@@ -249,7 +259,10 @@ positive direction is the one that makes the largest axis number positive, so
 the same movement can be negative on one side and positive on the other. Left
 joints: elbow 0 to 150, forearm −80 to 80 (+ is palm down), knee 0 to 135,
 ankle −20 to 50 (+ is toes down), foot tilt −35 to 15 (+ lifts the outer edge),
-finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling.
+finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling. The
+base joint of a toe has three rows like every ball joint: X is the bend (+ is
+curling), Y is sideways (+ moves the toe toward the body's left, so on the left
+foot toward the little toe) and Z, the twist, is locked at 0.
 
 The jaw has three rows: Open 0 to 33 (+ opens the mouth), Forward −1 to 11 mm
 (+ is forward) and Side −10 to 10 mm (+ is toward the body's left). A spine
@@ -298,3 +311,6 @@ factor.
 35. [Panjabi et al. 1984: centres of rotation of the chest joints](https://pubmed.ncbi.nlm.nih.gov/6491788/)
 36. [Journal of Turkish Spinal Surgery 2023: neck and lower-back ranges of 300 healthy adults aged 18 to 29](https://www.jtss.org/articles/normative-values-for-cervical-and-lumbar-range-of-motion-in-healthy-young-adults/doi/jtss.galenos.2023.33042)
 37. [TheOTBench: AAOS values for the neck and the trunk](https://theotbench.com/rom/spine)
+38. [Glasoe, Pena and Phadke 2014: angles of the big toe base joint in three stance positions, 31 women](https://onlinelibrary.wiley.com/doi/10.1186/1757-1146-7-29)
+39. [Kim, Kwon, Kim and Jung 2013: big toe angle in the toe-spread-out exercise, 18 people](https://pubmed.ncbi.nlm.nih.gov/23640317/)
+40. [WikiMSK: Metatarsophalangeal joints](https://wikimsk.org/wiki/Metatarsophalangeal_Joints)

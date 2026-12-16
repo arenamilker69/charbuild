@@ -253,7 +253,7 @@ async function loadScene(raw) {
   bodies.forEach(disposeBody);
   bodies = next.bodies;
   selectedId = next.selectedId;
-  if (next.flesh) fleshSession.setStores(next.flesh);
+  if (next.flesh && SkeletonFitFlesh.SEXES.some(sex => next.flesh[sex].points.length)) fleshSession.setStores(next.flesh);
   templateUI.syncTemplateControls(); renderBodyList(); syncSelectedControls(); updateTargets(); updateFitSummary();
   fleshUI.sync(); bodies.forEach(body => fleshSession.syncBody(body)); draw();
 }

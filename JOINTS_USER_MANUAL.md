@@ -15,7 +15,9 @@ Every body has 102 built-in joints:
 - on each side the collarbone / girdle, shoulder, elbow, forearm turn, wrist,
   hip, knee, ankle and foot tilt;
 - three joints for the thumb and for every finger, two for the big toe and
-  three for every other toe.
+  three for every other toe. The knuckle of a finger and the base joint of a
+  toe are ball joints that bend and move sideways; the joints further out are
+  hinges.
 
 The list groups them into body joints, spine, hands and feet. Pick one there or
 click its marker in the view; the markers of spine, finger and toe joints are

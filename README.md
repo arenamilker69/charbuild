@@ -36,7 +36,9 @@ together: opening one closes the other. This is the short version;
 - **102 built-in joints** per body: the jaw, 25 spine joints from the skull
   down to the sacrum, and on each side the collarbone / girdle, shoulder,
   elbow, forearm turn, wrist, hip, knee, ankle, foot tilt and every finger and
-  toe joint. Pick one in the list or click its marker in the view.
+  toe joint. Pick one in the list or click its marker in the view. The base
+  joint of a toe is a ball joint like a finger knuckle: it bends and moves
+  sideways.
 - **Limits follow biology.** Types, axes and limits come from published ranges
   of motion; `JOINT_RANGES.md` lists every joint with its sources. Joint
   points and hinge lines are measured from the bone meshes of each body.
@@ -74,6 +76,20 @@ to run them.
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
+The page starts with **standard flesh on the feet**: skin around both feet and
+ankles of the male and of the female body, shaped after two statue scans (Ares
+Borghese for the male, Venus Cesarini with Dolphin for the female). It is
+ordinary flesh, about 225 points per sex on the shin, heel, midfoot, metatarsal
+and toe bones with 6 to 20 points on each of them, so you can move, delete and
+extend it like your own. It is read from `standard_flesh.json`, which has the
+format of **Save flesh JSON**: to make your own flesh the standard, save it and
+put the file there under that name. `tools/foot_flesh` holds the scripts that
+built it.
+
+A body stands on its flesh: the floor is under the lowest flesh point, or under
+the lowest bone where there is no flesh. Skin is shaded smoothly; an edge where
+two faces meet at more than 60° stays sharp.
+
 A bone and its mirror are **one flesh bone**: the editor shows `Humerus`, never
 `Humerus_L` / `Humerus_R`, and placing a point on either side of the body puts it
 on that one bone. Everything you draw is mirrored automatically.
@@ -100,8 +116,8 @@ bone surface, and **Onto symmetry axis** moves it onto the plane that cuts the b
 in half — useful for the head and the spine.
 
 **Save flesh JSON** downloads the flesh points for both sexes; **Load flesh JSON**
-reads such a file back and replaces the current flesh. Nothing is saved or loaded
-behind your back.
+reads such a file back and replaces the current flesh. Apart from the standard
+flesh at the start, nothing is saved or loaded behind your back.
 
 The point list is grouped by bone: each bone is a collapsible section, so points
 stay together instead of one flat scroll. Click a point in the 3D view — on
@@ -115,7 +131,9 @@ Select two or more points and press
 four make a quad — triangulation is automatic wherever a closed loop forms.
 Points on **different bones** connect too: that link stretches and flexes as
 the joints move, so it behaves like skin over a joint. Membranes are filled
-with a skin colour, links draw as dark red lines, points as dots.
+with a skin colour, links draw as dark red lines, points as dots. Lines and
+dots are drawn only while the popup is open; the closed popup shows the skin
+alone.
 
 Flesh is **mirrored and there is no mirror switch**. There is no separate left
 and right point: each point is one entity that owns its reflection, so a point on
@@ -127,7 +145,9 @@ Z forward).
 top of the popup switch which one you are looking at, and points always go to
 the sex of the body you clicked. **Nothing is saved automatically.** Flesh stays
 in the page for the session and is only written out when you press **Download
-scene JSON**; **Open scene JSON** brings it back. A reload starts empty.
+scene JSON**; **Open scene JSON** brings it back. A scene without flesh points
+leaves the flesh on the page as it is. A reload starts again with the standard
+flesh, and **Clear flesh** removes it for the session.
 
 Click a bone mesh in the 3D view to select it (the nearest visible triangle
 wins). Shift-click adds or removes a bone. Use **Select / box** above the viewer

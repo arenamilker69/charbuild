@@ -162,7 +162,8 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    again.
 
 **Nothing is saved automatically.** Flesh lives in the page for the session only,
-and a reload starts empty. **Save flesh JSON** in the panel writes the flesh for
+and a reload starts again with the standard flesh of the feet (`standard_flesh.json`,
+see the README). **Save flesh JSON** in the panel writes the flesh for
 both sexes to a file, and **Load flesh JSON** reads one back. **Save scene** also
 carries a `flesh` block, so one file can hold skeleton + statue + flesh.
 
