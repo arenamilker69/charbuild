@@ -1,0 +1,23 @@
+{
+  "shapes": [
+    ["Cal", 16, 20], ["Tal", 14, 12], ["Nav", 12, 18], ["Cub", 12, 18],
+    ["MedCun", 8, 18], ["InterCun", 8, 15], ["LatCun", 8, 15],
+    ["FootMeta1", 10, 25], ["FootMeta2", 8, 25], ["FootMeta3", 8, 25], ["FootMeta4", 8, 25], ["FootMeta5", 8, 25],
+    ["FootProxP1", 8, 30], ["FootProxP2", 8, 30], ["FootProxP3", 8, 30], ["FootProxP4", 8, 30], ["FootProxP5", 8, 30],
+    ["FootMidP2", 8, 55], ["FootMidP3", 8, 55], ["FootMidP4", 8, 55], ["FootMidP5", 8, 55],
+    ["FootDistP1", 8, 33], ["FootDistP2", 8, 75], ["FootDistP3", 8, 75], ["FootDistP4", 8, 75], ["FootDistP5", 8, 75],
+    ["FootSesaLat", 8, 25], ["FootSesaMed", 8, 25]
+  ],
+  "spread": 0.5,
+  "links": [
+    ["FootMeta1", "FootProxP1"], ["FootProxP1", "FootDistP1"],
+    ["FootMeta2", "FootProxP2"], ["FootProxP2", "FootMidP2"], ["FootMidP2", "FootDistP2"],
+    ["FootMeta3", "FootProxP3"], ["FootProxP3", "FootMidP3"], ["FootMidP3", "FootDistP3"],
+    ["FootMeta4", "FootProxP4"], ["FootProxP4", "FootMidP4"], ["FootMidP4", "FootDistP4"],
+    ["FootMeta5", "FootProxP5"], ["FootProxP5", "FootMidP5"], ["FootMidP5", "FootDistP5"],
+    ["FootMeta1", "FootMeta2"], ["FootMeta2", "FootMeta3"], ["FootMeta3", "FootMeta4"], ["FootMeta4", "FootMeta5"],
+    ["Cal", "FootMeta1"], ["Cal", "FootMeta2"], ["Cal", "FootMeta3"], ["Cal", "FootMeta4"], ["Cal", "FootMeta5"],
+    ["FootSesaLat", "FootMeta1"], ["FootSesaMed", "FootMeta1"],
+    ["Tal", "Cal"], ["Tal", "Nav"]
+  ]
+}

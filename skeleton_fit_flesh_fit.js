@@ -2,7 +2,7 @@
 const SkeletonFitFleshFit = (() => {
   const G = (typeof module !== 'undefined' && module.exports)
     ? require('./skeleton_fit_flesh_fit_geom.js')
-    : (globalThis.SkeletonFitFleshGeom || {});
+    : (typeof SkeletonFitFleshGeom !== 'undefined' ? SkeletonFitFleshGeom : {});
   const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, evenSeedPoints, buildSeedPoints, buildNearestIndex } = G;
 
   function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo, bounds) {
@@ -450,7 +450,8 @@ const SkeletonFitFleshFit = (() => {
     return finalizeBest(best,midline,paddingPct,ctx.proximityLimit);
   }
 
-  const api = { fitHex, fitHexParallel, HEX_SEAM, normalizePointCount };
+  const W = (typeof module !== 'undefined' && module.exports) ? require('./skeleton_fit_flesh_wrap.js') : SkeletonFitFleshWrap;
+  const api = { fitHex: W.sync(fitHex), fitHexParallel: W.later(fitHexParallel), HEX_SEAM, normalizePointCount };
 
   if (typeof require !== 'undefined') {
     try {

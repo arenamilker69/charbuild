@@ -73,15 +73,20 @@ the flesh popup.
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
-The page starts with **standard flesh on the feet**: skin around both feet and
-ankles of the male and of the female body, shaped after two statue scans (Ares
-Borghese for the male, Venus Cesarini with Dolphin for the female). It is
-ordinary flesh, about 220 points per sex on the shin, heel, midfoot, metatarsal
-and toe bones with 6 to 20 points on each of them, so you can move, delete and
-extend it like your own. It is read from `standard_flesh.json`, which has the
-format of **Save flesh JSON**: to make your own flesh the standard, save it and
-put the file there under that name. `tools/foot_flesh` holds the scripts that
-built it.
+The page starts with **standard flesh on the feet** of the male and of the
+female body. Every foot bone has its own **Auto-shape** around it: heel bone 16
+points, ankle bone 14, navicular and cuboid 12, first metatarsal 10, every other
+bone 8 (cuneiforms, metatarsals, toe bones, the two sesamoids). That is 28
+shapes and 248 points per sex. The shapes are joined by links added
+afterwards: a band across every toe joint, one between neighbouring
+metatarsals, five from the heel to the metatarsals (the sole), two from the
+ankle bone to the heel and the navicular, two from the sesamoids to the first
+metatarsal. The shin bones have no flesh. It is ordinary flesh, so you can
+move, delete and extend it like your own. It is read from
+`standard_flesh.json`, which has the format of **Save flesh JSON**: to make
+your own flesh the standard, save it and put the file there under that name.
+`tools/foot_flesh` holds the list of shapes and links and the script that adds
+the links.
 
 A body stands on its flesh: the floor is under the lowest flesh point, or under
 the lowest bone where there is no flesh. While the Joints popup is open the
@@ -98,7 +103,7 @@ to make it the active bone (clicking selects, it does not add), then press
 point at the **middle of the bone** — `0 0 0` — whatever you clicked. With no point selected, a new point always
 goes on the bone the view currently has selected. With a point selected, a new point starts
 exactly on that selected point.
-**Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It places N points around the bone and shrinks the convex hull point-by-point to a tight fit that still contains the bone, then expands it by the chosen %. More points can fit complex bones more tightly. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
+**Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It lays flat faces against the bone, starting from a box that is squared up with the body, and turns them until the corners sit as close to the bone as they can while the shape still contains the whole bone; then it expands the shape by the chosen %. This takes about a second for most bones. With fewer than 8 points the older point-by-point search runs as well and the closer of the two results is kept. More points fit a bone more tightly: a long bone is wrapped well by 8, a compact one (heel, wrist and ankle bones, vertebrae) wants 12 or more. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
 The **Opacity** slider above the point list fades the flesh from solid to
 invisible so you can see the bones underneath; **Show point handles** hides only
 the bulky markers, leaving surfaces and connections visible. Drag in the view
