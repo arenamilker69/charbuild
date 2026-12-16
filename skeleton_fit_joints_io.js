@@ -4,16 +4,17 @@ const SkeletonFitJointsIO = (() => {
   const P = SkeletonFitPose, J = SkeletonFitJoints;
   const { JOINT_NAMES } = P;
   const { TYPES, GENERIC, TRACK, DEFAULT_META, MAX_CUSTOM, ensure, touch, cloneMeta, cloneLimits, normLimits, normTrack, clampValue, value, setValue, tidy } = J;
-  const STANDARD = new Set(JOINT_NAMES), APP = 'skeleton-studio-joints';
+  const STANDARD = new Set(JOINT_NAMES), APP = 'skeleton-studio-joints', SIZED = Boolean(DEFAULT_META.jaw && DEFAULT_META.jaw.track);
   const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   function serialize(body, withValues = true) {
     ensure(body);
     const entry = (m, v) => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(m.type === 'jaw' ? { track: m.track.slice() } : {}), ...(withValues ? { value: v.slice() } : {}) });
     const wired = m => ({ ...(m.pivot ? { pivot: { bone: m.pivot.bone, local: m.pivot.local.slice() } } : {}), ...(m.parent ? { parent: m.parent } : {}) });
+    const mark = (m, d) => (J.sameMeta(m, d) ? { stock: true } : J.turns(m.type) && J.turns(d.type) && J.sameAxis(m.axis, d.axis) ? { ownAxis: true } : {});
     return {
-      app: APP, version: 3, sex: body.sex,
-      standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]), ...(J.sameMeta(body.jointMeta[id], J.defaultMeta(body, id)) ? { stock: true } : {}) }])),
+      app: APP, version: 3, sex: body.sex, ...(SIZED ? { jawWidth: (body.stockBalls && body.stockBalls.jaw && body.stockBalls.jaw.width) || DEFAULT_META.jaw.track[3] } : {}),
+      standard: Object.fromEntries(JOINT_NAMES.map(id => [id, { ...entry(body.jointMeta[id], value(body, id)), ...wired(body.jointMeta[id]), ...mark(body.jointMeta[id], J.defaultMeta(body, id)) }])),
       bones: { ...body.boneHome },
       custom: body.customJoints.map(j => ({ id: j.id, name: j.name, bone: j.bone, local: j.local.slice(), parent: j.parent, twin: j.twin || null, children: j.children.slice(), ...entry(j, j.value) }))
     };
@@ -35,13 +36,14 @@ const SkeletonFitJointsIO = (() => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Skeleton Studio joints file.');
     if (raw.app !== APP) throw new Error(Array.isArray(raw.bodies) ? 'This is a scene file. Use Open scene JSON for it.' : 'This is not a Skeleton Studio joints file.');
     if (raw.version !== 3) throw new Error('Unsupported joints file version.');
+    if (raw.jawWidth !== undefined && !(typeof raw.jawWidth === 'number' && raw.jawWidth >= 0.02 && raw.jawWidth <= 0.5)) throw new Error('Joints file: "jawWidth" is not a valid length.');
     const have = new Set(boneNames), standard = {};
     const given = raw.standard === undefined ? {} : raw.standard;
     if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Error('Joints file: "standard" is not an object.');
     for (const id of JOINT_NAMES) {
       const g = given[id];
       standard[id] = g === undefined ? { ...cloneMeta(DEFAULT_META[id]), value: [0, 0, 0], stock: true } : readMeta(g, DEFAULT_META[id], id);
-      if (g !== undefined && g.stock === true) standard[id].stock = true;
+      if (g !== undefined) for (const key of ['stock', 'ownAxis']) if (g[key] === true) standard[id][key] = true;
       if (!g || g.pivot === undefined || g.pivot === null) continue;
       if (typeof g.pivot !== 'object' || typeof g.pivot.bone !== 'string' || !triple(g.pivot.local)) throw new Error(`Joints file: ${id} has no valid position.`);
       if (have.has(g.pivot.bone)) standard[id].pivot = { bone: g.pivot.bone, local: g.pivot.local.map(n => clampNum(n, -50, 50)) };
@@ -81,13 +83,16 @@ const SkeletonFitJointsIO = (() => {
       if (to === 'body' || (typeof to === 'string' && to !== id && (STANDARD.has(to) || ids.has(to)))) standard[id].parent = to;
     }
     if (P.hasCycle({ meshes: boneNames.map(name => ({ name })), customJoints: custom, jointMeta: standard, boneHome: bones, jointsWired: true })) throw new Error('Joints file: the joints carry each other in a loop.');
-    return { standard, custom, skipped, bones };
+    return { standard, custom, skipped, bones, jawWidth: raw.jawWidth };
   }
   function apply(body, data, values = 'all') {
     ensure(body);
-    const held = values === 'none' ? { slide: body.jointSlide, meta: body.jointMeta } : null;
+    const held = values === 'none' ? { slide: body.jointSlide, meta: body.jointMeta } : null, now = SIZED ? J.defaultMeta(body, 'jaw') : null;
+    const was = SIZED && data.jawWidth ? J.defaultMeta({ stockBalls: { jaw: { axis: [1, 0, 0], width: data.jawWidth } } }, 'jaw') : now, k = SIZED ? now.track[3] / was.track[3] : 1, ways = {};
     body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => {
       const from = data.standard[id], m = from.stock ? J.defaultMeta(body, id) : cloneMeta(from);
+      if (from.ownAxis && !from.stock && J.turns(m.type) && J.turns(DEFAULT_META[id].type)) ways[id] = J.aligned(m, J.defaultMeta(body, id));
+      if (id === 'jaw' && k !== 1 && !from.stock && m.type === 'jaw') J.sized(m, was, now);
       if (from.pivot) m.pivot = { bone: from.pivot.bone, local: from.pivot.local.slice() };
       if (from.parent) m.parent = from.parent;
       return [id, m];
@@ -98,7 +103,8 @@ const SkeletonFitJointsIO = (() => {
     touch(body);
     for (const id of JOINT_NAMES) {
       const m = body.jointMeta[id], own = held && held.meta[id].type === m.type ? held.slide[id] : undefined;
-      const v = !held ? data.standard[id].value : own === undefined ? null : m.type === 'jaw' ? [0, own[0], own[1]] : [own, 0, 0];
+      const raw = data.standard[id].value, grown = id === 'jaw' && m.type === 'jaw' ? [raw[0], raw[1] * k, raw[2] * k] : ways[id] < 0 ? [-raw[0], raw[1], raw[2]] : raw;
+      const v = !held ? grown : own === undefined ? null : m.type === 'jaw' ? [0, own[0], own[1]] : [own, 0, 0];
       if (values === 'all') setValue(body, id, v);
       else if (v && m.type === 'slider') { const slide = clampValue(m, v)[0]; if (slide) body.jointSlide[id] = slide; }
       else if (v && m.type === 'jaw') { const slide = clampValue(m, [J.value(body, id)[0], v[1], v[2]]).slice(1); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }

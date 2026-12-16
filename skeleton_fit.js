@@ -446,7 +446,7 @@ async function changeHeight(value) {
   $('bodyHeight').value = height.toFixed(2); $('bodyHeightRange').value = height;
   $('activeBodyLabel').textContent = `${body.sex} · ${height.toFixed(2)} m`;
   refreshBodyGeometry(body);
-  renderBodyList(); updateTargets(); updateFitSummary(); draw();
+  renderBodyList(); jointsUI.sync(); updateTargets(); updateFitSummary(); draw();
 }
 async function start() {
   bindUI();

@@ -362,7 +362,7 @@ const SkeletonFitJointsUI = (() => {
     }
     function pullIn() {
       const b = getBody();
-      if (b) change(b, () => J.enforce(b), 'Every joint is back inside its limits.');
+      if (b) edit(b, () => J.enforce(b), 'Every joint is back inside its limits.');
     }
     function saveFile() {
       const b = getBody();

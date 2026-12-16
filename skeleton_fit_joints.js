@@ -22,6 +22,7 @@ const SkeletonFitJoints = (() => {
   const cloneLimits = l => ({ min: l.min.slice(), max: l.max.slice() });
   const cloneMeta = m => ({ type: m.type, axis: m.axis.slice(), limits: cloneLimits(m.limits), ...(m.track ? { track: m.track.slice() } : {}) });
   const counterpartId = id => (STANDARD.has(id) && /[LR]$/.test(id) ? id.slice(0, -1) + (id.endsWith('L') ? 'R' : 'L') : null);
+  const normTrack = track => TRACK.map((usual, i) => tidy(clampNum(num(track && track[i], usual), TRACK_SPAN[i][0], TRACK_SPAN[i][1])));
 
   function canonical(axis, limits) {
     const a = P.unit(axis), big = [0, 1, 2].reduce((best, i) => (Math.abs(a[i]) > Math.abs(a[best]) + 1e-9 ? i : best), 0);
@@ -35,6 +36,20 @@ const SkeletonFitJoints = (() => {
     const axis = turns(m.type) ? [m.axis[0], -m.axis[1], -m.axis[2]] : [-m.axis[0], m.axis[1], m.axis[2]];
     if (m.type === 'jaw') return { type: 'jaw', axis: axis.map(tidy), limits: { min: [l.min[0], l.min[1], tidy(-l.max[2])], max: [l.max[0], l.max[1], tidy(-l.min[2])] }, track: m.track.slice() };
     return { type: m.type, ...canonical(axis, cloneLimits(l)) };
+  }
+  const sameAxis = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < 1e-9);
+  function aligned(m, usual) {
+    const way = m.type === 'hinge' && m.axis[0] * usual.axis[0] + m.axis[1] * usual.axis[1] + m.axis[2] * usual.axis[2] < 0 ? -1 : 1;
+    m.axis = usual.axis.slice();
+    if (way < 0) m.limits = { min: [tidy(-m.limits.max[0]), 0, 0], max: [tidy(-m.limits.min[0]), 0, 0] };
+    return way;
+  }
+  function sized(m, was, now) {
+    const k = now.track[3] / was.track[3], grow = (n, a, b) => n * (a ? b / a : k);
+    m.track = normTrack([grow(m.track[0], was.track[0], now.track[0]), m.track[1], m.track[2], grow(m.track[3], was.track[3], now.track[3])]);
+    for (const side of ['min', 'max']) for (const i of [1, 2]) m.limits[side][i] = grow(m.limits[side][i], was.limits[side][i], now.limits[side][i]);
+    m.limits = normLimits('jaw', m.limits);
+    return k;
   }
   function stock(part, found) {
     const m = T.PARTS[part].meta, fine = n => Math.round(n * 1e4) / 1e4, axis = (found && found.axis) || m.axis;
@@ -81,7 +96,6 @@ const SkeletonFitJoints = (() => {
     }
     return out;
   }
-  const normTrack = track => TRACK.map((usual, i) => tidy(clampNum(num(track && track[i], usual), TRACK_SPAN[i][0], TRACK_SPAN[i][1])));
   const openSlide = (m, open) => (m.limits.max[0] > 0 ? m.track[0] * clampNum(open / m.limits.max[0], 0, 1) : 0);
   function reach(m, v) {
     const out = cloneLimits(m.limits);
@@ -247,7 +261,14 @@ const SkeletonFitJoints = (() => {
     const seen = body.jointStock || (body.jointStock = {});
     for (const id of JOINT_NAMES) {
       const now = defaultMeta(body, id), was = seen[id], m = body.jointMeta[id];
-      if (was && turns(now.type) && sameMeta(m, was) && !sameMeta(now, was)) { const v = value(body, id); Object.assign(m, cloneMeta(now)); setValue(body, id, v); }
+      if (was && turns(now.type) && !sameMeta(now, was)) {
+        const same = sameMeta(m, was), k = was.track && now.track ? now.track[3] / was.track[3] : 1, v = value(body, id), fits = conforms(body, id);
+        const own = !same && turns(m.type) && sameAxis(m.axis, was.axis) && !sameAxis(now.axis, was.axis), grown = !same && m.type === 'jaw' && k !== 1;
+        if (same) Object.assign(m, cloneMeta(now));
+        const way = own ? aligned(m, now) : 1;
+        if (grown) sized(m, was, now);
+        if (fits && (same || own || grown)) setValue(body, id, m.type === 'jaw' ? [v[0], v[1] * k, v[2] * k] : [v[0] * way, v[1], v[2]]);
+      }
       seen[id] = now;
     }
     body.jointStockOf = body.stockBalls;
@@ -304,7 +325,7 @@ const SkeletonFitJoints = (() => {
   return {
     TYPES, DOF, HARD, GENERIC, TRACK, DEFAULT_META, LABELS, MAX_CUSTOM, defaultMeta, sameMeta, turns,
     ensure, custom, isStandard, exists, meta, label, touch, counterpartId, mirrorMeta, cloneMeta, cloneLimits, normLimits, normTrack, clampValue, reach, jawOp,
-    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit, setTrack, jawWays,
+    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit, setTrack, jawWays, sized, aligned, sameAxis,
     boneFrame, restPivot, localFromRest, locate, parentOf, sync, prune, num, tidy
   };
 })();
