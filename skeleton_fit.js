@@ -46,7 +46,7 @@ const draw = () => {
   const body = selectedBody(), id = body ? jointsUI.activeJointId() : null;
   renderer.uploadOverlay(selectedId, id && joints.exists(body, id) ? SkeletonFitJointsView.rangeOverlay(body, id, jointsUI.focusAxis()) : null);
   renderer.draw(bodies, statues.get(), selectedId, statues.selectedId(), jointsUI.showMarkers(), camera,
-    fleshUI.isOpen() ? fleshUI.opacity() : 1, fleshUI.isOpen() && fleshUI.showPoints(), fleshUI.isOpen());
+    fleshUI.isOpen() ? fleshUI.opacity() : jointsUI.isOpen() ? 0.35 : 1, fleshUI.isOpen() && fleshUI.showPoints(), fleshUI.isOpen());
   statues.drawGizmo(camera, canvas);
   setPressed('fleshToggle', fleshUI.isOpen());
   setPressed('jointsToggle', jointsUI.isOpen());

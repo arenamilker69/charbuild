@@ -1,10 +1,9 @@
 const fs = require('fs'), path = require('path');
-const H = require(path.join(__dirname, '..', '..', 'tests', 'node', 'harness'));
-const FILES = ['skeleton_fit_geometry.js', 'skeleton_fit_bones.js', 'skeleton_fit_templates.js', 'skeleton_fit_camera.js', 'skeleton_fit_pose.js', 'skeleton_fit_balls.js', 'skeleton_fit_rig.js', 'skeleton_fit_joints.js', 'skeleton_fit_joints_edit.js', 'skeleton_fit_joints_io.js'];
+const H = require('./load');
 const SPEC = { male: { height: 1.722, sole: -0.004 }, female: { height: 1.594, sole: -0.0085 } };
 const PAD = [0.007, 0.0055, 0.0055, 0.0055, 0.0055];
 const inDir = H.ROOT, outDir = process.argv[2] === '--check' ? null : (process.argv[2] || H.ROOT);
-const ctx = H.makeContext(FILES);
+const ctx = H.makeContext();
 const T = H.get(ctx, 'SkeletonFitTemplates'), B = H.get(ctx, 'SkeletonFitBones'), J = H.get(ctx, 'SkeletonFitJoints');
 const GAP = 0.004, SLICE = 0.0015;
 const turn = (p, pivot, yaw, pitch) => {

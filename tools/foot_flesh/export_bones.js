@@ -1,9 +1,8 @@
 const path = require('path'), fs = require('fs');
-const H = require(path.join(__dirname, '..', '..', 'tests', 'node', 'harness'));
+const H = require('./load');
 const WORK = process.env.FOOT_WORK || path.join(__dirname, 'work');
 fs.mkdirSync(WORK, { recursive: true });
-const FILES = ['skeleton_fit_geometry.js', 'skeleton_fit_bones.js', 'skeleton_fit_templates.js', 'skeleton_fit_camera.js', 'skeleton_fit_pose.js', 'skeleton_fit_balls.js', 'skeleton_fit_rig.js', 'skeleton_fit_joints.js', 'skeleton_fit_joints_edit.js', 'skeleton_fit_joints_io.js'];
-const ctx = H.makeContext(FILES);
+const ctx = H.makeContext();
 const J = H.get(ctx, 'SkeletonFitJoints'), P = H.get(ctx, 'SkeletonFitPose');
 for (const [sex, height] of [['male', 1.722], ['female', 1.594]]) {
   const src = H.loadSource(ctx, sex);

@@ -61,10 +61,11 @@ A toe that is within 1 mm of its height and has its 4 mm is left alone.
    half rings around the heel, five rings from the instep to the ball. A ring
    point is never closer to a bone than 3 to 5 mm, and a ring gets an extra
    point wherever the outline bulges more than 2 mm out of the straight line
-   between two points.
-4. `skin_toes.py` adds the ring at the webs and three rings and a tip for
-   every toe, between straight lines that divide the room between the toe
-   bones.
+   between two points. Across the back of the foot the outline is stretched
+   flat over the gaps between the metatarsals.
+4. `skin_toes.py` adds the ring at the webs and, for every toe, two rings and
+   a tip of four points, between straight lines that divide the room between
+   the toe bones.
 5. `skin_cover.py` pushes points outward until no bone point is closer to the
    skin than 2.5 to 4 mm (1.5 mm on the toes).
 6. `skin_foot.py` gives every point a bone: the rings on the shin to tibia and
@@ -76,4 +77,4 @@ A toe that is within 1 mm of its height and has its 4 mm is left alone.
    stores flesh, and the links along the triangle edges.
 
 `skin_view.py` and `render.py` draw the pictures; `skin_core.py`, `surf.py` and
-`raycast.py` hold the geometry.
+`raycast.py` hold the geometry; `load.js` loads the app's modules into Node.

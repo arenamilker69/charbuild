@@ -43,7 +43,7 @@ class Foot:
         p[1] = self.sole + lift
         return p
 
-    def arc(self, c, e1, e2, roles, thick, spread, step=7.5):
+    def arc(self, c, e1, e2, roles, thick, spread, step=7.5, bridge=None):
         lo, hi = roles[0][1], roles[-1][1]
         n = int(round((hi - lo) / step))
         angles = np.linspace(lo, hi, n + 1)
@@ -61,6 +61,21 @@ class Foot:
                 d = np.cos(np.radians(angles[i])) * e1 + np.sin(np.radians(angles[i])) * e2
                 pts[i] = c + d * r
         flat = np.array([[(p - c) @ e1, (p - c) @ e2] for p in pts])
+        if bridge:
+            ids = [i for i, a in enumerate(angles) if bridge[0] <= a <= bridge[1]]
+            turn = lambda i, j, k: (flat[j][0] - flat[i][0]) * (flat[k][1] - flat[i][1]) - (flat[j][1] - flat[i][1]) * (flat[k][0] - flat[i][0])
+            hull = []
+            for i in ids:
+                while len(hull) >= 2 and turn(hull[-2], hull[-1], i) <= 0:
+                    hull.pop()
+                hull.append(i)
+            for a, b2 in zip(hull[:-1], hull[1:]):
+                edge = flat[b2] - flat[a]
+                for i in range(a + 1, b2):
+                    d = np.array([np.cos(np.radians(angles[i])), np.sin(np.radians(angles[i]))])
+                    t = (flat[a][0] * edge[1] - flat[a][1] * edge[0]) / (d[0] * edge[1] - d[1] * edge[0])
+                    flat[i] = d * t
+                    pts[i] = c + e1 * flat[i][0] + e2 * flat[i][1]
         picked = sorted({int(np.argmin(np.abs(angles - a))) for _, a in roles})
         names = {int(np.argmin(np.abs(angles - a))): name for name, a in roles}
         while True:
@@ -203,7 +218,7 @@ class Foot:
             c, h = self.ring_plane(s)
             top = self.out([c[0], sole + 0.02, c[2]], Y, thick=0.004)
             cc = np.array([c[0], sole + 0.32 * (top[1] - sole), c[2]])
-            upper = self.put(tag, self.arc(cc, h, Y, roles, 0.004, 0.008), lambda r: bones[r])
+            upper = self.put(tag, self.arc(cc, h, Y, roles, 0.004, 0.008, bridge=(22, 158)), lambda r: bones[r])
             m.add(f'{tag}_EL', self.edge(c, -h), bones['EL'])
             m.add(f'{tag}_Bc', [c[0], sole + lift_c * k, c[2]], bones['Bc'])
             m.add(f'{tag}_EM', self.edge(c, h, lift=lift_e * k), bones['EM'])

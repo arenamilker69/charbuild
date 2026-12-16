@@ -21,7 +21,8 @@ Every body has 102 built-in joints:
 
 The list groups them into body joints, spine, hands and feet. Pick one there or
 click its marker in the view; the markers of spine, finger and toe joints are
-smaller.
+smaller. While the popup is open, flesh is drawn see-through so the bones and
+the joint points under it stay visible.
 
 **Limits follow biology.** The default types, axes and limits come from
 published ranges of motion; `JOINT_RANGES.md` lists every joint with its

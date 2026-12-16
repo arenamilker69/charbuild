@@ -69,9 +69,6 @@ together: opening one closes the other. This is the short version;
 `J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
 the flesh popup.
 
-The test kits for the joint system are in `tests/`; `tests/README.md` says how
-to run them.
-
 ## Flesh: hack skin on the bones
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
@@ -79,7 +76,7 @@ Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 The page starts with **standard flesh on the feet**: skin around both feet and
 ankles of the male and of the female body, shaped after two statue scans (Ares
 Borghese for the male, Venus Cesarini with Dolphin for the female). It is
-ordinary flesh, about 225 points per sex on the shin, heel, midfoot, metatarsal
+ordinary flesh, about 220 points per sex on the shin, heel, midfoot, metatarsal
 and toe bones with 6 to 20 points on each of them, so you can move, delete and
 extend it like your own. It is read from `standard_flesh.json`, which has the
 format of **Save flesh JSON**: to make your own flesh the standard, save it and
@@ -87,7 +84,8 @@ put the file there under that name. `tools/foot_flesh` holds the scripts that
 built it.
 
 A body stands on its flesh: the floor is under the lowest flesh point, or under
-the lowest bone where there is no flesh. Skin is shaded smoothly; an edge where
+the lowest bone where there is no flesh. While the Joints popup is open the
+skin is see-through, so bones and joint points stay visible. Skin is shaded smoothly; an edge where
 two faces meet at more than 60° stays sharp.
 
 A bone and its mirror are **one flesh bone**: the editor shows `Humerus`, never

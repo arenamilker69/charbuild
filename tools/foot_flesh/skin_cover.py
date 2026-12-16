@@ -37,11 +37,15 @@ def cover(mesh, S, sole, y_top, rim_names, iters=14, cap=0.004, total=0.008, ver
     rim = [mesh.index[n] for n in rim_names]
     locked = np.array([mesh.index[n] for n in fixed], dtype=np.int64)
     plumb = np.array([mesh.index[n] for n in upright], dtype=np.int64)
-    start = v.copy()
+    start, before = v.copy(), None
     for it in range(iters):
         depth, face = depths(pts, v, f, rim)
         lack = need - depth
         bad_pts = np.where(lack > 1e-4)[0]
+        now = (len(bad_pts), round(float(lack.max()), 5))
+        if now == before:
+            break
+        before = now
         if verbose:
             worst = {}
             for i in bad_pts:
