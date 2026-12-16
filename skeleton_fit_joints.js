@@ -174,6 +174,13 @@ const SkeletonFitJoints = (() => {
     const rest = turns(m.type) ? P.mul(rotation, P.axisMatrix(m.axis, -v[0])) : rotation;
     return P.rotationAngle(rest) < 0.05;
   }
+  function reaim(body, id, from, way) {
+    const m = body.jointMeta[id];
+    if (!turns(m.type) || !turns(from.type) || sameAxis(from.axis, m.axis)) return;
+    const turn = P.eulerMatrix(body.joints[id] || [0, 0, 0]), angle = P.twistAngle(turn, from.axis);
+    if (P.rotationAngle(P.mul(turn, P.axisMatrix(from.axis, -angle))) >= 0.05 || angle < from.limits.min[0] - 1e-4 || angle > from.limits.max[0] + 1e-4) return;
+    body.joints[id] = hingeEuler(m.axis, angle * (way || (from.axis[0] * m.axis[0] + from.axis[1] * m.axis[1] + from.axis[2] * m.axis[2] < 0 ? -1 : 1)));
+  }
   function enforce(body, ids) {
     ensure(body);
     const changed = [];
@@ -325,7 +332,7 @@ const SkeletonFitJoints = (() => {
   return {
     TYPES, DOF, HARD, GENERIC, TRACK, DEFAULT_META, LABELS, MAX_CUSTOM, defaultMeta, sameMeta, turns,
     ensure, custom, isStandard, exists, meta, label, touch, counterpartId, mirrorMeta, cloneMeta, cloneLimits, normLimits, normTrack, clampValue, reach, jawOp,
-    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit, setTrack, jawWays, sized, aligned, sameAxis,
+    value, setValue, conforms, enforce, resetValues, setType, setAxis, setLimit, setTrack, jawWays, sized, aligned, sameAxis, reaim,
     boneFrame, restPivot, localFromRest, locate, parentOf, sync, prune, num, tidy
   };
 })();

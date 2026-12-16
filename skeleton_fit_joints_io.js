@@ -103,6 +103,7 @@ const SkeletonFitJointsIO = (() => {
     touch(body);
     for (const id of JOINT_NAMES) {
       const m = body.jointMeta[id], own = held && held.meta[id].type === m.type ? held.slide[id] : undefined;
+      if (values === 'custom' && (data.standard[id].stock || ways[id])) J.reaim(body, id, data.standard[id], ways[id]);
       const raw = data.standard[id].value, grown = id === 'jaw' && m.type === 'jaw' ? [raw[0], raw[1] * k, raw[2] * k] : ways[id] < 0 ? [-raw[0], raw[1], raw[2]] : raw;
       const v = !held ? grown : own === undefined ? null : m.type === 'jaw' ? [0, own[0], own[1]] : [own, 0, 0];
       if (values === 'all') setValue(body, id, v);
