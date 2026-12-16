@@ -65,6 +65,9 @@ together: opening one closes the other. This is the short version;
 `J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
 the flesh popup.
 
+The test kits for the joint system are in `tests/`; `tests/README.md` says how
+to run them.
+
 ## Flesh: hack skin on the bones
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
