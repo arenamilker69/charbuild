@@ -30,7 +30,8 @@ const SkeletonFitJointsIO = (() => {
     if (t !== undefined && (!Array.isArray(t) || t.length !== 4 || t.some(n => typeof n !== 'number' || !Number.isFinite(n)))) throw new Error(`Joints file: ${what} has an invalid slide.`);
     const m = { type: raw.type, axis: raw.axis ? P.unit(raw.axis).map(tidy) : fallback.axis.slice(), limits: normLimits(raw.type, l || (fallback.type === raw.type ? fallback.limits : GENERIC[raw.type])) };
     if (raw.type === 'jaw') m.track = normTrack(t || fallback.track || TRACK);
-    return { ...m, value: clampValue(m, raw.value || [0, 0, 0]) };
+    const hard = J.HARD[raw.type], given = raw.value ? raw.value.map((n, i) => tidy(clampNum(n, -(hard[i] || 0), hard[i] || 0))) : [0, 0, 0];
+    return { ...m, value: clampValue(m, given), given };
   }
   function validate(raw, boneNames) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('This is not a Skeleton Studio joints file.');
@@ -105,10 +106,11 @@ const SkeletonFitJointsIO = (() => {
       const m = body.jointMeta[id], own = held && held.meta[id].type === m.type ? held.slide[id] : undefined;
       if (values === 'custom' && (data.standard[id].stock || ways[id])) J.reaim(body, id, data.standard[id], ways[id]);
       const raw = data.standard[id].value, grown = id === 'jaw' && m.type === 'jaw' ? [raw[0], raw[1] * k, raw[2] * k] : ways[id] < 0 ? [-raw[0], raw[1], raw[2]] : raw;
-      const v = !held ? grown : own === undefined ? null : m.type === 'jaw' ? [0, own[0], own[1]] : [own, 0, 0];
-      if (values === 'all') setValue(body, id, v);
-      else if (v && m.type === 'slider') { const slide = clampValue(m, v)[0]; if (slide) body.jointSlide[id] = slide; }
-      else if (v && m.type === 'jaw') { const slide = clampValue(m, [J.value(body, id)[0], v[1], v[2]]).slice(1); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }
+      if (values === 'all') setValue(body, id, grown);
+      else if (held) { if (own !== undefined && (m.type === 'jaw' || m.type === 'slider')) body.jointSlide[id] = m.type === 'jaw' ? own.slice() : own; }
+      else if (data.standard[id].type !== m.type || !data.standard[id].given) continue;
+      else if (m.type === 'slider') { const slide = data.standard[id].given[0]; if (slide) body.jointSlide[id] = slide; }
+      else if (m.type === 'jaw') { const slide = [1, 2].map(i => tidy(data.standard[id].given[i] * (id === 'jaw' ? k : 1))); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }
     }
     for (const j of data.custom) setValue(body, j.id, values === 'none' ? [0, 0, 0] : j.value);
     return body;

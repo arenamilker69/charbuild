@@ -286,7 +286,7 @@ const SkeletonFitJointsUI = (() => {
         how.append(el('div', 'small', 'Bend is forward (+) and back (−), Turn is to the left (+) and right (−), Tilt is to the right (+) and left (−).'),
           el('h4', 'joints-sub', `Whole ${part}: all ${region.ids.length} joints together`), whole,
           el('div', 'small', 'Every joint takes the share of the movement that its own range allows.'));
-        actions.append(button(`Straighten the ${part}`, '', () => change(b, () => { for (const other of region.ids) J.setValue(b, other, [0, 0, 0]); }, ''), 'Put every joint of this part of the spine back to rest'));
+        actions.append(button(`Straighten the ${part}`, '', () => edit(b, () => { for (const other of region.ids) J.setValue(b, other, [0, 0, 0]); }, `The ${part} is straight again.`), 'Put every joint of this part of the spine back to rest'));
       }
       if (dof) actions.append(button('Reset joint', '', () => change(b, () => J.setValue(b, id, [0, 0, 0]), ''), 'Back to the rest position'));
       if (!isCustom) actions.append(button('Restore defaults', '', () => edit(b, () => J.restoreDefaults(b, id), () => `${J.label(b, id)} is back to its default point, link, bones, type and limits.${also()}`), 'Put the point, link, bones, type and limits of this body joint back'));
