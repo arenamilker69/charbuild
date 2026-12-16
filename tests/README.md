@@ -17,7 +17,7 @@ maths. It prints one line per suite; a suite passed when the line shows
 | `t_new.js`, `t_std.js`, `t_edit.js` | the joint model, limits, poses, editing, mirroring |
 | `t_own.js` | measured hinge axes on bodies of another size or sex |
 | `t_jaw.js` | the jaw joint: track, slides, sizes, files |
-| `t_spine.js`, `t_flesh_spine.js` | the 25 spine joints, and flesh on the spine |
+| `t_spine.js`, `t_flesh_spine.js` | the 25 spine joints, the limits of a whole region, and flesh on the spine |
 | `t_balls.js` | joint points measured from the bone meshes |
 | `t_paths.js`, `t_flesh.js`, `equiv_rig.js` | the rig against the joint table and the code from before this work |
 | `check_refs.js` | every `Module.name` the app uses exists |
