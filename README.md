@@ -30,118 +30,37 @@ limb length and separately reports whether the current endpoint is in contact.
 
 Press `J` (or click **Joints (J)** above the viewer) to open the joint popup. It
 always edits the selected body. The Joints and Flesh popups are never open
-together: opening one closes the other.
+together: opening one closes the other. This is the short version;
+`JOINTS_USER_MANUAL.md` is the full guide.
 
-**Body joints.** Every body has 78 built-in joints: the neck, the jaw, and on
-each side the collarbone / girdle, shoulder, elbow, forearm turn, wrist, hip,
-knee, ankle and foot tilt, three joints for the thumb and for every finger, two
-for the big toe and three for every other toe. The list groups them into body,
-hands and feet. Pick one there or click its marker; finger markers are smaller.
-
-**Limits follow biology.** The default types, axes and limits come from
-published ranges of motion; `JOINT_RANGES.md` lists every joint with its
-sources. Every joint turns in the frame of the joints that carry it, so an
-elbow or a finger bends the right way however the limb is held.
-
-**Joint points sit in the middle of the "ball".** A joint turns about the
-centre of the rounded bone end in it: the heads of the humerus and femur, the
-lower ends of the humerus (elbow) and femur (knee), the carpal bones facing the
-radius, the talus, the two knobs of the jaw in front of the ears (the jaw turns
-about the line through both), and the knuckle under every finger and toe bone.
-These centres, and the hinge axes of jaw, elbow, forearm, foot tilt, fingers
-and toes, are measured from the bone meshes of each body
-(`skeleton_fit_balls.js`). The neck and collarbone, and any joint where no ball
-is found, keep the point on the seam between their two bones. A point you moved
-yourself always wins; **Restore defaults** brings the centre back.
-
-**The three settings of every joint**, body joints and your own alike, sit at
-the top of the editor and are numbered. None of them is fixed: every bone and
-every link can be changed.
-
-1. **Point is attached to**: the point the bones turn about, and the bone it
-   sits on. Pick any bone from the list: the point stays where it is and now
-   belongs to that bone (a bone that is far away pulls the point onto its
-   middle, and the message says so). **Click a spot** lets you click the place
-   on a bone in the view; the point lands in the middle of the bone's thickness
-   there. **X Y Z** is the same point in centimetres in the rest pose: type a
-   number and press Enter.
-2. **Linked to**: the joint that carries this one. When that joint moves, this
-   joint and its bones go with it. *Automatic* names the joint it stands for;
-   pick any other joint instead, or *Nothing*.
-3. **Moves these bones**: the bones this joint moves directly. Add one from
-   the **Add a bone** list, or press **Click bones**, click bones in the view to
-   add them or take them off, and press **Done**. **Add selected** adds the
-   bones selected in the view (also with **Select / box**), the × on a bone
-   takes it off and **Clear** takes all off. Adding a bone takes it from the
-   joint that moved it before, and the message names that joint. A bone taken
-   off goes back to its own joint, or to the joint above. The line underneath
-   names the joints this one carries and counts every bone that moves with it.
-
-**How it moves** is the fourth block:
-
-- **Type**: *Hinge* turns about one axis (knee, finger), *Ball* turns about X,
-  Y and Z (shoulder, hip), *Slider* slides along one axis without turning, and
-  *Fixed* locks the joint.
-- **Axis** (hinge and slider): type three numbers, or press **X**, **Y**, **Z**
-  or **Flip**. X is left / right, Y is up / down, Z is front / back, all in the
-  rest pose.
-- **Limits**: a **Min** and a **Max** per axis, in degrees (centimetres for a
-  slider). The hard caps are ±180° and ±50 cm.
-- **Move to test**: a slider between Min and Max. The body moves as you drag,
-  so you see at once whether the limits are right. A joint cannot be dragged
-  past its limits.
-- **Reset joint** returns it to rest. **Restore defaults**, on body joints,
-  puts the point, link, bones, type and limits of that joint back.
-
-**Left and right mirror automatically.** There is no mirror button. Every
-change to a joint on one side is made on the other side at once: its point, its
-link, its bones, its type, axis and limits. A joint you add on a left or right
-bone gets a twin on the other side, and renaming or removing it covers both.
-The status line names the joint that was mirrored. Only the test slider and
-the pose stay on one side. Joints on the midline, such as the neck, the jaw or
-a vertebra, have no other side. To change one side alone, untick **Mirror left
-and right automatically**; after you tick it again, the next change to a joint
-copies that joint across.
-
-Every change to a joint's setup offers **Undo** in the status line, and Undo
-takes back both sides. An edit that would make joints carry each other in
-a loop is refused with a message, and nothing changes. On a narrow window the
-popup folds down to its status line while you click in the view, with
-**Cancel** or **Done** next to the message.
-
-**Your own joints.** The built-in set has no spine joints. Press **Add
-joint**, then click the bone that should move, at the spot it should turn
-about. The new joint is a hinge. It moves the bone you clicked, plus the bones
-further out when you clicked a finger, a toe or the spine: a vertebra takes the
-spine above it with its ribs, and the head and arms follow along. On a finger
-or toe bone the point goes into the knuckle, wherever you clicked. On a bone
-with a built-in joint of its own, such as a finger bone or the jaw, the new
-joint works on top of that joint. A joint of your own also has a **Name** and
-**Remove**. A body holds up to 200 of them.
-
-**In the view.** The bones a joint moves are tinted purple. Markers show every
-joint of the selected body: grey for body joints, purple for your own, orange
-for the one being edited and red for a joint outside its limits. Around the
-edited joint, green is the allowed range, red is blocked and the yellow needle
-is where the joint is now. **Show joint markers** hides the markers; they only
-show while the popup is open.
-
-**Whole-body poses.** Pick standing, sitting, squatting, kneeling, hands and
-knees, elbows and knees, on belly, on back or arms raised and press **Apply
-pose**. Every joint is reset first, and **Undo** brings the previous pose back.
-A preset can put a joint outside limits you have tightened. Nothing is moved
-behind your back: the joint is flagged red and **Pull into range** moves every
-flagged joint to its nearest allowed position.
-
-**Saving.** **Save joints file** downloads `skeleton_studio_joints.json` with
-the types, axes, limits, positions and bones of all joints and the joints you
-added. It does not contain the pose. **Load joints file** replaces the selected
-body's joint setup with a file and keeps the body's pose; joints whose bone the
-body does not have are skipped and counted in the message, and **Undo**
-restores what was there. **Copy to other bodies** gives every other body in the
-scene the same setup. The scene JSON stores each body's joint setup together
-with its pose. A scene saved by an earlier version of the app is refused.
-Nothing is kept in the browser.
+- **102 built-in joints** per body: the jaw, 25 spine joints from the skull
+  down to the sacrum, and on each side the collarbone / girdle, shoulder,
+  elbow, forearm turn, wrist, hip, knee, ankle, foot tilt and every finger and
+  toe joint. Pick one in the list or click its marker in the view.
+- **Limits follow biology.** Types, axes and limits come from published ranges
+  of motion; `JOINT_RANGES.md` lists every joint with its sources. Joint
+  points and hinge lines are measured from the bone meshes of each body.
+- **The spine** bends, turns and tilts joint by joint, or a whole region at
+  once with the **Whole neck**, **Whole chest** and **Whole lower back**
+  sliders. A vertebra takes its ribs along; the pelvis stays.
+- **The jaw** moves like a real one: it turns while its two knobs slide
+  forward and down, and it can slide forward and to either side.
+- **Everything can be changed**: the point of a joint, the joint that carries
+  it, the bones it moves, its type (hinge, ball, jaw joint, slider or fixed),
+  its axis and its limits. **Move to test** bends the joint while you edit it,
+  and **Restore defaults** brings a body joint back.
+- **Left and right mirror automatically**, every change to a setup offers
+  **Undo**, and **Add joint** puts a joint of your own on any bone.
+- **Whole-body poses**: standing, sitting, squatting, kneeling, hands and
+  knees, elbows and knees, on belly, on back and arms raised. A joint outside
+  its limits is flagged red and never moved behind your back; **Pull into
+  range** moves it.
+- **Saving.** **Save joints file** and **Load joints file** store and load a
+  joint setup without the pose, **Copy to other bodies** gives the setup to the
+  other bodies in the scene, and the scene JSON stores each body's setup with
+  its pose. A setup fits itself to the body that receives it: hinge lines and
+  jaw lengths are taken from that body's bones. Scenes and joints files saved
+  by an earlier version of the app are refused. Nothing is kept in the browser.
 
 `J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
 the flesh popup.

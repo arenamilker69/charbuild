@@ -110,7 +110,7 @@ const SkeletonFitJointsIO = (() => {
       else if (held) { if (own !== undefined && (m.type === 'jaw' || m.type === 'slider')) body.jointSlide[id] = m.type === 'jaw' ? own.slice() : own; }
       else if (data.standard[id].type !== m.type || !data.standard[id].given) continue;
       else if (m.type === 'slider') { const slide = data.standard[id].given[0]; if (slide) body.jointSlide[id] = slide; }
-      else if (m.type === 'jaw') { const slide = [1, 2].map(i => tidy(data.standard[id].given[i] * (id === 'jaw' ? k : 1))); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }
+      else if (m.type === 'jaw') { const d = data.standard[id], fit = id === 'jaw' && d.value.every((n, i) => Math.abs(n - d.given[i]) <= 1e-6) ? k : 1, slide = [1, 2].map(i => tidy(d.given[i] * fit)); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }
     }
     for (const j of data.custom) setValue(body, j.id, values === 'none' ? [0, 0, 0] : j.value);
     return body;

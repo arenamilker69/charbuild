@@ -6,8 +6,8 @@ of Orthopaedic Surgeons), because it covers nearly every joint and is the one
 most tables repeat. Where AAOS has no value, the source is named in the row.
 Measured averages from the CDC study are added for comparison: real people vary
 with age and sex, so these numbers are a guide, not a hard border. The jaw and
-the 25 spine joints follow imaging studies that measured each joint on its
-own; they have their own sections below.
+the 25 spine joints follow studies that measured them directly, with X-ray, CT
+or jaw-tracking devices; they have their own sections below.
 
 All numbers are degrees unless a row says mm. "Before" is the model up to
 commit `1d619fe`.
@@ -129,14 +129,16 @@ jaw turns about it, and the line travels along a straight track.
   male stock body at 1.72 m. Every other body gets them in proportion to its
   own knob distance: the female stock body (94.8 mm) has a 13.3 mm track.
 
-Simplified: the track is straight (a real one is S-shaped), turn and slide
-are tied together (a real jaw turns first and slides later), there is one
-inward angle for the whole side slide, and there is no disc and no contact
-between the teeth, so the teeth can pass through each other when a closed jaw
-slides. On the male stock body the knobs of the closed jaw sit up to 2.9 mm
-inside the skull mesh, as the bone meshes always did; that grows to 3.8 mm
-when the jaw is pulled back and 3.1 mm at the full side slide, and is gone
-when the jaw is open or forward. The female body has no overlap.
+Simplified: the track is straight (a real one is curved), turn and slide are
+tied together in one fixed proportion (in a real jaw the share of sliding
+changes during the opening), there is one inward angle for the whole side
+slide, and there is no disc and no contact between the teeth, so the teeth can
+pass through each other when a closed jaw slides.
+
+On the male stock body the knobs of the closed jaw sit up to 2.9 mm inside the
+skull mesh, as the bone meshes always did. That grows to 3.8 mm when the jaw
+is pulled back and 3.1 mm at the full side slide, and is gone when the jaw is
+open or forward. The female body has no overlap.
 
 ## The spine
 
@@ -204,8 +206,8 @@ Where the numbers come from:
   [33] for turn and tilt.
 - **Chest and lower back together** give 69° forward, 30° back, 37° of tilt and
   27° of turn. The AAOS table for the trunk has 80, 25, 35 and 45 [37]. Its
-  45° of turn is measured at the shoulders against the pelvis and is far more
-  than the imaging studies find in the spine itself, about 31° [30][33].
+  45° of turn is measured at the shoulders and is far more than the imaging
+  studies find in the spine itself, about 31° [30][33].
 
 Where the joints sit. A spine joint has no ball, so its point is the place
 measured spines turn about:

@@ -100,6 +100,11 @@ The axis is the line through both knobs. All lengths belong to the size of the
 jaw: a smaller body has a shorter track and shorter limits, in proportion to
 the distance between its knobs.
 
+The slide that comes with the opening is a share of the whole: at half of the
+**Max** of Open the knobs have gone half of their way. If you change that Max
+or one of the four track fields, a jaw that is open or slid therefore moves
+with the change.
+
 If you choose *Hinge* as the type, the jaw becomes a plain hinge that keeps its
 opening and has no slide. Choosing *Jaw joint* again brings the track and the
 limits back. Any other joint can be made a jaw joint too; it starts with a
@@ -147,8 +152,8 @@ The fourth block:
   so you see at once whether the limits are right. A joint cannot be dragged
   past its limits.
 - **Reset joint** returns it to rest. **Restore defaults**, on body joints,
-  puts the point, link, bones, type and limits of that joint back and leaves
-  its pose as it is.
+  puts the point, link, bones, type and limits of that joint back. The joint
+  keeps its pose as far as the default limits allow.
 
 ## Left and right mirror automatically
 
@@ -173,12 +178,14 @@ popup folds down to its status line while you click in the view, with
 
 Press **Add joint**, then click the bone that should move, at the spot it
 should turn about. The new joint is a hinge. It moves the bone you clicked,
-plus the bones further out when you clicked a finger or a toe. On a finger or
-toe bone the point goes into the knuckle, wherever you clicked. On a bone with
+plus the bones further out when you clicked a finger or a toe, and the ribs of
+a chest vertebra. On a finger or toe bone the point goes into the knuckle,
+wherever you clicked. On a bone with
 a built-in joint of its own, such as a vertebra, a finger bone or the jaw, the
-new joint works on top of that joint: a joint added on C4 moves C4 alone, is
-carried by the joint under C4 and carries the joint above it. A joint of your
-own also has a **Name** and **Remove**. A body holds up to 200 of them.
+new joint works on top of that joint: a joint added on C4 moves C4 itself, is
+carried by the joint under C4 and carries the joint above it, so everything
+above C4 follows. A joint of your own also has a **Name** and **Remove**. A
+body holds up to 200 of them.
 
 ## In the view
 
@@ -186,8 +193,9 @@ The bones a joint moves are tinted purple. Markers show every joint of the
 selected body: grey for body joints, purple for your own, orange for the one
 being edited and red for a joint outside its limits. Around the edited joint,
 green is the allowed range, red is blocked and the yellow needle is where the
-joint is now. The jaw shows its track as well. **Show joint markers** hides the
-markers; they only show while the popup is open.
+joint is now. A jaw joint and a slider also show the lines they slide along.
+**Show joint markers** hides the markers; they only show while the popup is
+open.
 
 ## Whole-body poses
 
@@ -207,13 +215,20 @@ axes, limits, positions and bones of all joints and the joints you added. It
 does not contain the pose.
 
 **Load joints file** replaces the selected body's joint setup with a file and
-keeps the body's pose, the slide of the jaw included. Joints whose bone the
-body does not have are skipped and counted in the message, and **Undo**
-restores what was there.
+keeps the body's pose: no angle and no slide of a body joint is changed. The
+joints you added yourself are replaced by those of the file, which start at
+rest. Joints whose bone the body does not have are skipped and counted in the
+message, and **Undo** restores what was there.
 
-**Copy to other bodies** gives every other body in the scene the same setup.
-Their poses are kept. A joint that ends up outside a copied limit is flagged
-red on that body, not moved.
+**Copy to other bodies** gives every other body in the scene the same setup,
+in the same way: their poses are kept and their own joints are replaced.
+**Undo** takes the copy back on all of them.
+
+A joint that ends up outside a loaded or copied limit is flagged red, not
+moved; **Pull into range** moves it when you want that. One thing can shift:
+a jaw that is open or slid, when the new setup has another opening limit or
+another track (see "The jaw"). With an opening limit of 25° instead of 33°, a
+jaw that is open by 10° sits 1.3 mm farther along its track.
 
 The scene JSON stores each body's joint setup together with its pose. Scenes
 and joints files saved by an earlier version of the app are refused. Nothing is

@@ -71,7 +71,9 @@ const SkeletonFitJointsUI = (() => {
 
     const names = b => b.meshes.map(mesh => mesh.name);
     const say = (text, kind = '', keepUndo = false) => { note = text ? { text, kind } : null; if (!keepUndo) undo = null; };
-    const snapshot = b => { undo = { bodyId: b.id, data: JSON.stringify(J.serialize(b)), joints: JSON.stringify(b.joints), tilt: b.tilt }; };
+    const stateOf = b => ({ bodyId: b.id, data: JSON.stringify(J.serialize(b)), joints: JSON.stringify(b.joints), tilt: b.tilt });
+    const snapshot = b => { undo = stateOf(b); };
+    const putBack = (b, saved) => { b.joints = JSON.parse(saved.joints); J.apply(b, J.validate(JSON.parse(saved.data), names(b)), 'custom'); b.tilt = saved.tilt; };
     function change(b, apply, message, keepUndo = false) {
       try { apply(); } catch (error) { say(error.message, 'err', keepUndo); render(); return false; }
       if (message !== undefined) say(typeof message === 'function' ? message() : message, 'ok', keepUndo);
@@ -346,7 +348,10 @@ const SkeletonFitJointsUI = (() => {
       if (!b || !undo || undo.bodyId !== b.id) return;
       const saved = undo;
       builtKey = '';
-      change(b, () => { b.joints = JSON.parse(saved.joints); J.apply(b, J.validate(JSON.parse(saved.data), names(b)), 'custom'); b.tilt = saved.tilt; }, 'Undone.');
+      change(b, () => {
+        putBack(b, saved);
+        for (const more of saved.others || []) { const other = getBodies().find(o => o.id === more.bodyId); if (other) { putBack(other, more); commit(other); } }
+      }, 'Undone.');
       refreshView();
     }
     function applyPose() {
@@ -392,8 +397,10 @@ const SkeletonFitJointsUI = (() => {
       const b = getBody();
       if (!b) return;
       const others = getBodies().filter(other => other !== b);
-      for (const other of others) { J.copySetup(b, J.ensure(other)); commit(other); }
-      say(`Copied this joint setup to ${plural(others.length, 'other body', 'other bodies')}. Their poses were kept.`, 'ok');
+      snapshot(b);
+      undo.others = others.map(other => stateOf(J.ensure(other)));
+      for (const other of others) { J.copySetup(b, other); commit(other); }
+      say(`Copied this joint setup to ${plural(others.length, 'other body', 'other bodies')}. Their poses were kept.`, 'ok', true);
       render();
     }
 
