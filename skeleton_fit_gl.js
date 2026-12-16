@@ -167,6 +167,8 @@ const SkeletonFitGL = (() => {
       body.fleshBuffers = null;
     }
     function uploadFlesh(body, data) {
+      body.fleshPoints = data ? data.points : null;
+      updateGroundHeight(body);
       if (!gl) return;
       if (!data) { body.fleshCounts = null; return; }
       if (!body.fleshBuffers) body.fleshBuffers = createFleshBuffers();
@@ -234,7 +236,7 @@ const SkeletonFitGL = (() => {
       gl.deleteBuffer(statue.buffers.position); gl.deleteBuffer(statue.buffers.normal); gl.deleteBuffer(statue.buffers.color);
       statue.buffers = null;
     }
-    function drawFlesh(body, model, projection, view, selected, opacity, showPoints) {
+    function drawFlesh(body, model, projection, view, selected, opacity, showPoints, showLinks) {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
       const alpha = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
@@ -258,7 +260,7 @@ const SkeletonFitGL = (() => {
         bindAttributes(body.fleshBuffers.tri.position, body.fleshBuffers.tri.normal, body.fleshBuffers.tri.color);
         gl.drawArrays(TRIANGLES, 0, counts.tri);
       }
-      if (counts.line) {
+      if (counts.line && showLinks !== false) {
         gl.uniform1f(uniform.pointSize, 1);
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.fleshBuffers.line.position, body.fleshBuffers.line.normal, body.fleshBuffers.line.color);
@@ -275,7 +277,7 @@ const SkeletonFitGL = (() => {
       gl.depthMask(true);
       gl.enable(gl.BLEND);
     }
-    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity, showFleshPoints = true) {
+    function draw(bodies, statues, selectedId, selectedStatueId, showJoints, camera, fleshOpacity, showFleshPoints = true, showFleshLinks = true) {
       if (!gl || !program) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
@@ -308,7 +310,7 @@ const SkeletonFitGL = (() => {
         gl.uniform1f(uniform.roundPoints, 0);
         bindAttributes(body.buffers.position, body.buffers.normal, body.buffers.color);
         gl.drawArrays(TRIANGLES, 0, body.drawCount);
-        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity, showFleshPoints);
+        drawFlesh(body, model, projection, view, body.id === selectedId, fleshOpacity, showFleshPoints, showFleshLinks);
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;

@@ -33,7 +33,9 @@ const SkeletonFitRig = (() => {
   function updateGroundHeight(body) {
     if (!body.meshBounds) return;
     const posed = body.posedFloor && body.posedFloor.tilt === body.tilt ? body.posedFloor.y : null;
-    const floor = posed !== null ? posed : Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
+    let floor = posed !== null ? posed : Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
+    const flesh = body.fleshPoints, lean = (body.tilt || 0) * Math.PI / 180, up = Math.cos(lean), back = Math.sin(lean);
+    if (flesh) for (let i = 0; i < flesh.length; i += 3) floor = Math.min(floor, flesh[i + 1] * up - flesh[i + 2] * back);
     body.worldY = -floor;
   }
   function worldBounds(body) {

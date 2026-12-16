@@ -11,7 +11,8 @@ function makeContext(files, root = ROOT) {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   const ctx = vm.createContext(sandbox);
-  const list = files.includes('skeleton_fit_pose.js') && !files.includes('skeleton_fit_joint_table.js') && fs.existsSync(path.join(root, 'skeleton_fit_joint_table.js')) ? files.flatMap(f => (f === 'skeleton_fit_pose.js' ? ['skeleton_fit_joint_table.js', ...(fs.existsSync(path.join(root, 'skeleton_fit_spine.js')) ? ['skeleton_fit_spine.js'] : []), f] : [f])) : files;
+  const posed = files.includes('skeleton_fit_pose.js') && !files.includes('skeleton_fit_joint_table.js') && fs.existsSync(path.join(root, 'skeleton_fit_joint_table.js')) ? files.flatMap(f => (f === 'skeleton_fit_pose.js' ? ['skeleton_fit_joint_table.js', ...(fs.existsSync(path.join(root, 'skeleton_fit_spine.js')) ? ['skeleton_fit_spine.js'] : []), f] : [f])) : files;
+  const list = posed.includes('skeleton_fit_flesh.js') && !posed.includes('skeleton_fit_flesh_shade.js') && fs.existsSync(path.join(root, 'skeleton_fit_flesh_shade.js')) ? posed.flatMap(f => (f === 'skeleton_fit_flesh.js' ? ['skeleton_fit_flesh_shade.js', f] : [f])) : posed;
   for (const f of list) {
     const code = fs.readFileSync(f === 'skeleton_fit_joint_table.js' && process.env.LEGACY_TABLE ? path.join(__dirname, 'legacy_table.js') : path.join(root, f), 'utf8');
     vm.runInContext(code, ctx, { filename: f });

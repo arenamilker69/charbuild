@@ -52,10 +52,10 @@ const SkeletonFitJointTable = (() => {
     digit(HAND, `${name}Pip`, `${name} finger middle joint`, `${name}Mcp`, 'Hand', k, 'ProxP', 'MidP', hinge([0, -1, 0], 0, 100));
     digit(HAND, `${name}Dip`, `${name} finger end joint`, `${name}Pip`, 'Hand', k, 'MidP', 'DistP', hinge([0, -1, 0], 0, 90));
   }
-  digit(FOOT, 'toe1Mtp', 'big toe base', 'subtalar', 'Foot', 1, 'Meta', 'ProxP', hinge([1, 0, 0], -70, 45));
+  digit(FOOT, 'toe1Mtp', 'big toe base', 'subtalar', 'Foot', 1, 'Meta', 'ProxP', ball([-70, -10, 0], [45, 20, 0]));
   digit(FOOT, 'toe1Ip', 'big toe end joint', 'toe1Mtp', 'Foot', 1, 'ProxP', 'DistP', hinge([1, 0, 0], 0, 90));
   for (const [k, word] of [[2, '2nd'], [3, '3rd'], [4, '4th'], [5, 'little']]) {
-    digit(FOOT, `toe${k}Mtp`, `${word} toe base`, 'subtalar', 'Foot', k, 'Meta', 'ProxP', hinge([1, 0, 0], -40, 40));
+    digit(FOOT, `toe${k}Mtp`, `${word} toe base`, 'subtalar', 'Foot', k, 'Meta', 'ProxP', ball([-40, -10, 0], [40, 10, 0]));
     digit(FOOT, `toe${k}Pip`, `${word} toe middle joint`, `toe${k}Mtp`, 'Foot', k, 'ProxP', 'MidP', hinge([1, 0, 0], 0, 35));
     digit(FOOT, `toe${k}Dip`, `${word} toe end joint`, `toe${k}Pip`, 'Foot', k, 'MidP', 'DistP', hinge([1, 0, 0], -30, 60));
   }

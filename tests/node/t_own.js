@@ -17,7 +17,7 @@ const HINGES = P.JOINT_NAMES.filter(id => J.DEFAULT_META[id].type === 'hinge');
 {
   const a = make('male', 1.722), own = clone(a.jointMeta.elbowL.axis), ownR = clone(a.jointMeta.elbowR.axis);
   let file = clone(J.serialize(a, false));
-  ok(HINGES.length === 58 && P.JOINT_NAMES.every(id => file.standard[id].stock === true && file.standard[id].ownAxis === undefined), 'an untouched body: every joint is marked stock, none ownAxis', String(HINGES.length));
+  ok(HINGES.length === 48 && P.JOINT_NAMES.every(id => file.standard[id].stock === true && file.standard[id].ownAxis === undefined), 'an untouched body: every joint is marked stock, none ownAxis', String(HINGES.length));
   J.setLimit(a, 'elbowL', 0, 'max', 140);
   file = clone(J.serialize(a, false));
   ok(file.standard.elbowL.stock === undefined && file.standard.elbowL.ownAxis === true && file.standard.elbowL.axis.join() === own.join() && file.standard.elbowL.limits.max[0] === 140, 'an edited limit: not stock, the axis is still the measured one', JSON.stringify(file.standard.elbowL));

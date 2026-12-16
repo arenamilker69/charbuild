@@ -1,8 +1,5 @@
 'use strict';
 
-// Flesh stores for this page session. Nothing is saved automatically: flesh
-// leaves the page only through an explicit Save scene, and comes back through
-// Restore scene.
 const SkeletonFitFleshSession = (() => {
   function create(deps) {
     const { canvas, camera, getBody, getSource, uploadFlesh, draw, getSurfacePoint } = deps;
@@ -22,7 +19,19 @@ const SkeletonFitFleshSession = (() => {
       ui?.resetHistory();
       ui?.sync();
     };
-    session.load = async () => {};
+    session.load = async () => {
+      try {
+        const response = await fetch('standard_flesh.json', { cache: 'no-store' });
+        if (!response.ok) return false;
+        const names = {};
+        for (const sex of SkeletonFitFlesh.SEXES) names[sex] = (getSource && getSource(sex)?.rawMesh.objects.map(obj => obj.name)) || [];
+        session.setStores(SkeletonFitFlesh.validateStore(await response.json(), names));
+        return true;
+      } catch (error) {
+        console.warn('Standard flesh was not loaded: ' + error.message);
+        return false;
+      }
+    };
     ui = SkeletonFitFleshUI.createFleshUI({
       canvas, camera, getBody, getStore: session.storeFor,
       setStore: (sex, store) => { session.stores[sex] = store; },

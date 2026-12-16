@@ -194,13 +194,6 @@ const SkeletonFitFlesh = (() => {
     }
     return best;
   }
-  function triangleNormal(a, b, c) {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const length = Math.hypot(n[0], n[1], n[2]) || 1;
-    return n.map(x => x / length);
-  }
   function buildDrawData(body, store, activeIds) {
     if (!store || !store.points.length) return null;
     // Every point is drawn twice, once per side, and every triangle and link
@@ -213,22 +206,21 @@ const SkeletonFitFlesh = (() => {
       if (m) mirrored.set(point.id, m);
     }
     const active = new Set(activeIds || []);
-    const tris = trianglesFor(store).filter(tri => tri.every(id => posed.has(id)));
+    const tris = SkeletonFitFleshShade.oriented(trianglesFor(store).filter(tri => tri.every(id => posed.has(id))));
+    const sides = [[posed, tris], [mirrored, tris.map(tri => [tri[0], tri[2], tri[1]])]].map(([side, list]) => [side, list, SkeletonFitFleshShade.corners(list, side)]);
     const triPositions = new Float32Array(tris.length * 18);
     const triNormals = new Float32Array(tris.length * 18);
     const triColors = new Float32Array(tris.length * 18);
     let cursor = 0, triCursor = 0;
-    for (const tri of tris) {
-      for (const side of [[posed, 1], [mirrored, -1]]) {
-        const q = tri.map(id => side[0].get(id));
-        if (q.some(p => !p)) continue;
-        const n = triangleNormal(q[0], q[1], q[2]).map((v, i) => i === 0 ? v * side[1] : v);
-        for (const p of q) {
-          triPositions.set(p, cursor);
-          triNormals.set(n, cursor);
+    for (let index = 0; index < tris.length; index++) {
+      for (const [side, list, shade] of sides) {
+        if (!shade[index]) continue;
+        list[index].forEach((id, k) => {
+          triPositions.set(side.get(id), cursor);
+          triNormals.set(shade[index][k], cursor);
           triColors.set(MEMBRANE, cursor);
           cursor += 3;
-        }
+        });
       }
     }
     triCursor = cursor;
@@ -271,7 +263,11 @@ const SkeletonFitFlesh = (() => {
       dotColors.set(dot.on ? DOT_ACTIVE : dot.twin ? DOT_TWIN : DOT, dotCursor);
       dotCursor += 3;
     }
+    const points = new Float32Array((posed.size + mirrored.size) * 3);
+    let pointCursor = 0;
+    for (const side of [posed, mirrored]) for (const q of side.values()) { points.set(q, pointCursor); pointCursor += 3; }
     return {
+      points,
       triPositions, triNormals, triColors, triCount: triCursor / 3,
       linePositions, lineNormals, lineColors, lineCount: lineCursor / 3,
       dotPositions, dotNormals, dotColors, dotCount: dotCursor / 3

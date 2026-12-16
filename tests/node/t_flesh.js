@@ -34,7 +34,9 @@ for (let trial = 0; trial < 6; trial++) {
     F.connect(st, ids.slice(0, 3)); F.connect(st, [ids[3], ids[4]]);
   }
   const dn = Fn.buildDrawData(bn, stN, []), dq = Fo.buildDrawData(bo, stO, []);
-  for (const key of ['triPositions', 'linePositions', 'dotPositions', 'triColors', 'lineColors', 'dotColors']) ok(dn[key].length === dq[key].length && dn[key].every((v, i) => Math.abs(v - dq[key][i]) < 1e-6), 'flesh draw data == HEAD: ' + key);
+  for (const key of ['linePositions', 'dotPositions', 'triColors', 'lineColors', 'dotColors']) ok(dn[key].length === dq[key].length && dn[key].every((v, i) => Math.abs(v - dq[key][i]) < 1e-6), 'flesh draw data == HEAD: ' + key);
+  const corners = d => { const out = []; for (let i = 0; i < d.triCount; i += 3) out.push([0, 1, 2].map(k => [0, 1, 2].map(a => d.triPositions[(i + k) * 3 + a].toFixed(5)).join(',')).sort().join(' ')); return out.sort(); };
+  ok(dn.triPositions.length === dq.triPositions.length && corners(dn).join('|') === corners(dq).join('|'), 'flesh draw data == HEAD: the same triangles, in any order');
   ok(dn.triCount === dq.triCount && dn.lineCount === dq.lineCount && dn.dotCount === dq.dotCount, 'flesh counts');
 }
 {
