@@ -346,7 +346,7 @@ const SkeletonFitJointsUI = (() => {
       if (!b || !undo || undo.bodyId !== b.id) return;
       const saved = undo;
       builtKey = '';
-      change(b, () => { J.apply(b, J.validate(JSON.parse(saved.data), names(b)), 'custom'); b.joints = JSON.parse(saved.joints); b.tilt = saved.tilt; }, 'Undone.');
+      change(b, () => { b.joints = JSON.parse(saved.joints); J.apply(b, J.validate(JSON.parse(saved.data), names(b)), 'custom'); b.tilt = saved.tilt; }, 'Undone.');
       refreshView();
     }
     function applyPose() {

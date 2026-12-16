@@ -11,7 +11,7 @@ const SkeletonFitJoints = (() => {
     hinge: { min: [-45, 0, 0], max: [45, 0, 0] }, ball: { min: [-45, -45, -45], max: [45, 45, 45] }, jaw: { min: [0, 0, -0.01], max: [33, 0.011, 0.01] },
     slider: { min: [-0.02, 0, 0], max: [0.02, 0, 0] }, fixed: { min: [0, 0, 0], max: [0, 0, 0] }
   };
-  const TRACK = [0.015, 40, 15, 0.1], TRACK_SPAN = [[0, 0.05], [0, 80], [0, 45], [0.02, 0.5]];
+  const TRACK = [0.015, 40, 8, 0.1], TRACK_SPAN = [[0, 0.05], [0, 80], [0, 45], [0.02, 0.5]];
   const turns = type => type === 'hinge' || type === 'jaw';
   const MAX_CUSTOM = 200;
   const T = SkeletonFitJointTable, LABELS = {};
@@ -247,7 +247,7 @@ const SkeletonFitJoints = (() => {
     const seen = body.jointStock || (body.jointStock = {});
     for (const id of JOINT_NAMES) {
       const now = defaultMeta(body, id), was = seen[id], m = body.jointMeta[id];
-      if (was && turns(now.type) && sameMeta(m, was) && !sameMeta(now, was)) { const v = value(body, id); Object.assign(m, now); setValue(body, id, v); }
+      if (was && turns(now.type) && sameMeta(m, was) && !sameMeta(now, was)) { const v = value(body, id); Object.assign(m, cloneMeta(now)); setValue(body, id, v); }
       seen[id] = now;
     }
     body.jointStockOf = body.stockBalls;

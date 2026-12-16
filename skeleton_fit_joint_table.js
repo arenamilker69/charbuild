@@ -5,7 +5,7 @@ const SkeletonFitJointTable = (() => {
   const hinge = (axis, min, max) => ({ type: 'hinge', axis, limits: { min: [min, 0, 0], max: [max, 0, 0] } });
   const jaw = (min, max, track) => ({ type: 'jaw', axis: [1, 0, 0], limits: { min, max }, track });
   const PARTS = {
-    jaw: { label: 'Jaw', midline: true, up: 'c0c1', anchor: 'Head', between: ['Head', 'Jaw'], bones: /^Jaw$/, meta: jaw([0, -0.001, -0.01], [33, 0.011, 0.01], [0.015, 40, 15, 0.1065]) },
+    jaw: { label: 'Jaw', midline: true, up: 'c0c1', anchor: 'Head', between: ['Head', 'Jaw'], bones: /^Jaw$/, meta: jaw([0, -0.001, -0.01], [33, 0.011, 0.01], [0.015, 40, 8, 0.1065]) },
     girdle: { label: 'collarbone / girdle', up: 't4t5', anchor: 'Sternum', between: ['Sternum', 'Clavicula_'], bones: /^(Scapula|Clavicula)$/, meta: ball([-40, -15, -10], [10, 15, 45]) },
     shoulder: { label: 'shoulder joint', up: 'girdle', anchor: 'Scapula_', between: ['Scapula_', 'Humerus_'], bones: /^Humerus$/, meta: ball([0, -130, -130], [180, 45, 90]) },
     elbow: { label: 'elbow', up: 'shoulder', anchor: 'Humerus_', between: ['Humerus_', 'Radius_'], bones: /^Ulna$/, meta: hinge([0, 0.5, 0.866], 0, 150) },

@@ -85,6 +85,7 @@ const SkeletonFitJointsIO = (() => {
   }
   function apply(body, data, values = 'all') {
     ensure(body);
+    const held = values === 'none' ? { slide: body.jointSlide, meta: body.jointMeta } : null;
     body.jointMeta = Object.fromEntries(JOINT_NAMES.map(id => {
       const from = data.standard[id], m = from.stock ? J.defaultMeta(body, id) : cloneMeta(from);
       if (from.pivot) m.pivot = { bone: from.pivot.bone, local: from.pivot.local.slice() };
@@ -96,10 +97,11 @@ const SkeletonFitJointsIO = (() => {
     body.jointSlide = {};
     touch(body);
     for (const id of JOINT_NAMES) {
-      const m = body.jointMeta[id], v = data.standard[id].value;
+      const m = body.jointMeta[id], own = held && held.meta[id].type === m.type ? held.slide[id] : undefined;
+      const v = !held ? data.standard[id].value : own === undefined ? null : m.type === 'jaw' ? [0, own[0], own[1]] : [own, 0, 0];
       if (values === 'all') setValue(body, id, v);
-      else if (values === 'custom' && m.type === 'slider' && v[0]) body.jointSlide[id] = clampValue(m, v)[0];
-      else if (values === 'custom' && m.type === 'jaw' && (v[1] || v[2])) body.jointSlide[id] = clampValue(m, [J.value(body, id)[0], v[1], v[2]]).slice(1);
+      else if (v && m.type === 'slider') { const slide = clampValue(m, v)[0]; if (slide) body.jointSlide[id] = slide; }
+      else if (v && m.type === 'jaw') { const slide = clampValue(m, [J.value(body, id)[0], v[1], v[2]]).slice(1); if (slide[0] || slide[1]) body.jointSlide[id] = slide; }
     }
     for (const j of data.custom) setValue(body, j.id, values === 'none' ? [0, 0, 0] : j.value);
     return body;

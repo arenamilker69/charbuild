@@ -138,13 +138,11 @@ const SkeletonFitPose = (() => {
     let m = IDENTITY, t = ZERO;
     for (let k = 0; k < upto; k++) {
       const id = chain[k], op = body.jointOps && body.jointOps[id], p = body.pivots[id] || ZERO;
-      const c = [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2]];
-      const turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO);
-      const r = m === IDENTITY ? turn : mul(mul(m, turn), transpose(m));
+      const turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO), before = mulVec(m, p);
       const s = !op || !op.shift ? ZERO : m === IDENTITY ? op.shift : mulVec(m, op.shift);
-      const rc = mulVec(r, c), rt = mulVec(r, t);
-      t = [rt[0] + c[0] - rc[0] + s[0], rt[1] + c[1] - rc[1] + s[1], rt[2] + c[2] - rc[2] + s[2]];
-      m = mul(r, m);
+      m = m === IDENTITY ? turn : mul(m, turn);
+      const after = mulVec(m, p);
+      t = [t[0] + before[0] - after[0] + s[0], t[1] + before[1] - after[1] + s[1], t[2] + before[2] - after[2] + s[2]];
     }
     return { m, t };
   }
