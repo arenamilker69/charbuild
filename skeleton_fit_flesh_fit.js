@@ -5,19 +5,19 @@ const SkeletonFitFleshFit = (() => {
     : (typeof SkeletonFitFleshGeom !== 'undefined' ? SkeletonFitFleshGeom : {});
   const { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, evenSeedPoints, buildSeedPoints, buildNearestIndex } = G;
 
-  function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo, bounds) {
+  function shrinkPoint(pts, affected, cons, idx, midline, passes, minVol, topo, surface) {
     const seam=midline&&(topo?topo.seam.has(idx):HEX_SEAM.has(idx));
     const tris=topo?topo.tris:HEX_TRIS,p=pts[idx],startPt=p.slice();
     let bestPt=p.slice(),bestVol=hexVolume(pts,tris);
     const acceptFresh=candidate=>{
       const saved=pts[idx];pts[idx]=candidate.slice();const T=topoFor(pts,midline);
-      const valid=pointWithinProximityLimit(candidate,bounds)&&!isDegenerate(pts,minVol,T.tris)&&maxViolation(pts,cons,T.tris)<=1e-5;
+      const valid=!isDegenerate(pts,minVol,T.tris)&&maxViolation(pts,cons,T.tris)<=1e-5;
       const vol=valid?hexVolume(pts,T.tris):Infinity;pts[idx]=saved;
       return {valid,vol};
     };
     for(let pass=0;pass<passes;pass++){
       const c=centroidOf(pts),cur=pts[idx],toC=[c[0]-cur[0],c[1]-cur[1],c[2]-cur[2]],step=Math.hypot(...toC)||0.01;
-      const near=bounds?.nearest(cur).point,dirs=[toC,cornerInward(pts,idx,tris,topo?topo.affected[idx]:null)];
+      const near=surface?.nearest(cur).point,dirs=[toC,cornerInward(pts,idx,tris,topo?topo.affected[idx]:null)];
       if(near)dirs.push([near[0]-cur[0],near[1]-cur[1],near[2]-cur[2]]);
       const adj=new Set();
       if(topo&&topo.adjacency)for(const j of topo.adjacency[idx])adj.add(j);
@@ -41,9 +41,7 @@ const SkeletonFitFleshFit = (() => {
     return Math.abs(bestPt[0]-startPt[0])+Math.abs(bestPt[1]-startPt[1])+Math.abs(bestPt[2]-startPt[2])>1e-6;
   }
 
-  function pointWithinProximityLimit(point,limit){return !limit||limit.nearest(point).distance<=limit.max+1e-9;}
-  function withinProximityLimit(pts,limit){return pts.every(p=>pointWithinProximityLimit(p,limit));}
-  function volumeGradientPass(pts,cons,midline,minVol,bounds){
+  function volumeGradientPass(pts,cons,midline,minVol){
     const T=topoFor(pts,midline),grad=pts.map(()=>[0,0,0]);
     for(const f of T.tris){
       const [ia,ib,ic]=f,a=pts[ia],b=pts[ib],c=pts[ic];
@@ -62,13 +60,13 @@ const SkeletonFitFleshFit = (() => {
         if(midline&&T.seam.has(i))cand[i][0]=0;else if(midline&&cand[i][0]<0)cand[i][0]=0;
       }
       const TT=topoFor(cand,midline);
-      if(!withinProximityLimit(cand,bounds)||isDegenerate(cand,minVol,TT.tris)||maxViolation(cand,cons,TT.tris)>1e-5)continue;
+      if(isDegenerate(cand,minVol,TT.tris)||maxViolation(cand,cons,TT.tris)>1e-5)continue;
       if(hexVolume(cand,TT.tris)<base-1e-12){for(let i=0;i<pts.length;i++)pts[i]=cand[i];return true;}
     }
     return false;
   }
 
-  function reviveInactivePoints(pts, cons, midline, bounds) {
+  function reviveInactivePoints(pts, cons, midline) {
     if(pts.length<5||pts.length>16||!cons.length)return false;
     const axes=pcaAxes(cons),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
     for(const v of cons)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}
@@ -84,7 +82,7 @@ const SkeletonFitFleshFit = (() => {
         const cand=[sv[0]+d[0]*margin,sv[1]+d[1]*margin,sv[2]+d[2]*margin];
         if(midline){if(T.seam.has(idx))cand[0]=0;else if(cand[0]<0)cand[0]=0;}
         const old=pts[idx];pts[idx]=cand;const TT=topoFor(pts,midline),vol=hexVolume(pts,TT.tris);
-        const ok=TT.affected[idx]?.length>0&&pointWithinProximityLimit(cand,bounds)&&!isDegenerate(pts,undefined,TT.tris)&&maxViolation(pts,cons,TT.tris)<=1e-4;pts[idx]=old;
+        const ok=TT.affected[idx]?.length>0&&!isDegenerate(pts,undefined,TT.tris)&&maxViolation(pts,cons,TT.tris)<=1e-4;pts[idx]=old;
         if(ok&&vol<bestVol){best=cand;bestVol=vol;}
       }
       if(best){pts[idx]=best;changed=true;}
@@ -92,7 +90,7 @@ const SkeletonFitFleshFit = (() => {
     return changed;
   }
 
-  function repairContainment(pts, allCons, midline, locked, topo, bounds) {
+  function repairContainment(pts, allCons, midline, locked, topo) {
     let T = topo || topoFor(pts, midline); let seam = T.seam; const margin = 1e-5;
     let previousViolation = Infinity;
     for (;;) {
@@ -109,14 +107,14 @@ const SkeletonFitFleshFit = (() => {
         const movable = f.filter(pi => !locked || !locked.has(pi)); const targets = movable.length ? movable : f;
         let bestPi = -1, bestVol = Infinity, bestPt = null;
         const clampX = (pi, arr) => { if (midline && seam.has(pi)) arr[0]=0; else if (midline && arr[0] < 0) arr[0]=0; return arr; };
-        for (const pi of targets) { const old = pts[pi].slice(); const cand = clampX(pi, [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push]); pts[pi] = cand; const vol = hexVolume(pts,T.tris); const bad = !pointWithinProximityLimit(cand,bounds)||isDegenerate(pts,undefined,T.tris); pts[pi] = old; if (!bad && vol < bestVol) { bestVol=vol; bestPi=pi; bestPt=cand; } }
+        for (const pi of targets) { const old = pts[pi].slice(); const cand = clampX(pi, [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push]); pts[pi] = cand; const vol = hexVolume(pts,T.tris); const bad = isDegenerate(pts,undefined,T.tris); pts[pi] = old; if (!bad && vol < bestVol) { bestVol=vol; bestPi=pi; bestPt=cand; } }
         const oldAll = targets.map(pi => pts[pi].slice());
         for (let k=0;k<targets.length;k++) { const pi=targets[k], o=oldAll[k]; pts[pi] = clampX(pi, [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push]); }
-        const volAll = hexVolume(pts,T.tris); const allBad = !targets.every(pi=>pointWithinProximityLimit(pts[pi],bounds))||isDegenerate(pts,undefined,T.tris);
+        const volAll = hexVolume(pts,T.tris); const allBad = isDegenerate(pts,undefined,T.tris);
         for (let k=0;k<targets.length;k++) pts[targets[k]] = oldAll[k];
         if (!allBad && volAll < bestVol) { for (let k=0;k<targets.length;k++) { const pi=targets[k], o=oldAll[k]; pts[pi] = clampX(pi, [o[0]+nx*push, o[1]+ny*push, o[2]+nz*push]); } }
         else if (bestPi >= 0) { pts[bestPi] = bestPt; }
-        else { for (const pi of targets) { const old = pts[pi].slice(); const cand = clampX(pi, [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push]); pts[pi] = cand; if (pointWithinProximityLimit(cand,bounds)&&!isDegenerate(pts,undefined,T.tris)) { break; } pts[pi] = old; } }
+        else { for (const pi of targets) { const old = pts[pi].slice(); const cand = clampX(pi, [old[0]+nx*push, old[1]+ny*push, old[2]+nz*push]); pts[pi] = cand; if (!isDegenerate(pts,undefined,T.tris)) { break; } pts[pi] = old; } }
       }
       if (!anyBad && !isDegenerate(pts,undefined,T.tris)) return;
       T = topoFor(pts, midline); seam = T.seam;
@@ -129,8 +127,8 @@ const SkeletonFitFleshFit = (() => {
       let hi = 1;
       for (let g=0; g<30; g++) {
         const cand = uniformExpand(pts, hi, midline, T); const T2 = topoFor(cand, midline);
-        if (withinProximityLimit(cand,bounds)&&!isDegenerate(cand,undefined,T2.tris) && maxViolation(cand, allCons, T2.tris) <= 1e-5) {
-          let lo2=1, hi2=hi; for (let it=0; it<24; it++) { const mv=(lo2+hi2)/2; const c2=uniformExpand(pts,mv,midline,T); const TT=topoFor(c2,midline); if (withinProximityLimit(c2,bounds)&&!isDegenerate(c2,undefined,TT.tris) && maxViolation(c2,allCons,TT.tris)<=1e-5) hi2=mv; else lo2=mv; }
+        if (!isDegenerate(cand,undefined,T2.tris) && maxViolation(cand, allCons, T2.tris) <= 1e-5) {
+          let lo2=1, hi2=hi; for (let it=0; it<24; it++) { const mv=(lo2+hi2)/2; const c2=uniformExpand(pts,mv,midline,T); const TT=topoFor(c2,midline); if (!isDegenerate(c2,undefined,TT.tris) && maxViolation(c2,allCons,TT.tris)<=1e-5) hi2=mv; else lo2=mv; }
           const best = uniformExpand(pts, hi2, midline, T); for(let i=0;i<pts.length;i++) pts[i]=best[i]; return;
         }
         hi *= 1.4; if (hi > 200) break;
@@ -138,13 +136,13 @@ const SkeletonFitFleshFit = (() => {
     }
   }
 
-  function tryJointMove(pts, indices, cons, midline, dir, maxStep, minVol, topo, bounds) {
+  function tryJointMove(pts, indices, cons, midline, dir, maxStep, minVol, topo) {
     let T = topo || topoFor(pts, midline); const before = indices.map(i => pts[i].slice());
     const baseVol = hexVolume(pts, T.tris); let d = dir.slice(); const dl = Math.hypot(d[0],d[1],d[2]); if (dl < 1e-12) return false;
     d = [d[0]/dl*maxStep, d[1]/dl*maxStep, d[2]/dl*maxStep];
     const perPt = indices.map(i => { const dd=d.slice(); if (midline && T.seam.has(i)) { dd[0] = -pts[i][0]; } return dd; });
     const clampPt = (i,p) => { if (midline && T.seam.has(i)) p[0]=0; else if (midline && p[0] < 0) p[0]=0; return p; };
-    const testOk = () => { if(!indices.every(i=>pointWithinProximityLimit(pts[i],bounds)))return false; const TT = topoFor(pts, midline); const c = centroidOf(pts); for (let t=0;t<TT.tris.length;t++) { const f=TT.tris[t], a=pts[f[0]], b=pts[f[1]], dv=pts[f[2]]; const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2]; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if (len<1e-12) return false; nx/=len; ny/=len; nz/=len; let pd=nx*a[0]+ny*a[1]+nz*a[2]; if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; pd=-pd; } for (let i=0;i<cons.length;i++) { const v=cons[i]; if (nx*v[0]+ny*v[1]+nz*v[2]-pd > 1e-5) return false; } } return true; };
+    const testOk = () => { const TT = topoFor(pts, midline); const c = centroidOf(pts); for (let t=0;t<TT.tris.length;t++) { const f=TT.tris[t], a=pts[f[0]], b=pts[f[1]], dv=pts[f[2]]; const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2], vx=dv[0]-a[0],vy=dv[1]-a[1],vz=dv[2]-a[2]; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz); if (len<1e-12) return false; nx/=len; ny/=len; nz/=len; let pd=nx*a[0]+ny*a[1]+nz*a[2]; if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; pd=-pd; } for (let i=0;i<cons.length;i++) { const v=cons[i]; if (nx*v[0]+ny*v[1]+nz*v[2]-pd > 1e-5) return false; } } return true; };
     for (let k=0;k<indices.length;k++) pts[indices[k]] = clampPt(indices[k], [before[k][0]+perPt[k][0]*0.002, before[k][1]+perPt[k][1]*0.002, before[k][2]+perPt[k][2]*0.002]);
     if (!testOk()) { for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k]; return false; }
     let lo=0, hi=1; for (let g=0; g<5; g++) { for (let k=0;k<indices.length;k++) pts[indices[k]]=clampPt(indices[k],[before[k][0]+perPt[k][0]*hi*2, before[k][1]+perPt[k][1]*hi*2, before[k][2]+perPt[k][2]*hi*2]); if (testOk()) hi*=2; else break; }
@@ -153,7 +151,7 @@ const SkeletonFitFleshFit = (() => {
     const T2 = topoFor(pts, midline); if (!isDegenerate(pts, minVol, T2.tris) && hexVolume(pts, T2.tris) < baseVol - 1e-12) return true;
     for (let k=0;k<indices.length;k++) pts[indices[k]]=before[k]; return false;
   }
-  function jointPass(pts, cons, midline, minVol, bounds) {
+  function jointPass(pts, cons, midline, minVol) {
     let moved = false; const T = topoFor(pts, midline); const c = centroidOf(pts);
     for (const face of T.faces) {
       if (!face || face.length < 3) continue;
@@ -162,10 +160,10 @@ const SkeletonFitFleshFit = (() => {
       let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const len=Math.hypot(nx,ny,nz)||1; nx/=len; ny/=len; nz/=len;
       let pd=nx*a[0]+ny*a[1]+nz*a[2]; if (nx*c[0]+ny*c[1]+nz*c[2]-pd > 0){ nx=-nx; ny=-ny; nz=-nz; }
       const toC=[c[0]-fc[0], c[1]-fc[1], c[2]-fc[2]]; const step=Math.max(Math.hypot(toC[0],toC[1],toC[2]), 0.01);
-      if (tryJointMove(pts, face, cons, midline, [-nx,-ny,-nz], step*2, minVol, T, bounds)) moved=true;
-      if (tryJointMove(pts, face, cons, midline, toC, step*2, minVol, T, bounds)) moved=true;
+      if (tryJointMove(pts, face, cons, midline, [-nx,-ny,-nz], step*2, minVol, T)) moved=true;
+      if (tryJointMove(pts, face, cons, midline, toC, step*2, minVol, T)) moved=true;
     }
-    for (const e of T.edges) { const em=[(pts[e[0]][0]+pts[e[1]][0])/2,(pts[e[0]][1]+pts[e[1]][1])/2,(pts[e[0]][2]+pts[e[1]][2])/2]; const toC=[c[0]-em[0],c[1]-em[1],c[2]-em[2]]; if (tryJointMove(pts, e, cons, midline, toC, Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01)*2, minVol, T, bounds)) moved=true; }
+    for (const e of T.edges) { const em=[(pts[e[0]][0]+pts[e[1]][0])/2,(pts[e[0]][1]+pts[e[1]][1])/2,(pts[e[0]][2]+pts[e[1]][2])/2]; const toC=[c[0]-em[0],c[1]-em[1],c[2]-em[2]]; if (tryJointMove(pts, e, cons, midline, toC, Math.max(Math.hypot(toC[0],toC[1],toC[2]),0.01)*2, minVol, T)) moved=true; }
     return moved;
   }
 
@@ -182,7 +180,7 @@ const SkeletonFitFleshFit = (() => {
     const minVol = aabbVol * 1e-9;
     const cMid = [(min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2];
     const axes = pcaAxes(allCons),diagonal=Math.hypot(max[0]-min[0],max[1]-min[1],max[2]-min[2]);
-    const proximityLimit={nearest:buildNearestIndex(allCons,boneFaces),max:Math.max(1e-6,diagonal*0.10)};
+    const surface={nearest:buildNearestIndex(allCons,boneFaces),size:Math.max(1e-6,diagonal)};
     let starts = [];
     const seam8 = new Set([0,3,4,7]);
     const tag = (pts,dynamicSeam=false) => { pts._seam = midline ? (pointCount===8&&!dynamicSeam ? new Set(seam8) : (pts._seam || new Set())) : new Set(); return pts; };
@@ -208,11 +206,11 @@ const SkeletonFitFleshFit = (() => {
       const T2=topoFor(pts,midline);
       if(!isDegenerate(pts,undefined,T2.tris)&&maxViolation(pts,allCons,T2.tris)<=1e-3)validStarts.push(pts);
     }
-    return { allCons, baseCons, minVol, starts: validStarts.length ? validStarts : [], pointCount, proximityLimit };
+    return { allCons, baseCons, minVol, starts: validStarts.length ? validStarts : [], pointCount, surface };
   }
 
   function solveFrom(startPts, ctx) {
-    const { allCons, baseCons, minVol, midline, proximityLimit } = ctx;
+    const { allCons, baseCons, minVol, midline, surface } = ctx;
     const pointCount = startPts.length;
     const order = Array.from({length: pointCount}, (_,i)=>i);
     const c0 = centroidOf(startPts);
@@ -220,17 +218,17 @@ const SkeletonFitFleshFit = (() => {
     const runPass = (target, cset, n, jp) => {
       for (let pass=0; pass<n; pass++) {
         let moved=false;
-        for (const i of order) { const T=topoFor(target,midline); if (shrinkPoint(target,T.affected[i]||[],cset,i,midline,2,minVol,T,proximityLimit)) moved=true; }
-        if(reviveInactivePoints(target,allCons,midline,proximityLimit))moved=true;
-        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline, minVol, proximityLimit)) moved=true; }
+        for (const i of order) { const T=topoFor(target,midline); if (shrinkPoint(target,T.affected[i]||[],cset,i,midline,2,minVol,T,surface)) moved=true; }
+        if(reviveInactivePoints(target,allCons,midline))moved=true;
+        if (jp && pass % 3 === 0) { const jc = cset.length > 1000 ? sampleVerts(cset, 1000) : cset; if (jointPass(target, jc, midline, minVol)) moved=true; }
         if (!moved) break;
       }
     };
     const pts=clonePts(startPts);let cons=baseCons.slice();
     if (midline) { const Tm=topoFor(pts, midline); for (const i of Tm.seam) pts[i][0]=0; }
-    reviveInactivePoints(pts,allCons,midline,proximityLimit);
+    reviveInactivePoints(pts,allCons,midline);
     const shrinkAll = (n, jp) => { runPass(pts, cons, n, jp); uniformShrinkToFit(pts, cons, midline, minVol, topoFor(pts,midline)); runPass(pts, cons, Math.max(2, n-2), jp); };
-    shrinkAll(10, true); repairContainment(pts, allCons, midline, null, null, proximityLimit);
+    shrinkAll(10, true); repairContainment(pts, allCons, midline, null, null);
     for (let round=0; round<3; round++) {
       const viol = []; const cc = centroidOf(pts); const T = topoFor(pts, midline);
       for (let t=0;t<T.tris.length;t++) {
@@ -242,16 +240,16 @@ const SkeletonFitFleshFit = (() => {
       }
       if (viol.length === 0) break;
       for (const v of viol) cons.push(v); if (cons.length > 3000) cons = sampleVerts(cons, 2000).concat(viol.slice(-300));
-      repairContainment(pts, allCons, midline, null, null, proximityLimit); shrinkAll(6, true); repairContainment(pts, allCons, midline, null, null, proximityLimit);
+      repairContainment(pts, allCons, midline, null, null); shrinkAll(6, true); repairContainment(pts, allCons, midline, null, null);
     }
     let bestLocal = clonePts(pts); let bestVol = hexVolume(bestLocal, topoFor(bestLocal,midline).tris);
     const accept = (cand) => {
-      repairContainment(cand, cons, midline, null, topoFor(cand, midline), proximityLimit);
+      repairContainment(cand, cons, midline, null, topoFor(cand, midline));
       uniformShrinkToFit(cand, cons, midline, minVol, topoFor(cand,midline));
-      runPass(cand, cons, 4, false); repairContainment(cand, allCons, midline, null, null, proximityLimit);
+      runPass(cand, cons, 4, false); repairContainment(cand, allCons, midline, null, null);
       uniformShrinkToFit(cand, cons, midline, minVol, topoFor(cand,midline));
       const TT = topoFor(cand, midline); const v = hexVolume(cand, TT.tris);
-      if (v < bestVol - 1e-9 && withinProximityLimit(cand,proximityLimit) && !isDegenerate(cand, minVol, TT.tris) && maxViolation(cand, allCons, TT.tris) <= 1e-4) { bestLocal = clonePts(cand); bestVol = v; for (let i=0;i<pts.length;i++) pts[i]=bestLocal[i]; return true; }
+      if (v < bestVol - 1e-9 && !isDegenerate(cand, minVol, TT.tris) && maxViolation(cand, allCons, TT.tris) <= 1e-4) { bestLocal = clonePts(cand); bestVol = v; for (let i=0;i<pts.length;i++) pts[i]=bestLocal[i]; return true; }
       return false;
     };
     for (let round=0; round<2; round++) {
@@ -265,25 +263,25 @@ const SkeletonFitFleshFit = (() => {
             const cand = clonePts(bestLocal); cand[idx] = [p[0]+dir[0]/dl*tl*sc, p[1]+dir[1]/dl*tl*sc, p[2]+dir[2]/dl*tl*sc];
             if (midline && topoFor(bestLocal,midline).seam.has(idx)) cand[idx][0]=0;
             else if (midline && cand[idx][0] < 0) cand[idx][0]=0;
-            const locked = new Set([idx]); repairContainment(cand, cons, midline, locked, topoFor(cand, midline), proximityLimit); repairContainment(cand, allCons, midline, locked, null, proximityLimit);
-            for (let pass=0; pass<4; pass++) { let moved=false; const TT=topoFor(cand,midline); for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, TT.affected[i] || [], cons, i, midline, 1, minVol, TT, proximityLimit)) moved=true; } if (!moved) break; }
+            const locked = new Set([idx]); repairContainment(cand, cons, midline, locked, topoFor(cand, midline)); repairContainment(cand, allCons, midline, locked, null);
+            for (let pass=0; pass<4; pass++) { let moved=false; const TT=topoFor(cand,midline); for (const i of order) { if (i===idx) continue; if (shrinkPoint(cand, TT.affected[i] || [], cons, i, midline, 1, minVol, TT, surface)) moved=true; } if (!moved) break; }
             accept(cand);
           }
         }
       }
     }
-    const preFinal = clonePts(pts); runPass(pts, cons, 6, true); repairContainment(pts, allCons, midline, null, null, proximityLimit);
-    uniformShrinkToFit(pts, cons, midline, minVol, topoFor(pts,midline)); runPass(pts, cons, 4, true); repairContainment(pts, allCons, midline, null, null, proximityLimit);
+    const preFinal = clonePts(pts); runPass(pts, cons, 6, true); repairContainment(pts, allCons, midline, null, null);
+    uniformShrinkToFit(pts, cons, midline, minVol, topoFor(pts,midline)); runPass(pts, cons, 4, true); repairContainment(pts, allCons, midline, null, null);
     const Tf = topoFor(pts, midline);
-    if (!withinProximityLimit(pts,proximityLimit) || isDegenerate(pts, minVol, Tf.tris) || maxViolation(pts, allCons, Tf.tris) > 1e-3) { for (let i=0;i<pts.length;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline, null, null, proximityLimit); }
+    if (isDegenerate(pts, minVol, Tf.tris) || maxViolation(pts, allCons, Tf.tris) > 1e-3) { for (let i=0;i<pts.length;i++) pts[i]=preFinal[i]; repairContainment(pts, allCons, midline, null, null); }
     const Tfin = topoFor(pts, midline);
-    if (!withinProximityLimit(pts,proximityLimit) || isDegenerate(pts, minVol, Tfin.tris) || maxViolation(pts, allCons, Tfin.tris) > 1e-3) { const s0 = clonePts(startPts); repairContainment(s0, allCons, midline, null, null, proximityLimit); for(let i=0;i<pts.length;i++) pts[i]=s0[i]; }
+    if (isDegenerate(pts, minVol, Tfin.tris) || maxViolation(pts, allCons, Tfin.tris) > 1e-3) { const s0 = clonePts(startPts); repairContainment(s0, allCons, midline, null, null); for(let i=0;i<pts.length;i++) pts[i]=s0[i]; }
     const Tfin2 = topoFor(pts, midline),beforeGradient=clonePts(pts),beforeGradientVol=hexVolume(pts,Tfin2.tris);
-    for(let i=0;i<8&&volumeGradientPass(pts,allCons,midline,minVol,proximityLimit);i++){}
+    for(let i=0;i<8&&volumeGradientPass(pts,allCons,midline,minVol);i++){}
     const Tgrad=topoFor(pts,midline),gradVol=hexVolume(pts,Tgrad.tris);
     if(isDegenerate(pts,minVol,Tgrad.tris)||maxViolation(pts,allCons,Tgrad.tris)>1e-3||gradVol>beforeGradientVol+1e-10)for(let i=0;i<pts.length;i++)pts[i]=beforeGradient[i];
     const Tout=topoFor(pts,midline);
-    return { pts, vol: hexVolume(pts, Tout.tris), ok: withinProximityLimit(pts,proximityLimit)&&maxViolation(pts, allCons, Tout.tris) <= 1e-3 && !isDegenerate(pts, minVol, Tout.tris) };
+    return { pts, vol: hexVolume(pts, Tout.tris), ok: maxViolation(pts, allCons, Tout.tris) <= 1e-3 && !isDegenerate(pts, minVol, Tout.tris) };
   }
 
   function clonePts(pts) { const out = pts.map(p=>p.slice()); if (pts._seam) out._seam = new Set(pts._seam); return out; }
@@ -325,12 +323,10 @@ const SkeletonFitFleshFit = (() => {
     return pts;
   }
 
-  function finalizeBest(best, midline, paddingPct, proximityLimit) {
+  function finalizeBest(best, midline, paddingPct) {
     const pts=best.pts,c=centroidOf(pts),requested=Math.max(1,1+(Number(paddingPct)||0)/100),T=topoFor(pts,midline);
     const expand=s=>pts.map((p,i)=>{const out=[c[0]+(p[0]-c[0])*s,c[1]+(p[1]-c[1])*s,c[2]+(p[2]-c[2])*s];if(midline&&T.seam.has(i))out[0]=0;else if(midline&&out[0]<0)out[0]=0;return out;});
-    let lo=1,hi=requested;if(withinProximityLimit(expand(hi),proximityLimit))return expand(hi);
-    for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(withinProximityLimit(expand(mid),proximityLimit))lo=mid;else hi=mid;}
-    return expand(lo);
+    return expand(requested);
   }
 
   function makeExplorationStarts(candidate,ctx){
@@ -373,11 +369,11 @@ const SkeletonFitFleshFit = (() => {
   function fitHex(boneVerts, midline, paddingPct, pointCount, boneFaces, searchSeed = 0, searchAttempts = 10) {
     const pc=normalizePointCount(pointCount),ctx=buildCtx(boneVerts,midline,pc,boneFaces);ctx.midline=midline;
     if (pc < 8) {
-      const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.proximityLimit,
+      const points = G.fitSurfaceHull(ctx.allCons, pc, midline, ctx.surface,
         candidate => repairContainment(candidate, ctx.allCons, midline, null, null, null), searchAttempts, searchSeed);
       if (points) {
         const candidate = { pts: points, vol: hexVolume(points, topoFor(points, midline).tris), ok: true };
-        if (strictCandidate(candidate, ctx)) return finalizeBest(candidate, midline, paddingPct, null);
+        if (strictCandidate(candidate, ctx)) return finalizeBest(candidate, midline, paddingPct);
       }
       if (pc === 6) throw new Error(`No contained ${pc}-point fit was found.`);
     }
@@ -385,12 +381,12 @@ const SkeletonFitFleshFit = (() => {
     if(pc>8){
       const base=fitHex(boneVerts,midline,0,8,boneFaces),baseTopo=topoFor(base,midline),baseVol=hexVolume(base,baseTopo.tris);
       let fallback=null;
-      try{const fallbackPts=extendBaselinePoints(base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:withinProximityLimit(fallbackPts,ctx.proximityLimit)&&!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
+      try{const fallbackPts=extendBaselinePoints(base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
       best=best&&best.ok&&best.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?best:(fallback||best);
     }
     if(!best?.ok)throw new Error(`No contained ${pc}-point fit was found.`);
     best=exploreCandidate(best,ctx);
-    return finalizeBest(best,midline,paddingPct,ctx.proximityLimit);
+    return finalizeBest(best,midline,paddingPct);
   }
 
   async function fitHexParallel(boneVerts, midline, paddingPct, pointCount, boneFaces) {
@@ -414,12 +410,7 @@ const SkeletonFitFleshFit = (() => {
       });
       const batches = (await Promise.all(chunks.map((count, i) => runSurface(i + 1, count)))).filter(Boolean);
       if (!batches.length) throw new Error('No parallel surface-fit worker found a valid fit.');
-      const ctx = buildCtx(boneVerts, midline, pc, boneFaces), limit = ctx.proximityLimit;
-      const distanceCost = pts => {
-        const ds = pts.map(p => limit.nearest(p).distance), scale = Math.max(limit.max, 1e-8);
-        const exp = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
-        return scale * (ds.reduce((sum, d) => sum + exp(d), 0) / ds.length + 0.3 * exp(Math.max(...ds)));
-      };
+      const ctx = buildCtx(boneVerts, midline, pc, boneFaces), distanceCost = pts => G.surfaceCost(pts.map(p => ctx.surface.nearest(p).distance));
       return batches.reduce((best, candidate) => !best || distanceCost(candidate) < distanceCost(best) ? candidate : best, null);
     }
     const ctx=buildCtx(boneVerts,midline,pc,boneFaces),starts=ctx.starts;ctx.midline=midline;
@@ -437,7 +428,7 @@ const SkeletonFitFleshFit = (() => {
       const baseline=await baselinePromise;if(baseline.error)throw baseline.error;
       const baseTopo=topoFor(baseline.base,midline),baseVol=hexVolume(baseline.base,baseTopo.tris);
       let fallback=null;
-      try{const fallbackPts=extendBaselinePoints(baseline.base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:withinProximityLimit(fallbackPts,ctx.proximityLimit)&&!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
+      try{const fallbackPts=extendBaselinePoints(baseline.base,pc,midline,ctx.allCons),T=topoFor(fallbackPts,midline);fallback={pts:fallbackPts,vol:hexVolume(fallbackPts,T.tris),ok:!isDegenerate(fallbackPts,ctx.minVol,T.tris)&&maxViolation(fallbackPts,ctx.allCons,T.tris)<=1e-5};best=chooseCandidate(best,solveFrom(fallbackPts,ctx));}catch(e){}
       best=best&&best.ok&&best.vol<=baseVol+Math.max(1e-12,baseVol*1e-8)?best:(fallback||best);
     }
     if(!best?.ok)throw new Error(`No contained ${pc}-point fit was found.`);
@@ -447,7 +438,7 @@ const SkeletonFitFleshFit = (() => {
       for(const result of explored)if(result?.best)best=chooseCandidate(best,result.best);
       if(best.vol>=before-1e-9)break;
     }
-    return finalizeBest(best,midline,paddingPct,ctx.proximityLimit);
+    return finalizeBest(best,midline,paddingPct);
   }
 
   const W = (typeof module !== 'undefined' && module.exports) ? require('./skeleton_fit_flesh_wrap.js') : SkeletonFitFleshWrap;
@@ -468,7 +459,7 @@ const SkeletonFitFleshFit = (() => {
         let best = null; for (const s of starts) best = chooseCandidate(best, solveFrom(s, ctx));
         wt.parentPort.postMessage({ best });
       }
-    } catch (e) { /* browser/no worker_threads */ }
+    } catch (e) {}
   }
 
   if (typeof module !== 'undefined') module.exports = api;

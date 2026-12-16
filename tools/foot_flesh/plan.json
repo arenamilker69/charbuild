@@ -1,23 +1,28 @@
 {
   "shapes": [
-    ["Cal", 16, 20], ["Tal", 14, 12], ["Nav", 12, 18], ["Cub", 12, 18],
-    ["MedCun", 8, 18], ["InterCun", 8, 15], ["LatCun", 8, 15],
-    ["FootMeta1", 10, 25], ["FootMeta2", 8, 25], ["FootMeta3", 8, 25], ["FootMeta4", 8, 25], ["FootMeta5", 8, 25],
-    ["FootProxP1", 8, 30], ["FootProxP2", 8, 30], ["FootProxP3", 8, 30], ["FootProxP4", 8, 30], ["FootProxP5", 8, 30],
-    ["FootMidP2", 8, 55], ["FootMidP3", 8, 55], ["FootMidP4", 8, 55], ["FootMidP5", 8, 55],
-    ["FootDistP1", 8, 33], ["FootDistP2", 8, 75], ["FootDistP3", 8, 75], ["FootDistP4", 8, 75], ["FootDistP5", 8, 75],
-    ["FootSesaLat", 8, 25], ["FootSesaMed", 8, 25]
+    ["Cal", 14, 0], ["Tal", 8, 0], ["Nav", 8, 0], ["Cub", 8, 0], ["MedCun", 8, 0], ["InterCun", 8, 0], ["LatCun", 8, 0],
+    ["FootMeta1", 8, 0], ["FootMeta2", 8, 0], ["FootMeta3", 8, 0], ["FootMeta4", 8, 0], ["FootMeta5", 8, 0],
+    ["FootProxP1", 8, 0], ["FootProxP2", 8, 0], ["FootProxP3", 8, 0], ["FootProxP4", 8, 0], ["FootProxP5", 8, 0],
+    ["FootMidP2", 8, 0], ["FootMidP3", 8, 0], ["FootMidP4", 8, 0], ["FootMidP5", 8, 0],
+    ["FootDistP1", 8, 0], ["FootDistP2", 8, 0], ["FootDistP3", 8, 0], ["FootDistP4", 8, 0], ["FootDistP5", 8, 0],
+    ["FootSesaLat", 8, 0], ["FootSesaMed", 8, 0]
+  ],
+  "wraps": [
+    ["Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun", "FootMeta1", "FootMeta2", "FootMeta3", "FootMeta4", "FootMeta5", "FootSesaLat", "FootSesaMed"],
+    ["Tal", "Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun", "FootMeta1", "FootMeta2", "FootMeta3", "FootMeta4", "FootMeta5", "FootSesaLat", "FootSesaMed"]
+  ],
+  "whole": ["Tal"],
+  "chains": [
+    ["FootMeta1", "FootProxP1", "FootDistP1"],
+    ["FootMeta2", "FootProxP2", "FootMidP2", "FootDistP2"],
+    ["FootMeta3", "FootProxP3", "FootMidP3", "FootDistP3"],
+    ["FootMeta4", "FootProxP4", "FootMidP4", "FootDistP4"],
+    ["FootMeta5", "FootProxP5", "FootMidP5", "FootDistP5"]
   ],
   "spread": 0.5,
-  "links": [
-    ["FootMeta1", "FootProxP1"], ["FootProxP1", "FootDistP1"],
-    ["FootMeta2", "FootProxP2"], ["FootProxP2", "FootMidP2"], ["FootMidP2", "FootDistP2"],
-    ["FootMeta3", "FootProxP3"], ["FootProxP3", "FootMidP3"], ["FootMidP3", "FootDistP3"],
-    ["FootMeta4", "FootProxP4"], ["FootProxP4", "FootMidP4"], ["FootMidP4", "FootDistP4"],
-    ["FootMeta5", "FootProxP5"], ["FootProxP5", "FootMidP5"], ["FootMidP5", "FootDistP5"],
-    ["FootMeta1", "FootMeta2"], ["FootMeta2", "FootMeta3"], ["FootMeta3", "FootMeta4"], ["FootMeta4", "FootMeta5"],
-    ["Cal", "FootMeta1"], ["Cal", "FootMeta2"], ["Cal", "FootMeta3"], ["Cal", "FootMeta4"], ["Cal", "FootMeta5"],
-    ["FootSesaLat", "FootMeta1"], ["FootSesaMed", "FootMeta1"],
-    ["Tal", "Cal"], ["Tal", "Nav"]
+  "poses": [
+    [0, 0, 0, 0, 0], [-40, 0, 0, 0, 0], [-70, 0, 0, 0, 0], [40, 35, 60, 0, 0], [45, 35, 60, 0, 0], [-20, 35, -30, 0, 0], [20, 15, 30, 0, 0],
+    [0, 0, 0, 35, 0], [0, 0, 0, 17, 0], [0, 0, 0, -15, 0], [45, 35, 60, 35, 0], [-70, 0, 0, -15, 0],
+    [0, 0, 0, 0, 20], [0, 0, 0, 0, -20], [-40, 0, 0, 0, 20], [-40, 0, 0, 0, -20], [40, 35, 60, 0, 20], [40, 35, 60, 0, -20]
   ]
 }

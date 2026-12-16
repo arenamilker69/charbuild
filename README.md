@@ -74,19 +74,21 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet** of the male and of the
-female body. Every foot bone has its own **Auto-shape** around it: heel bone 16
-points, ankle bone 14, navicular and cuboid 12, first metatarsal 10, every other
-bone 8 (cuneiforms, metatarsals, toe bones, the two sesamoids). That is 28
-shapes and 248 points per sex. The shapes are joined by links added
-afterwards: a band across every toe joint, one between neighbouring
-metatarsals, five from the heel to the metatarsals (the sole), two from the
-ankle bone to the heel and the navicular, two from the sesamoids to the first
-metatarsal. The shin bones have no flesh. It is ordinary flesh, so you can
-move, delete and extend it like your own. It is read from
-`standard_flesh.json`, which has the format of **Save flesh JSON**: to make
-your own flesh the standard, save it and put the file there under that name.
-`tools/foot_flesh` holds the list of shapes and links and the script that adds
-the links.
+female body: 160 points and 494 links on the male foot, 161 and 489 on the
+female one, each stored once and drawn on both feet. It is made with
+**Auto-shape** at **Flesh %** 0: 8 points around every foot bone, 14 around the
+heel bone. The shapes are then joined by links: one tight wrap of links around
+the points of the heel, the midfoot and the metatarsals, a second one that
+takes in the ankle bone, and a band of links across every toe joint. Last,
+every piece of skin that cannot be seen from outside in any pose of the toes
+and the foot is removed, with the links and points only it used. The toe
+bones keep their 8 points each; of the 118 points on the other bones 48 are
+left on the male foot and 49 on the female one. The shin bones have no flesh.
+It is ordinary flesh, so you can move, delete and extend it like your own. It
+is read from `standard_flesh.json`, which has the format of **Save flesh
+JSON**: to make your own flesh the standard, save it and put the file there
+under that name. `tools/foot_flesh` holds the recipe and the script that joins
+and prunes.
 
 A body stands on its flesh: the floor is under the lowest flesh point, or under
 the lowest bone where there is no flesh. While the Joints popup is open the
@@ -103,7 +105,7 @@ to make it the active bone (clicking selects, it does not add), then press
 point at the **middle of the bone** — `0 0 0` — whatever you clicked. With no point selected, a new point always
 goes on the bone the view currently has selected. With a point selected, a new point starts
 exactly on that selected point.
-**Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It lays flat faces against the bone, starting from a box that is squared up with the body, and turns them until the corners sit as close to the bone as they can while the shape still contains the whole bone; then it expands the shape by the chosen %. This takes about a second for most bones. With fewer than 8 points the older point-by-point search runs as well and the closer of the two results is kept. More points fit a bone more tightly: a long bone is wrapped well by 8, a compact one (heel, wrist and ankle bones, vertebrae) wants 12 or more. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
+**Auto-shape** builds a quick flesh volume around the active bone: set **Points** (min 4, no maximum; default 8), set **Flesh %** (how much to expand the fitted shape), then press **Add shape**. It lays flat faces against the bone, starting from a box that is squared up with the body, and turns them until the corners sit as close to the bone as they can while the shape still contains the whole bone; then it expands the shape about its middle by exactly the chosen %. With 0 the shape stays tight on the bone (a number below 0 counts as 0). There is no limit on how far a corner may end up from the bone: the fit only looks for the closest shape. From 8 points this takes about a second for most bones. With fewer than 8 points the older point-by-point search runs as well and the closer of the two results is kept; that takes several seconds, on a vertebra up to a minute. More points fit a bone more tightly: a long bone is wrapped well by 8, a compact one (heel, wrist and ankle bones, vertebrae) wants 12 or more. Midline bones (head/spine/sternum/sacrum) get a half-shape that mirrors cleanly across the body.
 The **Opacity** slider above the point list fades the flesh from solid to
 invisible so you can see the bones underneath; **Show point handles** hides only
 the bulky markers, leaving surfaces and connections visible. Drag in the view

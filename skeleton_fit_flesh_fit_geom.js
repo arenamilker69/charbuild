@@ -243,7 +243,8 @@ const SkeletonFitFleshGeom = (() => {
     }
     return pts;
   }
-  function fitSurfaceHull(points, count, midline, limit, finalize = null, attempts = 10, seedOffset = 0) {
+  function surfaceCost(distances) { return Math.max(0, ...distances) + 0.5 * distances.reduce((sum, d) => sum + d, 0) / Math.max(1, distances.length); }
+  function fitSurfaceHull(points, count, midline, surface, finalize = null, attempts = 10, seedOffset = 0) {
     let state = (2166136261 ^ count ^ Math.imul(seedOffset, 0x9e3779b1)) >>> 0;
     const stride = Math.max(1, Math.floor(points.length / 64));
     for (let i = 0; i < points.length; i += stride) for (let k = 0; k < 3; k++) state = Math.imul(state ^ Math.round(points[i][k] * 1e6), 16777619) >>> 0;
@@ -255,32 +256,14 @@ const SkeletonFitFleshGeom = (() => {
     };
     const score = pts => maxViolation(pts, points, topoFor(pts, midline).tris);
     const surfaceStats = pts => {
-      const hits = pts.map(p => limit.nearest(p));
+      const hits = pts.map(p => surface.nearest(p));
       return { hits, mean: hits.reduce((sum, hit) => sum + hit.distance, 0) / Math.max(1, hits.length), max: Math.max(0, ...hits.map(hit => hit.distance)) };
-    };
-    const exponentialDistanceCost = stats => {
-      const scale = Math.max(limit.max, 1e-8);
-      const exp = distance => Math.expm1(Math.min(40, 4 * (distance / scale) ** 2));
-      const mean = stats.hits.reduce((sum, hit) => sum + exp(hit.distance), 0) / Math.max(1, stats.hits.length);
-      return scale * (mean + 0.3 * exp(stats.max));
     };
     const penalty = (violation, stats, initial) => {
       const progress = 1 - Math.min(1, violation / Math.max(initial, 1e-8));
-      return violation + (0.03 + 0.35 * progress * progress) * exponentialDistanceCost(stats);
+      return violation + (0.03 + 0.35 * progress * progress) * (stats.max + 0.5 * stats.mean);
     };
-    const applySurfacePenalty = (pts, radius) => {
-      for (let i = 0; i < pts.length; i++) {
-        if (midline && pts._seam?.has(i)) { pts[i][0] = 0; continue; }
-        if (midline && pts[i][0] < 0) pts[i][0] = 0;
-        const hit = limit.nearest(pts[i]);
-        if (hit.distance > radius) {
-          const penalizedRadius = radius + (hit.distance - radius) * 0.03;
-          pts[i] = hit.point.map((x, k) => x + (pts[i][k] - x) * penalizedRadius / hit.distance);
-        }
-        if (midline && pts[i][0] < 0) pts[i][0] = 0;
-      }
-      return pts;
-    };
+    const keepSide = pts => { if (midline) for (let i = 0; i < pts.length; i++) if (pts._seam?.has(i) || pts[i][0] < 0) pts[i][0] = 0; return pts; };
     const repair = initial => {
       let pts = initial.map(p => p.slice());
       if (initial._seam) pts._seam = new Set(initial._seam);
@@ -305,12 +288,12 @@ const SkeletonFitFleshGeom = (() => {
           for (const p of points) worst = Math.max(worst, n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d);
           if (worst > 1e-5) for (const i of face) { for (let k = 0; k < 3; k++) grad[i][k] += n[k] * worst; uses[i]++; }
         }
-        const progress = 1 - Math.min(1, current / initialScore), beta = current;
+        const beta = current;
         let best = null, alpha = Infinity;
         for (const pull of [0, .12]) for (const step of [1, .7, .5, .35, .25, .15, .08, .04]) {
           const cand = pts.map((p, i) => clip(p.map((x, k) => x + step * ((uses[i] ? grad[i][k] / uses[i] : 0) + pull * (surface.hits[i].point[k] - x)))));
           if (pts._seam) cand._seam = new Set(pts._seam);
-          applySurfacePenalty(cand, limit.max * (1 + 0.35 * progress));
+          keepSide(cand);
           if (pts._seam) for (const i of pts._seam) cand[i][0] = 0;
           const value = score(cand);
           if (value >= beta - 1e-8 || value >= alpha) continue;
@@ -355,10 +338,10 @@ const SkeletonFitFleshGeom = (() => {
                 if (midline && parent.pts._seam?.has(i)) continue;
                 const p = cand[i], hit = parent.stats.hits[i], z = random() * 2 - 1, angle = random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
                 const randomDir = [r * Math.cos(angle), r * Math.sin(angle), z], pull = random() * 0.8, step = 0.05 + random() * 0.65;
-                cand[i] = p.map((x, k) => clip(x + step * (pull * (hit.point[k] - x) + randomDir[k] * limit.max * 0.12)));
+                cand[i] = p.map((x, k) => clip(x + step * (pull * (hit.point[k] - x) + randomDir[k] * surface.size * 0.012)));
               }
               if (parent.pts._seam) { cand._seam = new Set(parent.pts._seam); for (const i of cand._seam) cand[i][0] = 0; }
-              applySurfacePenalty(cand, limit.max * 1.35);
+              keepSide(cand);
               if (parent.pts._seam) for (const i of cand._seam) cand[i][0] = 0;
               let topo = topoFor(cand, midline), violation = score(cand);
               if (violation > beta && finalize && !isDegenerate(cand, undefined, topo.tris)) {
@@ -405,7 +388,7 @@ const SkeletonFitFleshGeom = (() => {
         finalize(candidate);
         const topo = topoFor(candidate, midline);
         if (maxViolation(candidate, points, topo.tris) > 1e-5 || isDegenerate(candidate, undefined, topo.tris)) continue;
-        const refined = refineSurfaceHull(candidate, points, midline, limit);
+        const refined = refineSurfaceHull(candidate, points, midline, surface);
         for (let i = 0; i < candidate.length; i++) candidate[i] = refined[i];
       }
       const cost = penalty(score(candidate), surfaceStats(candidate), seed.score);
@@ -414,15 +397,12 @@ const SkeletonFitFleshGeom = (() => {
     return best;
   }
 
-  function refineSurfaceHull(pts, constraints, midline, limit) {
+  function refineSurfaceHull(pts, constraints, midline, surface) {
     let current = pts.map(p => p.slice());
     if (pts._seam) current._seam = new Set(pts._seam);
     const measure = points => {
       const topo = topoFor(points, midline), violation = maxViolation(points, constraints, topo.tris);
-      const hits = points.map(p => limit.nearest(p)), distances = hits.map(hit => hit.distance);
-      const max = Math.max(...distances), scale = Math.max(limit.max, 1e-8);
-      const exp = distance => Math.expm1(Math.min(40, 4 * (distance / scale) ** 2));
-      const cost = scale * (distances.reduce((sum, distance) => sum + exp(distance), 0) / distances.length + 0.3 * exp(max));
+      const hits = points.map(p => surface.nearest(p)), cost = surfaceCost(hits.map(hit => hit.distance));
       return { topo, violation, hits, cost };
     };
     while (true) {
@@ -448,7 +428,7 @@ const SkeletonFitFleshGeom = (() => {
     }
     return current;
   }
-  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex, fitSurfaceHull, refineSurfaceHull };
+  return { HEX_QUADS, HEX_TRIS, HEX_AFFECTED, HEX_SEAM, normalizePointCount, sampleVerts, centroidOf, hexVolume, isDegenerate, containsAll, buildHullTopo, makeTopo, topoFor, maxViolation, uniformExpand, uniformShrinkToFit, cornerInward, pcaAxes, obbStart, fibonacciSphere, projectExtent, evenSeedPoints, buildSeedPoints, buildNearestIndex, surfaceCost, fitSurfaceHull, refineSurfaceHull };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SkeletonFitFleshGeom;
 else if (typeof globalThis !== 'undefined') globalThis.SkeletonFitFleshGeom = SkeletonFitFleshGeom;

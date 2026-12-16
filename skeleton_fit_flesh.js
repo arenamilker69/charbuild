@@ -1,12 +1,8 @@
 'use strict';
 
-// Hack flesh: points pinned to bone-local frames, connected into lines and
-// membranes. Points carry a normalised offset inside their bone's box, so they
-// follow the bone (offset, joint chain, world transform) and scale with it.
 const SkeletonFitFlesh = (() => {
   const SEXES = ['male', 'female'];
   const MAX_POINTS = Number.MAX_SAFE_INTEGER;
-  // offsets are fractions of the bone's box, so -1..1 is the box surface
   const LIMIT = 50;
   const SKIN = [0.93, 0.63, 0.55];
   const MEMBRANE = [0.95, 0.72, 0.62];
@@ -30,8 +26,6 @@ const SkeletonFitFlesh = (() => {
   function toFitted(point, body) {
     const frame = boneFrame(body, point.bone);
     if (!frame) return null;
-    // relative to the bone: 0,0,0 is the middle of the bone and 1 is its surface,
-    // so the point keeps its place on the bone at any body size
     return [0, 1, 2].map(i => frame.center[i] + point.local[i] * frame.half[i]);
   }
   function mirroredPosed(point, body) {
@@ -61,7 +55,6 @@ const SkeletonFitFlesh = (() => {
     const p = world.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i]);
     const local = SkeletonFitCamera.rotatePoint(SkeletonFitCamera.rotatePoint(p, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
     const fitted = undoBoneOffset(SkeletonFitPose.unposePoint(body, name, local), body, name);
-    // stored coordinates are relative to the bone: a fraction of its box
     const frame = boneFrame(body, name);
     return frame ? fitted.map((v, i) => (v - frame.center[i]) / frame.half[i]) : fitted;
   }
@@ -70,8 +63,6 @@ const SkeletonFitFlesh = (() => {
     if (other && body?.partBounds?.get(other)) return other;
     return bone;
   };
-  // "Humerus_L" and "Humerus_R" are the same flesh bone, shown as "Humerus".
-  // A side the mesh has but the body does not read as one bone on its own.
   const paired = (bone, body) => {
     const other = counterpart(bone);
     return Boolean(other) && Boolean(boneFrame(body, bone)) && Boolean(boneFrame(body, other));
@@ -79,7 +70,6 @@ const SkeletonFitFlesh = (() => {
   const fleshBoneOf = (bone, body) => (paired(bone, body) && /_L$/.test(bone) ? counterpart(bone) : bone);
   const isFleshBone = (bone, body) => paired(bone, body) ? /_R$/.test(bone) : true;
   const fleshBoneLabel = name => String(name || '').replace(/_[LR]$/, '');
-  // reflect across world x = 0, then express the result in the twin bone's frame
   function mirrorLocal(local, body, bone, twinBone) {
     const to = twinBone || twinBoneOf(bone, body);
     const target = boneFrame(body, to);
@@ -96,8 +86,6 @@ const SkeletonFitFlesh = (() => {
     store.points.push(point);
     return point;
   }
-  // Every point is mirrored by construction: it owns its reflected copy, so one
-  // entry in the list is both sides at once.
   function addPoint(store, body, bone, local) {
     if (store.points.length >= MAX_POINTS) throw new Error(`Flesh is capped at ${MAX_POINTS} points.`);
     if (!body.meshes.some(mesh => mesh.name === bone)) throw new Error('Select a bone in the 3D view first.');
@@ -157,7 +145,6 @@ const SkeletonFitFlesh = (() => {
     }
     return out;
   }
-  // closest point on a triangle (Ericson, Real-Time Collision Detection)
   function closestOnTriangle(p, a, b, c) {
     const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
     const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
@@ -181,7 +168,6 @@ const SkeletonFitFlesh = (() => {
     const v = vb * denom, w = vc * denom;
     return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
   }
-  // nearest point on the actual surface, so snapping does not fall into the inside
   function closestOnMesh(mesh, p) {
     let best = null, bestDistance = Infinity;
     const tri = [0, 0, 0];
@@ -196,8 +182,6 @@ const SkeletonFitFlesh = (() => {
   }
   function buildDrawData(body, store, activeIds) {
     if (!store || !store.points.length) return null;
-    // Every point is drawn twice, once per side, and every triangle and link
-    // with it, so the flesh is one mirrored surface rather than dots that drift.
     const posed = new Map(), mirrored = new Map();
     for (const point of store.points) {
       const q = posedPoint(point, body);
@@ -230,8 +214,6 @@ const SkeletonFitFlesh = (() => {
     const lineNormals = new Float32Array(lines.length * 12);
     const lineColors = new Float32Array(lines.length * 12);
     for (const [a, b] of lines) {
-      // Opposite-side pair: the two dots are already distinct places, so this is
-      // one link. Mirroring it would draw a second line back through the body.
       const pa = findPoint(store, a), pb = findPoint(store, b);
       const crossSide = pa && pb && pa.bone !== pb.bone && twinBoneOf(pa.bone, body) === pb.bone && !paired(pa.bone, body);
       for (const side of crossSide ? [posed] : [posed, mirrored]) {
@@ -365,15 +347,7 @@ const SkeletonFitFlesh = (() => {
       const batches = Array.from({ length: workerCount }, (_, i) => Math.floor(starts / workerCount) + (i < starts % workerCount ? 1 : 0));
       const candidates = (await Promise.all(batches.map((attempts, i) => run(i + 1, attempts)))).filter(Boolean);
       if (!candidates.length) throw new Error('No browser fit worker found a valid fit.');
-      const nearest = _geom.buildNearestIndex(mesh.vertices, mesh.faces);
-      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-      for (const p of mesh.vertices) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
-      const scale = Math.max(1e-8, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.1);
-      const cost = pts => {
-        const distances = pts.map(p => nearest(p).distance);
-        const exp = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
-        return scale * (distances.reduce((sum, d) => sum + exp(d), 0) / distances.length + 0.3 * exp(Math.max(...distances)));
-      };
+      const nearest = _geom.buildNearestIndex(mesh.vertices, mesh.faces), cost = pts => _geom.surfaceCost(pts.map(p => nearest(p).distance));
       return candidates.reduce((best, candidate) => !best || cost(candidate) < cost(best) ? candidate : best, null);
     }
   }
@@ -383,7 +357,6 @@ const SkeletonFitFlesh = (() => {
       const topo = _geom.buildHullTopo(pts);
       return topo.faces || topo.tris || [];
     }
-    // fallback: assume 8-point hexahedron ordering
     if (pts.length === 8) return [[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[3,2,6],[3,6,7],[0,3,7],[0,7,4],[1,5,6],[1,6,2]];
     return [];
   }

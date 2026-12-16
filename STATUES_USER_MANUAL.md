@@ -131,11 +131,11 @@ skeleton. It works alongside statues — both ride along in the same scene file.
    The **Opacity** slider fades the flesh so you can check the bones under it.
 4. **Auto-shape** (in the same panel) makes a quick volume around the active
    bone: set **Points** (minimum 4, default 8), set **Flesh %** (how much to
-   expand the fitted shape, 10% default), then click **Add shape**. It fits a
-   convex polyhedron with that many points around the bone and shrinks its
-   points one at a time while keeping the bone inside, then expands it by the
-   chosen %. Midline bones (head/spine/sternum) get a half-shape that mirrors
-   cleanly.
+   expand the fitted shape; 10 % default, 0 keeps it tight on the bone), then
+   click **Add shape**. It fits a convex shape with that many points as
+   closely around the bone as it can while the whole bone stays inside, then
+   expands it about its middle by exactly the chosen %. Midline bones
+   (head/spine/sternum) get a half-shape that mirrors cleanly.
 5. Points are mirrored automatically and there is no switch or extra entry. The
    left and right of a bone are one flesh bone: the panel shows `Humerus`, not
    `Humerus L` and `Humerus R`, so there is never a side to pick. Each

@@ -27,17 +27,7 @@ const SkeletonFitFleshWrap = (() => {
     }
     return out;
   }
-  function cost(pts, limit) {
-    const scale = Math.max(limit.max, 1e-8), grow = d => Math.expm1(Math.min(40, 4 * (d / scale) ** 2));
-    let sum = 0, worst = 0;
-    for (const p of pts) { const d = limit.nearest(p).distance; sum += grow(d); worst = Math.max(worst, d); }
-    return scale * (sum / Math.max(1, pts.length) + 0.3 * grow(worst));
-  }
-  function spread(pts, limit) {
-    let sum = 0, worst = 0;
-    for (const p of pts) { const d = limit.nearest(p).distance; sum += d; worst = Math.max(worst, d); }
-    return worst + 0.5 * sum / Math.max(1, pts.length);
-  }
+  const spread = (pts, nearest) => G.surfaceCost(pts.map(p => nearest(p).distance));
   function shape(normals, ctx) {
     const planes = normals.map(n => ({ n, h: ctx.support(n) + MARGIN }));
     if (ctx.midline) planes.push(SEAM);
@@ -45,7 +35,7 @@ const SkeletonFitFleshWrap = (() => {
     ctx.evals++;
     if (pts.length !== 2 * planes.length - 4) return null;
     for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (apart(pts[i], pts[j]) < ctx.gap) return null;
-    return { pts, normals, cost: spread(pts, ctx.limit) };
+    return { pts, normals, cost: spread(pts, ctx.nearest) };
   }
   function polish(start, ctx, rounds) {
     let best = start;
@@ -86,7 +76,7 @@ const SkeletonFitFleshWrap = (() => {
   function grow(best, ctx, faces) {
     while (best && best.normals.length < faces) {
       const centre = G.centroidOf(best.pts);
-      const order = best.pts.map(p => ({ p, hit: ctx.limit.nearest(p) })).sort((a, b) => b.hit.distance - a.hit.distance);
+      const order = best.pts.map(p => ({ p, hit: ctx.nearest(p) })).sort((a, b) => b.hit.distance - a.hit.distance);
       let next = null;
       for (const { p, hit } of order) {
         for (const n of [unit(mix(p, hit.point, 1, -1)), unit(mix(p, centre, 1, -1))]) {
@@ -108,7 +98,7 @@ const SkeletonFitFleshWrap = (() => {
   function addOne(best, ctx) {
     const planes = best.normals.map(n => ({ n, h: ctx.support(n) + MARGIN }));
     if (ctx.midline) planes.push(SEAM);
-    const order = best.pts.map(p => ({ p, hit: ctx.limit.nearest(p) })).sort((a, b) => b.hit.distance - a.hit.distance);
+    const order = best.pts.map(p => ({ p, hit: ctx.nearest(p) })).sort((a, b) => b.hit.distance - a.hit.distance);
     let pick = null;
     for (const v of order.slice(0, 6)) for (const w of order) {
       if (w === v || w.p.on.filter(i => v.p.on.includes(i)).length < 2) continue;
@@ -120,18 +110,18 @@ const SkeletonFitFleshWrap = (() => {
       const n = at(lo), all = corners([...planes, { n, h: dot(n, w.p) + 1e-9 }]);
       const near = all.filter(q => apart(q, w.p) < 1e-5), pts = all.filter(q => q === near[0] || !near.includes(q));
       if (!near.length || pts.length !== best.pts.length + 1 || !contained(pts, ctx)) continue;
-      const value = spread(pts, ctx.limit);
+      const value = spread(pts, ctx.nearest);
       if (!pick || value < pick.cost) pick = { pts, cost: value };
     }
     return pick ? pick.pts : null;
   }
-  function fit(cons, count, midline, limit) {
+  function fit(cons, count, midline, nearest, size) {
     if (!G.buildHullTopo || !(count >= 4)) return null;
     if (cons.length < 4) return null;
     const support = n => { let best = -Infinity; for (const p of cons) { const d = n[0] * p[0] + n[1] * p[1] + n[2] * p[2]; if (d > best) best = d; } return best; };
     const even = count - count % 2, faces = even / 2 + 2 - (midline ? 1 : 0), first = Math.min(faces, midline ? 5 : 6);
     const cut = faces * (faces - 1) * (faces - 2) / 6 * faces;
-    const ctx = { cons, midline, limit, support, gap: limit.max * 0.2, evals: 0, budget: Math.max(300, Math.min(6000, Math.floor(2e8 / (cut * 40)))) };
+    const ctx = { cons, midline, nearest, support, gap: size * 0.02, evals: 0, budget: Math.max(300, Math.min(6000, Math.floor(2e8 / (cut * 40)))) };
     let best = null;
     for (const normals of starts(first, G.pcaAxes(cons), midline)) {
       ctx.evals = 0;
@@ -163,23 +153,22 @@ const SkeletonFitFleshWrap = (() => {
     if (midline) out._seam = seam;
     return out;
   }
-  function limitFor(verts, midline, faces) {
+  function frameFor(verts, midline, faces) {
     const cons = midline ? verts.map(v => [Math.abs(v[0]), v[1], v[2]]) : verts;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const v of cons) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
     if (midline) lo[0] = 0;
-    return { cons, limit: { nearest: G.buildNearestIndex(cons, faces), max: Math.max(1e-6, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.10) } };
+    return { cons, nearest: G.buildNearestIndex(cons, faces), size: Math.max(1e-6, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])) };
   }
   function first(verts, midline, count, faces) {
-    const n = G.normalizePointCount(count), { cons, limit } = limitFor(verts, midline, faces);
+    const n = G.normalizePointCount(count), { cons, nearest, size } = frameFor(verts, midline, faces);
     let pts = null;
-    try { pts = fit(cons, n, midline, limit); } catch (error) { pts = null; }
-    const near = Boolean(pts) && pts.every(p => limit.nearest(p).distance <= limit.max);
-    return { n, limit, pts, done: Boolean(pts) && (n >= 8 || near) };
+    try { pts = fit(cons, n, midline, nearest, size); } catch (error) { pts = null; }
+    return { n, nearest, pts, done: Boolean(pts) && n >= 8 };
   }
   function settle(state, older, failure, midline, percent) {
     if (!older && !state.pts) throw failure || new Error(`No contained ${state.n}-point fit was found.`);
-    const pts = !older ? state.pts : !state.pts ? older : cost(state.pts, state.limit) <= cost(older, state.limit) ? state.pts : older;
+    const pts = !older ? state.pts : !state.pts ? older : spread(state.pts, state.nearest) <= spread(older, state.nearest) ? state.pts : older;
     return expand(pts, midline, percent);
   }
   const sync = older => (verts, midline, percent, count, faces, seed, attempts) => {
@@ -196,7 +185,7 @@ const SkeletonFitFleshWrap = (() => {
     try { pts = await older(verts, midline, 0, count, faces); } catch (error) { failure = error; }
     return settle(state, pts, failure, midline, percent);
   };
-  const api = { fit, cost, expand, limitFor, sync, later };
+  const api = { fit, spread, expand, frameFor, sync, later };
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })();
