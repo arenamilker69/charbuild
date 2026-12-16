@@ -4,7 +4,8 @@ const SkeletonFitJointTable = (() => {
   const ball = (min, max) => ({ type: 'ball', axis: [1, 0, 0], limits: { min, max } });
   const hinge = (axis, min, max) => ({ type: 'hinge', axis, limits: { min: [min, 0, 0], max: [max, 0, 0] } });
   const PARTS = {
-    neck: { label: 'Neck', midline: true, anchor: 'T1', between: ['C7', 'T1'], bones: /^(Head|Jaw|C[1-7])$/, meta: ball([-45, -60, -45], [45, 60, 45]) },
+    neck: { label: 'Neck', midline: true, anchor: 'T1', between: ['C7', 'T1'], bones: /^(Head|C[1-7])$/, meta: ball([-45, -60, -45], [45, 60, 45]) },
+    jaw: { label: 'Jaw', midline: true, up: 'neck', anchor: 'Head', between: ['Head', 'Jaw'], bones: /^Jaw$/, meta: hinge([1, 0, 0], 0, 35) },
     girdle: { label: 'collarbone / girdle', anchor: 'Sternum', between: ['Sternum', 'Clavicula_'], bones: /^(Scapula|Clavicula)$/, meta: ball([-40, -15, -10], [10, 15, 45]) },
     shoulder: { label: 'shoulder joint', up: 'girdle', anchor: 'Scapula_', between: ['Scapula_', 'Humerus_'], bones: /^Humerus$/, meta: ball([0, -130, -130], [180, 45, 90]) },
     elbow: { label: 'elbow', up: 'shoulder', anchor: 'Humerus_', between: ['Humerus_', 'Radius_'], bones: /^Ulna$/, meta: hinge([0, 0.5, 0.866], 0, 150) },
@@ -39,14 +40,9 @@ const SkeletonFitJointTable = (() => {
     digit(FOOT, `toe${k}Pip`, `${word} toe middle joint`, `toe${k}Mtp`, 'Foot', k, 'ProxP', 'MidP', hinge([1, 0, 0], 0, 35));
     digit(FOOT, `toe${k}Dip`, `${word} toe end joint`, `toe${k}Pip`, 'Foot', k, 'MidP', 'DistP', hinge([1, 0, 0], -30, 60));
   }
-  const LEGACY = {
-    neck: ball([-60, -80, -45], [60, 80, 45]), girdle: ball([-15, -25, -15], [15, 25, 30]), shoulder: ball([-90, -135, -100], [90, 45, 150]),
-    elbow: hinge([0, 0, 1], -150, 0), wrist: ball([-90, -80, -45], [90, 80, 45]),
-    hip: ball([-125, -45, -30], [30, 45, 45]), knee: hinge([1, 0, 0], -35, 150), ankle: hinge([1, 0, 0], -100, 60)
-  };
 
   const on = (list, side) => list.map(part => part + side);
-  const MAIN = ['neck', ...on(ARM, 'L'), ...on(ARM, 'R'), ...on(LEG, 'L'), ...on(LEG, 'R')];
+  const MAIN = ['neck', 'jaw', ...on(ARM, 'L'), ...on(ARM, 'R'), ...on(LEG, 'L'), ...on(LEG, 'R')];
   const GROUPS = [['Body joints', MAIN], ['Left hand', on(HAND, 'L')], ['Right hand', on(HAND, 'R')], ['Left foot', on(FOOT, 'L')], ['Right foot', on(FOOT, 'R')]];
   const NAMES = GROUPS.flatMap(([, ids]) => ids);
   const partOf = id => (PARTS[id] ? id : id.slice(0, -1));
@@ -70,7 +66,7 @@ const SkeletonFitJointTable = (() => {
     return chain;
   }
 
-  return { PARTS, LEGACY, NAMES, MAIN, GROUPS, STANDARD_PATH, JOINT_ANCHOR, partOf, sideOf, chainOf };
+  return { PARTS, NAMES, MAIN, GROUPS, STANDARD_PATH, JOINT_ANCHOR, partOf, sideOf, chainOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitJointTable;

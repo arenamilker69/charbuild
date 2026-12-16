@@ -2,7 +2,7 @@
 
 const SkeletonFitBalls = (() => {
   const { PARTS } = SkeletonFitJointTable;
-  const MARGIN = 0.0035, CAP = -0.34, BAND = 0.12, STEPS = 6, SAMPLES = 120, END = 0.25, WIDE = 0.12, REACH = 0.01;
+  const MARGIN = 0.0035, CAP = -0.34, BAND = 0.12, STEPS = 6, SAMPLES = 120, END = 0.25, WIDE = 0.12, REACH = 0.01, KNOB = 2.5;
   const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -244,8 +244,22 @@ const SkeletonFitBalls = (() => {
     }
     return out;
   }
+  function knobs(mesh, margin) {
+    const found = [];
+    for (const way of [1, -1]) {
+      const half = mesh.vertices.filter(p => p[0] * way > 0).map(p => [p[0] * way, p[1], p[2]]);
+      if (!half.length) return null;
+      const top = half.reduce((best, p) => (p[1] - p[2] > best[1] - best[2] ? p : best)), reach = margin * KNOB;
+      const cap = half.filter(p => Math.hypot(...sub(p, top)) <= reach), fit = sphereFit(cap);
+      const round = fit && Math.hypot(...sub(fit.centre, top)) <= reach, c = round ? fit.centre : mean(cap);
+      found.push({ centre: [c[0] * way, c[1], c[2]], radius: round ? fit.radius : reach * 0.5 });
+    }
+    const axis = unit(sub(found[0].centre, found[1].centre));
+    return axis ? { point: mean([found[0].centre, found[1].centre]), bone: mesh.name, radius: (found[0].radius + found[1].radius) * 0.5, axis } : null;
+  }
   function standard(byName, height) {
-    const out = {}, margin = MARGIN * height;
+    const out = {}, margin = MARGIN * height, jaw = byName.get('Jaw'), hinge = jaw ? knobs(jaw, margin) : null;
+    if (hinge) out.jaw = hinge;
     for (const flip of [false, true]) {
       const letter = flip ? 'R' : 'L', seen = new Map();
       const get = name => {
@@ -289,7 +303,7 @@ const SkeletonFitBalls = (() => {
     return null;
   }
 
-  return { MARGIN, sphereFit, finder, facing, sphere, centre, tip, wide, seam, standard, forBody, forBone };
+  return { MARGIN, sphereFit, finder, facing, sphere, centre, tip, wide, seam, knobs, standard, forBody, forBone };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitBalls;

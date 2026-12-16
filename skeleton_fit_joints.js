@@ -216,7 +216,7 @@ const SkeletonFitJoints = (() => {
       const m = body.jointMeta[id], slide = m.type === 'slider' ? num(body.jointSlide[id]) : 0;
       if (stock[id]) body.pivots[id] = (m.pivot && restPivot(body, m.pivot)) || stockPivot(body, id);
       if (!slide) continue;
-      ops[id] = { m: P.eulerMatrix(body.joints[id] || [0, 0, 0]), shift: m.axis.map(n => n * slide), body: true };
+      ops[id] = { m: P.eulerMatrix(body.joints[id] || [0, 0, 0]), shift: m.axis.map(n => n * slide) };
       any = true;
     }
     for (const id of Object.keys(body.pivots || {})) if (!keep.has(id)) delete body.pivots[id];

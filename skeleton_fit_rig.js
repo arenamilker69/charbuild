@@ -26,7 +26,6 @@ const SkeletonFitRig = (() => {
     return points;
   }
   function eulerDegrees(body) {
-    // Bodies use tilt/yaw; statues use rotX/rotY. Accept either naming.
     const rx = Number.isFinite(body.rotX) ? body.rotX : (Number.isFinite(body.tilt) ? body.tilt : 0);
     const ry = Number.isFinite(body.rotY) ? body.rotY : (Number.isFinite(body.yaw) ? body.yaw : 0);
     return [rx, ry, 0];
@@ -92,11 +91,10 @@ const SkeletonFitRig = (() => {
       const side = T.sideOf(id), spec = T.PARTS[T.partOf(id)];
       if (balls[id]) { pivots[id] = balls[id].point.slice(); continue; }
       const [a, b] = spec.between.map(what => vertices(what, side));
-      if (a.length && b.length) pivots[id] = closestSurfaceMidpoint(a, b);
-      else if (spec.digit) pivots[id] = pivots[T.STANDARD_PATH[id].slice(-2)[0]].slice();
+      if (a.length && b.length) { const p = closestSurfaceMidpoint(a, b); pivots[id] = spec.midline ? [0, p[1], p[2]] : p; }
+      else if (spec.up && (spec.digit || spec.midline)) pivots[id] = pivots[T.STANDARD_PATH[id].slice(-2)[0]].slice();
       else throw new Error(side ? `Missing source bones needed to rig side ${side}.` : 'Missing source bones needed to rig the neck.');
     }
-    pivots.neck = [0, pivots.neck[1], pivots.neck[2]];
     body.pivots = pivots;
     body.stockPivots = { ...body.pivots };
     body.stockBalls = balls;

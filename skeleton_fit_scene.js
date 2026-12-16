@@ -74,7 +74,6 @@ const SkeletonFitScene = (() => {
     const scene = SkeletonFitBones.validateScene(raw, namesBySex, JOINT_NAMES);
     scene.flesh = raw.flesh ? SkeletonFitFlesh.validateStore(raw.flesh, namesBySex) : null;
     const jointSetups = raw.bodies.map((item, index) => {
-      if (item.jointConfig == null) return null;
       try { return SkeletonFitJoints.validate(item.jointConfig, namesBySex[item.sex]); }
       catch (error) { throw new Error(`Body ${index + 1} joint setup: ${error.message}`); }
     });
@@ -98,8 +97,7 @@ const SkeletonFitScene = (() => {
         incoming.push(body);
         body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt;
         body.joints = item.joints; body.boneTransforms = item.bones; body.symmetry = item.symmetry;
-        if (jointSetups[index]) SkeletonFitJoints.apply(body, jointSetups[index], 'custom');
-        if (scene.version === 2) { SkeletonFitJoints.sync(body); body.joints = SkeletonFitPose.carriedJoints(body); }
+        SkeletonFitJoints.apply(body, jointSetups[index], 'custom');
         uploadBody(body);
       });
     } catch (error) {

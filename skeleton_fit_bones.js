@@ -88,7 +88,7 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || (scene.version !== 2 && scene.version !== 3) || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || scene.version !== 3 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
     const templates = {};
     if (scene.templates !== undefined) {
@@ -117,7 +117,7 @@ const SkeletonFitBones = (() => {
       if (typeof item.symmetry !== 'boolean' || !item.joints || typeof item.joints !== 'object' || !item.bones || typeof item.bones !== 'object' || Array.isArray(item.bones)) throw new Error('Invalid pose data.');
       const joints = {};
       for (const key of jointNames) {
-        const v = item.joints[key] === undefined ? [0, 0, 0] : item.joints[key];
+        const v = item.joints[key];
         if (!Array.isArray(v) || v.length !== 3 || v.some(n => typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > 180)) throw new Error(`Invalid joint: ${key}`);
         joints[key] = v.slice();
       }

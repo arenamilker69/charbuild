@@ -1,13 +1,14 @@
 # Joint ranges: biology against the model
 
-The default limits of the 77 body joints follow published clinical reference
+The default limits of the 78 body joints follow published clinical reference
 values for healthy adults. The main reference is the AAOS set (American Academy
 of Orthopaedic Surgeons), because it covers nearly every joint and is the one
 most tables repeat. Where AAOS has no value, the source is named in the row.
 Measured averages from the CDC study are added for comparison: real people vary
 with age and sex, so these numbers are a guide, not a hard border.
 
-All numbers are degrees. "Before" is the model up to commit `1d619fe`.
+All numbers are degrees unless a row says mm. "Before" is the model up to
+commit `1d619fe`.
 
 ## Comparison
 
@@ -16,6 +17,7 @@ All numbers are degrees. "Before" is the model up to commit `1d619fe`.
 | Neck | bend forward / back | 45 / 45 [3][4] | 60 / 60 | 45 / 45 |
 | | turn left / right | 60 each [3][4] | 80 each | 60 each |
 | | tilt to the side | 45 each [3][4] | 45 each | 45 each |
+| Jaw | open | 32 to 39 of turning at the widest opening [14][15], 35 to 60 mm between the front teeth [16] | no joint, fixed to the skull | 35, about 55 mm between the front teeth |
 | Collarbone | lift / lower the shoulder | 45 / 5 to 10 [11] | 30 / 15 | 45 / 10 |
 | | forward / back | 15 / 15 [11], 35 in total [12] | 25 / 25 | 15 / 15 |
 | | roll back / forward | 40 / 10 [11] | 15 / 15 | 40 / 10 |
@@ -76,10 +78,21 @@ All numbers are degrees. "Before" is the model up to commit `1d619fe`.
 7. **Poses.** The stock poses broke the corrected limits (an ankle bent up by
    95°, knees bent backward by 32°, arms crossed through the neck), so they
    were set up again inside the limits.
+8. **Jaw.** The jaw was fixed to the skull. It is now a hinge of its own. The
+   hinge line runs through the two knobs of the jaw in front of the ears (the
+   condyle heads) and is measured from the jaw bone of each body; the joint
+   point is halfway between them. Measured jaws turn 32° to 39° at the widest
+   opening [14][15], and 35° puts about 55 mm between the front teeth of both
+   stock bodies, inside the normal 35 to 60 mm [16]. A real jaw also slides
+   forward by 12 to 20 mm while it opens [15][17]. The model does not slide,
+   so its jaw swings back toward the neck: at 35° it clears the neck bones by
+   about 4 mm, and at 40° the male jaw is inside them. That is why the limit
+   is 35.
 
-Still not in the model: jaw and spine joints (add them with **Add joint**), the
-small turn of the bent knee, and the fact that real joints limit each other
-(a bent knuckle cannot spread).
+Still not in the model: spine joints (add them with **Add joint**), the forward
+slide of the jaw and its 7 to 10 mm of side movement [16], the small turn of
+the bent knee, and the fact that real joints limit each other (a bent knuckle
+cannot spread).
 
 ## Reading the numbers in the editor
 
@@ -89,7 +102,8 @@ positive direction is the one that makes the largest axis number positive, so
 the same movement can be negative on one side and positive on the other. Left
 joints: elbow 0 to 150, forearm −80 to 80 (+ is palm down), knee 0 to 135,
 ankle −20 to 50 (+ is toes down), foot tilt −35 to 15 (+ lifts the outer edge),
-finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling.
+finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling. The jaw
+is 0 to 35 (+ opens the mouth).
 
 ## Sources
 
@@ -106,3 +120,7 @@ finger joints −100 to 0 and −90 to 0 (− is bending), toes + is curling.
 11. [ScienceDirect Topics: Sternoclavicular joint](https://www.sciencedirect.com/topics/immunology-and-microbiology/sternoclavicular-joint)
 12. [Kenhub: Sternoclavicular joint](https://www.kenhub.com/en/library/anatomy/sternoclavicular-joint)
 13. [Verywell Health: normal range of motion of joints](https://www.verywellhealth.com/what-is-normal-range-of-motion-in-a-joint-3120361)
+14. [Ferrario et al. 2005: turning and gliding of the jaw during mouth opening](https://pubmed.ncbi.nlm.nih.gov/15777532/)
+15. [Muto and Kanazawa 1996: linear and angular measurements of the mandible during maximal mouth opening](https://pubmed.ncbi.nlm.nih.gov/8765386/)
+16. [Scripta Scientifica Medicinae Dentalis 2015: normal ranges of mouth opening and jaw movement](https://journals.mu-varna.bg/index.php/ssmd/article/download/1228/1235)
+17. [Lewis, Buschang and Throckmorton 2001: sex differences in mandibular movements during opening and closing](https://www.sciencedirect.com/science/article/abs/pii/S0889540601682891)

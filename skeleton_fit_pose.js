@@ -134,20 +134,19 @@ const SkeletonFitPose = (() => {
     return JOINT_NAMES.concat((body.customJoints || EMPTY).map(j => j.id));
   }
 
-  function chainAffine(body, chain, upto = chain.length, legacy = false) {
-    let m = IDENTITY, t = ZERO, mc = IDENTITY;
+  function chainAffine(body, chain, upto = chain.length) {
+    let m = IDENTITY, t = ZERO;
     for (let k = 0; k < upto; k++) {
       const id = chain[k], op = body.jointOps && body.jointOps[id], p = body.pivots[id] || ZERO;
       const c = [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2]];
-      const carried = !legacy || Boolean(op && !op.body), frame = carried ? m : mc, turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO);
-      const r = frame === IDENTITY ? turn : mul(mul(frame, turn), transpose(frame));
-      const s = !op || !op.shift ? ZERO : frame === IDENTITY ? op.shift : mulVec(frame, op.shift);
+      const turn = op ? op.m : eulerMatrix(body.joints[id] || ZERO);
+      const r = m === IDENTITY ? turn : mul(mul(m, turn), transpose(m));
+      const s = !op || !op.shift ? ZERO : m === IDENTITY ? op.shift : mulVec(m, op.shift);
       const rc = mulVec(r, c), rt = mulVec(r, t);
       t = [rt[0] + c[0] - rc[0] + s[0], rt[1] + c[1] - rc[1] + s[1], rt[2] + c[2] - rc[2] + s[2]];
       m = mul(r, m);
-      if (carried) mc = mul(r, mc);
     }
-    return { m, t, mc };
+    return { m, t };
   }
   const apply = (xf, p) => {
     const m = xf.m, t = xf.t;
@@ -165,15 +164,6 @@ const SkeletonFitPose = (() => {
     if (!xf) { xf = chainAffine(body, path); memo.set(key, xf); }
     return xf;
   }
-  function carriedJoints(body) {
-    const out = {};
-    for (const id of JOINT_NAMES) {
-      const euler = body.joints[id] || ZERO, path = jointPath(body, id), before = chainAffine(body, path, path.length - 1, true);
-      const still = !euler[0] && !euler[1] && !euler[2], spin = still ? null : mul(mul(before.mc, eulerMatrix(euler)), transpose(before.mc));
-      out[id] = still ? [0, 0, 0] : matrixToEuler(mul(transpose(before.m), mul(spin, before.m)));
-    }
-    return out;
-  }
   function jointFrame(body, id) {
     const path = jointPath(body, id), xf = chainAffine(body, path, path.length - 1);
     return { origin: apply(xf, body.pivots[id] || ZERO), m: xf.m, xf };
@@ -189,7 +179,7 @@ const SkeletonFitPose = (() => {
     JOINT_NAMES, JOINT_MARKERS, JOINT_ANCHOR, IDENTITY, isFootBone, boneChain,
     eulerMatrix, matrixToEuler, axisMatrix, unit, mul, transpose, mulVec, twistAngle, rotationAngle,
     stockHome, boneHome, bonePath, jointPath, hasCycle, jointIds, chainAffine, apply, applyInverse, boneAffine,
-    jointFrame, jointPoint, posePoint, unposePoint, movedBones, carriedJoints
+    jointFrame, jointPoint, posePoint, unposePoint, movedBones
   };
 })();
 

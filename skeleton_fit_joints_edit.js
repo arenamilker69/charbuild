@@ -221,7 +221,7 @@ const SkeletonFitJointsEdit = (() => {
     if (twin) twin.name = mirrorName(joint, twin.bone);
   }
 
-  const SPINE = ['Sacrum', 'L5', 'L4', 'L3', 'L2', 'L1', 'T12', 'T11', 'T10', 'T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1', 'C7', 'C6', 'C5', 'C4', 'C3', 'C2', 'C1', 'Head', 'Jaw'];
+  const SPINE = ['Sacrum', 'L5', 'L4', 'L3', 'L2', 'L1', 'T12', 'T11', 'T10', 'T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1', 'C7', 'C6', 'C5', 'C4', 'C3', 'C2', 'C1', 'Head'];
   const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
   function outward(body, bone) {
     const side = /_[LR]$/.test(bone) ? bone.slice(-2) : '', base = side ? bone.slice(0, -2) : bone, out = [];

@@ -32,11 +32,11 @@ Press `J` (or click **Joints (J)** above the viewer) to open the joint popup. It
 always edits the selected body. The Joints and Flesh popups are never open
 together: opening one closes the other.
 
-**Body joints.** Every body has 77 built-in joints: the neck, and on each side
-the collarbone / girdle, shoulder, elbow, forearm turn, wrist, hip, knee, ankle
-and foot tilt, three joints for the thumb and for every finger, two for the big
-toe and three for every other toe. The list groups them into body, hands and
-feet. Pick a joint there or click its marker; finger markers are smaller.
+**Body joints.** Every body has 78 built-in joints: the neck, the jaw, and on
+each side the collarbone / girdle, shoulder, elbow, forearm turn, wrist, hip,
+knee, ankle and foot tilt, three joints for the thumb and for every finger, two
+for the big toe and three for every other toe. The list groups them into body,
+hands and feet. Pick one there or click its marker; finger markers are smaller.
 
 **Limits follow biology.** The default types, axes and limits come from
 published ranges of motion; `JOINT_RANGES.md` lists every joint with its
@@ -46,12 +46,13 @@ elbow or a finger bends the right way however the limb is held.
 **Joint points sit in the middle of the "ball".** A joint turns about the
 centre of the rounded bone end in it: the heads of the humerus and femur, the
 lower ends of the humerus (elbow) and femur (knee), the carpal bones facing the
-radius, the talus, and the knuckle under every finger and toe bone. These
-centres, and the hinge axes of elbow, forearm, foot tilt, fingers and toes, are
-measured from the bone meshes of each body (`skeleton_fit_balls.js`). The neck
-and collarbone, and any joint where no ball is found, keep the point on the
-seam between their two bones. A point you moved yourself always wins;
-**Restore defaults** brings the centre back.
+radius, the talus, the two knobs of the jaw in front of the ears (the jaw turns
+about the line through both), and the knuckle under every finger and toe bone.
+These centres, and the hinge axes of jaw, elbow, forearm, foot tilt, fingers
+and toes, are measured from the bone meshes of each body
+(`skeleton_fit_balls.js`). The neck and collarbone, and any joint where no ball
+is found, keep the point on the seam between their two bones. A point you moved
+yourself always wins; **Restore defaults** brings the centre back.
 
 **The three settings of every joint**, body joints and your own alike, sit at
 the top of the editor and are numbered. None of them is fixed: every bone and
@@ -108,14 +109,15 @@ a loop is refused with a message, and nothing changes. On a narrow window the
 popup folds down to its status line while you click in the view, with
 **Cancel** or **Done** next to the message.
 
-**Your own joints.** The built-in set has no jaw or spine. Press **Add
+**Your own joints.** The built-in set has no spine joints. Press **Add
 joint**, then click the bone that should move, at the spot it should turn
 about. The new joint is a hinge. It moves the bone you clicked, plus the bones
 further out when you clicked a finger, a toe or the spine: a vertebra takes the
 spine above it with its ribs, and the head and arms follow along. On a finger
-or toe bone the point goes into the knuckle, wherever you clicked, and the new
-joint works on top of the built-in joint of that bone. A joint of your own also
-has a **Name** and **Remove**. A body holds up to 200 of them.
+or toe bone the point goes into the knuckle, wherever you clicked. On a bone
+with a built-in joint of its own, such as a finger bone or the jaw, the new
+joint works on top of that joint. A joint of your own also has a **Name** and
+**Remove**. A body holds up to 200 of them.
 
 **In the view.** The bones a joint moves are tinted purple. Markers show every
 joint of the selected body: grey for body joints, purple for your own, orange
@@ -127,9 +129,9 @@ show while the popup is open.
 **Whole-body poses.** Pick standing, sitting, squatting, kneeling, hands and
 knees, elbows and knees, on belly, on back or arms raised and press **Apply
 pose**. Every joint is reset first, and **Undo** brings the previous pose back.
-A preset, or a scene saved earlier, can put a joint outside limits you have
-tightened. Nothing is moved behind your back: the joint is flagged red and
-**Pull into range** moves every flagged joint to its nearest allowed position.
+A preset can put a joint outside limits you have tightened. Nothing is moved
+behind your back: the joint is flagged red and **Pull into range** moves every
+flagged joint to its nearest allowed position.
 
 **Saving.** **Save joints file** downloads `skeleton_studio_joints.json` with
 the types, axes, limits, positions and bones of all joints and the joints you
@@ -138,10 +140,8 @@ body's joint setup with a file and keeps the body's pose; joints whose bone the
 body does not have are skipped and counted in the message, and **Undo**
 restores what was there. **Copy to other bodies** gives every other body in the
 scene the same setup. The scene JSON stores each body's joint setup together
-with its pose. A scene or joints file from an earlier version keeps its pose
-and the joints you changed; untouched joints get the corrected defaults, and a
-joint that is then outside its limits, such as an elbow bent backward, is
-flagged red. Nothing is kept in the browser.
+with its pose. A scene saved by an earlier version of the app is refused.
+Nothing is kept in the browser.
 
 `J` opens and closes the popup, `Esc` leaves a click mode, and `B` switches to
 the flesh popup.
