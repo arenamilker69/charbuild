@@ -313,10 +313,8 @@ const SkeletonFitTemplates = (() => {
     return { [inferredSex]: { symmetry: sym, offsets: cleanTemplateOffsets(scaled, names, sym), rawMeta: raw.source_landmarks_m ? raw : null } };
   }
   function saveTemplatesToStorage(storage, sourceCache) {
-    // Caching disabled: templates are not persisted in browser storage.
   }
   function loadTemplatesFromStorage(storage, sourceCache) {
-    // Caching disabled: templates are not loaded from browser storage.
     return null;
   }
 

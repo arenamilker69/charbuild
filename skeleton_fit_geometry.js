@@ -1,6 +1,5 @@
 'use strict';
 
-// Proportion formulas and source-mesh fitting math, isolated from the viewer UI.
 window.SkeletonFitGeometry = (() => {
   const TARGET_NAMES = ['head', 'neck', 'torso', 'arm', 'leg', 'hip', 'shoulder'];
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));

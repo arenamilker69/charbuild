@@ -14,8 +14,6 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*args, directory=ROOT, **kwargs)
 
     def end_headers(self):
-        # Everything is served from disk on every request: no browser cache, no
-        # 304s. A refresh must always produce a full reload of the current files.
         self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
         self.send_header('Pragma', 'no-cache')
         self.send_header('Expires', '0')
@@ -30,8 +28,6 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def send_head(self):
-        # ignoring the conditional headers means a refresh never gets a 304 with
-        # stale content; the file is always sent in full
         for header in ('If-Modified-Since', 'If-None-Match'):
             if header in self.headers:
                 del self.headers[header]
@@ -64,7 +60,7 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
         for entry in sorted(os.listdir(statues_dir)):
             if not entry.lower().endswith('.obj'):
                 continue
-            name = entry[:-4]  # strip .obj
+            name = entry[:-4]
             key = 'user_' + name
             spec = {
                 'key': key,
@@ -79,7 +75,6 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
                 'height_m': 1.7,
                 'spawn_scale': 1.0,
             }
-            # Optional sidecar metadata: name.meta.json
             sidecar = os.path.join(statues_dir, name + '.meta.json')
             if os.path.isfile(sidecar):
                 try:
@@ -92,7 +87,7 @@ class SkeletonHandler(http.server.SimpleHTTPRequestHandler):
                             if field in meta and meta[field] is not None:
                                 spec[field] = meta[field]
                 except Exception:
-                    pass  # keep defaults if sidecar is broken
+                    pass
             specs.append(spec)
         return specs
 

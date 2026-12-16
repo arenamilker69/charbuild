@@ -29,9 +29,9 @@ RAW = os.path.join(REPO, 'statues', 'raw')
 OUT = os.path.join(REPO, 'statues')
 REPORT = os.path.join(OUT, '_conversion_report.json')
 
-TARGET_FACES = 60_000          # triangle budget per statue
-MM_HEIGHT_THRESHOLD = 10.0     # extent above this is treated as millimetres
-SPAWN_HEIGHT_M = 1.7           # initial statue height in the viewer
+TARGET_FACES = 60_000
+MM_HEIGHT_THRESHOLD = 10.0
+SPAWN_HEIGHT_M = 1.7
 CELL_COUNTS = [512, 256, 192, 128, 96, 64, 48, 32, 24, 16, 12, 10, 8, 6, 4]
 
 

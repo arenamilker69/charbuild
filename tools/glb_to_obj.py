@@ -21,10 +21,8 @@ import trimesh
 
 def convert_glb_to_obj(glb_path, obj_path, meta_path):
     """Convert a single GLB file to OBJ + sidecar meta.json."""
-    # Load the GLB with trimesh (handles Draco compression via DracoPy)
     scene = trimesh.load(glb_path)
 
-    # trimesh.load may return a Scene or a single Mesh
     if isinstance(scene, trimesh.Scene):
         meshes = list(scene.geometry.values())
     else:
@@ -33,7 +31,6 @@ def convert_glb_to_obj(glb_path, obj_path, meta_path):
     if not meshes:
         raise ValueError('No meshes found in GLB')
 
-    # Merge all meshes into one
     combined = trimesh.util.concatenate(meshes)
 
     vertices = combined.vertices
@@ -42,7 +39,6 @@ def convert_glb_to_obj(glb_path, obj_path, meta_path):
     if len(vertices) == 0:
         raise ValueError('No vertex data found in GLB')
 
-    # Write OBJ
     with open(obj_path, 'w', encoding='utf-8') as f:
         f.write(f'o {os.path.splitext(os.path.basename(obj_path))[0]}\n')
         f.write(f'# Converted from {os.path.basename(glb_path)}\n')
@@ -50,9 +46,8 @@ def convert_glb_to_obj(glb_path, obj_path, meta_path):
             f.write(f'v {v[0]:.6f} {v[1]:.6f} {v[2]:.6f}\n')
         f.write('\n')
         for face in faces:
-            f.write(f'f {face[0]+1} {face[1]+1} {face[2]+1}\n')  # OBJ is 1-indexed
+            f.write(f'f {face[0]+1} {face[1]+1} {face[2]+1}\n')
 
-    # Write sidecar meta.json
     meta = {
         'label': os.path.splitext(os.path.basename(glb_path))[0].replace('_', ' ').title(),
         'culture': 'custom',
@@ -71,7 +66,6 @@ def convert_glb_to_obj(glb_path, obj_path, meta_path):
 
 
 def main():
-    # Default to statues/ next to this script's parent (repo root)
     default_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'statues')
     statues_dir = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else default_dir)
 
@@ -93,7 +87,7 @@ def main():
 
     for fname in glb_files:
         glb_path = os.path.join(statues_dir, fname)
-        base = fname[:-4]  # strip .glb
+        base = fname[:-4]
         obj_path = os.path.join(statues_dir, base + '.obj')
         meta_path = os.path.join(statues_dir, base + '.meta.json')
 

@@ -1,15 +1,11 @@
 'use strict';
 
-// Fitted-local per-mesh offsets. These are applied about each mesh's fitted
-// bounding-box center BEFORE its articulated joint chain and world transform.
-// The sagittal symmetry plane is X=0 (X right, Y up, Z forward).
 const SkeletonFitBones = (() => {
   const zero = () => ({ translation: [0, 0, 0], rotation: [0, 0, 0] });
   const counterpart = name => /_[LR]$/.test(name) ? name.slice(0, -1) + (name.endsWith('L') ? 'R' : 'L') : null;
   const negate = n => n === 0 ? 0 : -n;
   const mirrored = value => ({
     translation: [negate(value.translation[0]), value.translation[1], value.translation[2]],
-    // Reflection R=diag(-1,1,1): axial rotation vector transforms by -R.
     rotation: [value.rotation[0], negate(value.rotation[1]), negate(value.rotation[2])]
   });
   const clean = (value, names, symmetry) => {
@@ -22,7 +18,6 @@ const SkeletonFitBones = (() => {
       if (v.some(n => Math.abs(n) > limit)) throw new Error(`Bone ${kind} is outside the editor limits.`);
       result[kind] = v.slice();
     }
-    // Midline parts must remain on the sagittal plane in symmetry mode.
     if (symmetry && !counterpart(names)) {
       result.translation[0] = 0;
       result.rotation[1] = 0;

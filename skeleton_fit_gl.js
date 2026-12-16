@@ -192,9 +192,6 @@ const SkeletonFitGL = (() => {
       }
     }
     function uploadStatue(statue) {
-      // Center vertices in the GPU position buffer so rotation/scale
-      // naturally pivots around the object's geometric center. The source
-      // vertex arrays are not modified.
       const ctr = statue.center || [0, 0, 0];
       let vertexCount = 0;
       for (const obj of statue.meshes) vertexCount += obj.faces.length * 3;
@@ -240,13 +237,8 @@ const SkeletonFitGL = (() => {
       const counts = body.fleshCounts;
       if (!counts || (!counts.tri && !counts.line && !counts.dot)) return;
       const alpha = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
-      // Plain depth testing against the buffer the bodies filled: flesh is
-      // hidden by bones it is behind and by flesh it is behind.
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      // At full opacity flesh is opaque and hides itself; below it, it blends so
-      // you can see the bones through it, and stops writing depth so its own
-      // pieces do not cut holes in each other.
       const transparent = alpha < 1;
       if (transparent) { gl.enable(gl.BLEND); gl.depthMask(false); }
       else { gl.disable(gl.BLEND); gl.depthMask(true); }
@@ -291,8 +283,6 @@ const SkeletonFitGL = (() => {
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(identity()));
       gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, view)));
       gl.uniform3f(uniform.tint, 1, 1, 1);
-      // every pass states its own alpha: the grid is not part of the flesh and
-      // must not inherit the flesh opacity from the previous frame
       gl.uniform1f(uniform.alpha, 1);
       gl.uniform1f(uniform.flat, 0);
       gl.uniform1f(uniform.pointSize, 1);
@@ -314,15 +304,11 @@ const SkeletonFitGL = (() => {
       }
       for (const statue of statues) {
         if (!statue.drawCount) continue;
-        // Vertices are already centered in the buffer (uploadStatue
-        // subtracts the object center), so rotation/scale naturally
-        // pivots around the object's geometric center. Model matrix is
-        // just: world position × rotation × scale.
-        let model = scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ);   // S
-        model = multiply(rotateX(statue.rotX * Math.PI / 180), model);           // Rx * S
-        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);           // Ry * Rx * S
-        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);           // Rz * Ry * Rx * S
-        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model);  // Tw * Rz * Ry * Rx * S
+        let model = scaleMatrix3(statue.scaleX, statue.scaleY, statue.scaleZ);
+        model = multiply(rotateX(statue.rotX * Math.PI / 180), model);
+        model = multiply(rotateY(statue.rotY * Math.PI / 180), model);
+        model = multiply(rotateZ(statue.rotZ * Math.PI / 180), model);
+        model = multiply(translate(statue.worldX, statue.worldY, statue.worldZ), model);
         gl.uniformMatrix4fv(uniform.model, false, new Float32Array(model));
         gl.uniformMatrix4fv(uniform.mvp, false, new Float32Array(multiply(projection, multiply(view, model))));
         gl.uniform3f(uniform.tint, ...(selectedStatueId === statue.id ? [1, 1, 1] : STATUE_TINT));

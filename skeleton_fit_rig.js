@@ -365,8 +365,6 @@ const SkeletonFitRig = (() => {
     return best;
   }
   function surfaceGapBetween(a, b) {
-    // Nearest vertex-to-vertex distance between two meshes' pickable pieces,
-    // using a spatial bucket so it stays fast for high-poly scans.
     const cellSize = 0.05;
     const buckets = new Map();
     const bucket = (p) => {

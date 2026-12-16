@@ -1,6 +1,5 @@
 'use strict';
 
-// Statue scanning, spawn, transform controls and the skeleton-vs-statue gap.
 const SkeletonFitStatues = (() => {
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   let statues = [], selectedId = null, index = [], loaded = false, nextId = 1;
@@ -188,8 +187,6 @@ const SkeletonFitStatues = (() => {
       $('cmpResult').textContent = error.message;
     }
   }
-  // In-view statue gizmo, toggled with H: drag to move, right-drag to turn, wheel
-  // to scale, so the statue can be placed by hand instead of typed into fields.
   let gizmo = false;
   const gizmoOn = () => gizmo;
   function setGizmo(on) {
@@ -200,16 +197,9 @@ const SkeletonFitStatues = (() => {
     return gizmo;
   }
   const toggleGizmo = () => setGizmo(!gizmo);
-  // The statue's middle in world space. uploadStatue already subtracts
-  // statue.center from every vertex, so the model matrix translation *is* the
-  // centre: it must not be added again.
   function anchorOf(statue) {
     return [statue.worldX, statue.worldY, statue.worldZ];
   }
-  // projectPoint returns page coordinates (canvas rect plus the projected
-  // position). The overlay canvas sits at the top-left of the stage, which is
-  // the canvas origin, so page coordinates have to be turned back into
-  // canvas-relative ones or the handle is drawn off to the side.
   function screenOf(statue, camera, canvas) {
     if (!camera || !canvas || !statue) return null;
     const rect = canvas.getBoundingClientRect();
@@ -227,10 +217,8 @@ const SkeletonFitStatues = (() => {
     { key: 'y', name: 'Y', dir: [0, 1, 0], colour: '#1e8449' },
     { key: 'z', name: 'Z', dir: [0, 0, 1], colour: '#2c62b8' }
   ];
-  const HANDLE_FRACTION = 0.11;  // axis arm as a fraction of the statue's height
+  const HANDLE_FRACTION = 0.11;
   const HIT_PIXELS = 12;
-  // The arm is a small fraction of the statue's own height, so the gizmo is
-  // proportional to the asset instead of a fixed size that dwarfs small ones.
   function statueHeight(statue) {
     const box = statue.meshBounds;
     const local = box ? Math.max(1e-4, box.max[1] - box.min[1]) : 1;
@@ -315,21 +303,16 @@ const SkeletonFitStatues = (() => {
     }
     return null;
   }
-  // Angle of the pointer about the gizmo, measured in the WORLD plane of the
-  // ring rather than on screen. Screen angles flip meaning as the camera moves
-  // and when the plane is near edge-on, which reads as an inverted axis. Casting
-  // a ray onto the plane gives one consistent direction of rotation.
   function rayAngleOnPlane(camera, x, y, origin, axisKey, rect) {
     const ray = SkeletonFitCamera.screenRay(camera, x, y, rect);
     if (!ray) return null;
     const normal = axisKey === 'x' ? [1, 0, 0] : axisKey === 'y' ? [0, 1, 0] : [0, 0, 1];
     const denom = ray.dir[0] * normal[0] + ray.dir[1] * normal[1] + ray.dir[2] * normal[2];
-    if (Math.abs(denom) < 1e-6) return null;   // ray runs along the plane
+    if (Math.abs(denom) < 1e-6) return null;
     const t = ((origin[0] - ray.eye[0]) * normal[0] + (origin[1] - ray.eye[1]) * normal[1]
       + (origin[2] - ray.eye[2]) * normal[2]) / denom;
     if (!Number.isFinite(t)) return null;
     const hit = [ray.eye[0] + ray.dir[0] * t, ray.eye[1] + ray.dir[1] * t, ray.eye[2] + ray.dir[2] * t];
-    // build the two in-plane basis vectors for this axis
     const u = axisKey === 'x' ? [0, 1, 0] : axisKey === 'y' ? [0, 0, 1] : [1, 0, 0];
     const v = axisKey === 'x' ? [0, 0, 1] : axisKey === 'y' ? [1, 0, 0] : [0, 1, 0];
     const d = [hit[0] - origin[0], hit[1] - origin[1], hit[2] - origin[2]];
@@ -376,7 +359,6 @@ const SkeletonFitStatues = (() => {
     const at = screenOf(statue, camera, canvas);
     if (!at) return;
     ctx.save();
-    // rings first, so the arrows sit on top of them
     for (const axis of AXES) {
       const pts = ringPoints(statue, axis.key, camera, canvas);
       if (pts.length < 2) continue;
@@ -389,14 +371,12 @@ const SkeletonFitStatues = (() => {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // three axis arrows
     for (const axis of axisTips(statue, camera, canvas)) {
       const on = hover === 'axis-' + axis.key;
       ctx.strokeStyle = axis.colour;
       ctx.fillStyle = axis.colour;
       ctx.lineWidth = on ? 3.5 : 2.5;
       ctx.beginPath(); ctx.moveTo(axis.base[0], axis.base[1]); ctx.lineTo(axis.tip[0], axis.tip[1]); ctx.stroke();
-      // arrow head
       const ang = Math.atan2(axis.tip[1] - axis.base[1], axis.tip[0] - axis.base[0]);
       const head = on ? 11 : 9;
       ctx.beginPath();
@@ -407,7 +387,6 @@ const SkeletonFitStatues = (() => {
       ctx.font = '700 12px Inter, system-ui, sans-serif';
       ctx.fillText(axis.name, axis.tip[0] + 8 * Math.cos(ang), axis.tip[1] + 8 * Math.sin(ang) + 4);
     }
-    // centre point
     ctx.fillStyle = '#203044';
     ctx.beginPath(); ctx.arc(at[0], at[1], 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();

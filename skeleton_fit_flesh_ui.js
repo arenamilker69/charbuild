@@ -1,6 +1,5 @@
 'use strict';
 
-// The B-key flesh popup: point list, bone-local nudging, connecting, mirroring.
 const SkeletonFitFleshUI = (() => {
   const { SEXES } = SkeletonFitFlesh;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -24,12 +23,10 @@ const SkeletonFitFleshUI = (() => {
       return Boolean(b && b.sex === sex);
     };
     const names = () => (body()?.meshes || []).map(mesh => mesh.name);
-    // the point the XYZ fields edit: the one clicked last, never store order
     const active = () => {
       const points = store()?.points || [];
       return points.find(point => point.id === activeId) || null;
     };
-    // the only way selection changes: `selected` and `activeId` always agree
     function setSelection(ids, active = null) {
       const have = new Set((store()?.points || []).map(point => point.id));
       const next = [...new Set(ids)].filter(id => have.has(id));
@@ -113,8 +110,6 @@ const SkeletonFitFleshUI = (() => {
           const value = Number(nodes.input(i).value);
           return Number.isFinite(value) ? value : point.local[i];
         });
-        // the typed value is an absolute position for the active point; the rest
-        // of the selection moves with it by the same delta
         const delta = values.map((value, i) => value - point.local[i]);
         if (!delta.some(d => d !== 0)) return false;
         for (const target of selectedPoints()) {
@@ -159,7 +154,6 @@ const SkeletonFitFleshUI = (() => {
       file.text().then(text => {
         const raw = JSON.parse(text);
         const flesh = raw && typeof raw === 'object' && raw.flesh ? raw.flesh : raw;
-        // bone names come from the loaded source meshes, one list per sex
         const names = {};
         for (const entry of SkeletonFitFlesh.SEXES) {
           const source = getSource ? getSource(entry) : null;
@@ -192,13 +186,6 @@ const SkeletonFitFleshUI = (() => {
         return true;
       });
     }
-    // The bone a new point lands on when no point is selected: whatever the view
-    // has selected right now, falling back to the body's own default. The panel
-    // used to cache this, so it could keep pointing at a bone from earlier
-    // (the first bone in the skeleton, Head) while the view had moved on.
-    // A bone and its mirror are one flesh bone. Picking the left humerus in the
-    // view is the same as picking the right one here: the flesh is mirrored by
-    // construction, so there is nothing to choose between them.
     function chosenBone() {
       const b = body();
       if (!b) return null;
@@ -225,12 +212,10 @@ const SkeletonFitFleshUI = (() => {
       const b = body();
       if (!b) { setMessage('Spawn a body first.', 'err'); return; }
       if (b.sex !== sex) { setMessage(`This is the ${sex} flesh store. Spawn a ${sex} body to edit it.`, 'err'); return; }
-      // a selected point is the anchor: new points start exactly on it
       const anchor = active();
       if (anchor) { addPointAt(anchor.local.slice(), anchor.bone); return; }
       const bone = chosenBone();
       if (!bone) { setMessage('Click a bone in the view first.', 'err'); return; }
-      // 0 0 0 is the middle of the bone, so a new point always starts there
       addPointAt([0, 0, 0], bone);
     }
     async function addAutoShape() {
@@ -242,8 +227,6 @@ const SkeletonFitFleshUI = (() => {
           setMessage,onChange,render,setSelection});
       } catch (error) { setMessage(error.message || String(error),'err'); }
     }
-    // The body is mirrored about x = 0, and a flesh offset is measured from the
-    // middle of its bone, so landing on that plane means local x = -centre.x.
     function snapToAxis() {
       const b = body();
       if (!b || !selected.length) { setMessage('Select a point first.', 'err'); return; }
@@ -313,7 +296,6 @@ const SkeletonFitFleshUI = (() => {
       nodes.list.textContent = '';
       const points = (s?.points || []).slice().sort((a, c) => a.id - c.id);
       if (!points.length) nodes.list.textContent = 'No flesh yet. Click a bone in the view, then add a point.';
-      // one collapsible group per bone, so points never have to be fished out of a flat list
       const bones = new Map();
       for (const point of points) {
         const key = SkeletonFitFlesh.fleshBoneOf(point.bone, b);
@@ -386,7 +368,6 @@ const SkeletonFitFleshUI = (() => {
       const rect = canvas.getBoundingClientRect();
       let best = null;
       for (const point of s.points) {
-        // a mirrored point is clickable on either side
         for (const world of [SkeletonFitFlesh.worldPoint(point, b), SkeletonFitFlesh.mirroredWorld(point, b)]) {
           if (!world) continue;
           const screen = SkeletonFitCamera.projectPoint(camera, world, rect);
@@ -397,7 +378,6 @@ const SkeletonFitFleshUI = (() => {
       }
       if (!best) return false;
       activeBone = SkeletonFitFlesh.fleshBoneOf(best.point.bone, body());
-      // shift keeps what is already selected; it never replaces the selection
       if (additive) toggleSelect(best.point.id, true);
       else selectPoint(best.point.id);
       return true;
@@ -454,14 +434,12 @@ const SkeletonFitFleshUI = (() => {
     }
     return {
       bindKey, sync, setOpen, isOpen: () => open, noteBone, setBone, selectPoint, pickPoint, selectPointsInBox, clearSelection, saveFlesh, undo, redo, resetHistory,
-      // programmatic: make this point the selection's active point without toggling it off
       select: (id, additive) => {
         const next = additive ? [...selected, id] : [id];
         setSelection(next, id);
         message = '';
         repaint();
       }, activeId: () => activeId,
-      // 1 = solid, lower lets the bones show through the flesh
       opacity: () => opacity,
       showPoints: () => showPoints,
       setOpacity: value => {
