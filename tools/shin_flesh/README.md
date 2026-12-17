@@ -228,11 +228,11 @@ Weak places of the table:
   them is the scale: a shin read 5 % too long gives a leg 5 % too thin.
 - The shins of the statues are not the skeleton's share of the body. With
   its shin made as long as the skeleton's, the Doryphoros stands about
-  1.55 m tall, the Zeus 1.60 m in his stride, the Ares 1.67 m with his
-  helmet, and the two Graces 1.66 and 1.79 m, against the skeleton's
+  1.56 m tall, the Zeus 1.60 m in his stride, the Ares 1.67 m with his
+  helmet, and the two Graces 1.66 and 1.78 m, against the skeleton's
   1.72 m. Brought to the skeleton's height instead, the male legs would be
-  3 to 11 % thicker than in the table, one Grace's 4 % thicker and the
-  other's 4 % thinner.
+  3 to 10 % thicker than in the table, one Grace's 4 % thicker and the
+  other's 3 % thinner.
 - The depths of the bones under the skin are assumed, not measured.
 - The Ares has a ring carved around the ankle, which leaves a small bump in
   the male outline at 0.13 to 0.17 of the shin.
