@@ -18,7 +18,10 @@ function makeEnv(sex) {
     for (const [id, value] of Object.entries(pose || {})) J.setValue(body, id, value);
     return new Map(points.map(p => [p.id, R.posedBonePoint(rest(p), body, p.bone)]));
   };
-  return { rest, posed };
+  const mesh = bone => body.meshes.find(m => m.name === bone + '_R');
+  const bone = name => mesh(name).vertices;
+  const bonePosed = name => mesh(name).vertices.map(v => R.posedBonePoint(v, body, name + '_R'));
+  return { rest, posed, bone, bonePosed };
 }
 function poseOf([base, middle, end, tilt, side]) {
   const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };
@@ -32,7 +35,7 @@ function tidy({ points, edges }) {
 }
 function link(store, sex, plan) {
   const env = makeEnv(sex), joined = join(env, store, plan);
-  return { joined, pruned: prune(env, joined.points, joined.edges, plan.poses.map(poseOf)) };
+  return { joined, pruned: prune(env, joined.points, joined.edges, plan.poses.map(poseOf), plan.shapes.map(shape => shape[0])) };
 }
 if (require.main === module) {
   const input = process.argv[2], output = process.argv[3] || path.join(H.ROOT, 'standard_flesh.json');
@@ -42,7 +45,7 @@ if (require.main === module) {
     const store = stores[sex];
     if (!store || !store.points.length) continue;
     const { joined, pruned } = link(store, sex, plan);
-    console.log(`${sex}: shapes ${store.points.length} points, ${store.edges.length} links; joined ${joined.edges.length} links; kept ${pruned.points.length} points, ${pruned.edges.length} links`);
+    console.log(`${sex}: shapes ${store.points.length} points; joined ${joined.points.length} points, ${joined.edges.length} links; kept ${pruned.points.length} points, ${pruned.edges.length} links`);
     stores[sex] = tidy(pruned);
   }
   fs.writeFileSync(output, JSON.stringify(stores));

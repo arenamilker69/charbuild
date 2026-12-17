@@ -74,16 +74,21 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet** of the male and of the
-female body: 160 points and 494 links on the male foot, 161 and 489 on the
+female body: 143 points and 485 links on the male foot, 150 and 491 on the
 female one, each stored once and drawn on both feet. It is made with
 **Auto-shape** at **Flesh %** 0: 8 points around every foot bone, 14 around the
-heel bone. The shapes are then joined by links: one tight wrap of links around
-the points of the heel, the midfoot and the metatarsals, a second one that
-takes in the ankle bone, and a band of links across every toe joint. Last,
-every piece of skin that cannot be seen from outside in any pose of the toes
-and the foot is removed, with the links and points only it used. The toe
-bones keep their 8 points each; of the 118 points on the other bones 48 are
-left on the male foot and 49 on the female one. The shin bones have no flesh.
+heel bone, 12 around the ankle bone. The shapes are then joined by links. The
+front of the foot is one tight wrap of links around the points of the midfoot
+bones, the metatarsals and the sesamoids, with every point taken out that the
+wrap does not need to hold those bones; a second wrap around it and the base
+of each toe joins the toes. The heel is one wrap around the points of the heel
+bone and the back of the front part. The ankle bone keeps its own shape and
+is tied down to the heel and the midfoot. Every toe bone keeps its own shape
+and shares one more wrap with the next bone of its toe. Last, every piece of
+skin that cannot be seen from outside in any pose of the toes and the foot is
+removed, with the links and points only it used. Of the 112 points on the toe
+bones 106 are left on the male foot and 111 on the female one; of the 122
+points on the other bones 37 and 39. The shin bones have no flesh.
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh
 JSON**: to make your own flesh the standard, save it and put the file there

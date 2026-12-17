@@ -3,9 +3,10 @@ const VIEWS = 80;
 const key = (a, b) => Math.min(a, b) + ',' + Math.max(a, b);
 const sides = t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]];
 const SPOTS = (() => {
-  const out = [], n = 6;
+  const out = [], n = 6, rim = 0.004, m = 2 * n;
   for (let i = 1; i < n; i++) for (let j = 1; i + j < n; j++) out.push([i / n, j / n, 1 - (i + j) / n]);
   out.push([0.02, 0.02, 0.96], [0.02, 0.96, 0.02], [0.96, 0.02, 0.02], [0.49, 0.49, 0.02], [0.49, 0.02, 0.49], [0.02, 0.49, 0.49]);
+  for (let i = 0; i <= m; i++) { const a = rim + (1 - 3 * rim) * i / m, b = 1 - rim - a; out.push([a, b, rim], [a, rim, b], [rim, a, b]); }
   return out;
 })();
 
@@ -33,45 +34,66 @@ function pack(tris, pos) {
   });
   return data;
 }
-function blocked(data, o, d, skip) {
-  for (let j = 0, i = 0; j < data.length; j += 9, i++) {
-    if (i === skip) continue;
-    const e1x = data[j + 3], e1y = data[j + 4], e1z = data[j + 5], e2x = data[j + 6], e2y = data[j + 7], e2z = data[j + 8];
-    const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (det > -1e-18 && det < 1e-18) continue;
-    const inv = 1 / det, tx = o[0] - data[j], ty = o[1] - data[j + 1], tz = o[2] - data[j + 2];
-    const u = (tx * px + ty * py + tz * pz) * inv;
-    if (u < 0 || u > 1) continue;
-    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-    const v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
-    if (v < 0 || u + v > 1) continue;
-    if ((e2x * qx + e2y * qy + e2z * qz) * inv > 1e-7) return true;
-  }
-  return false;
+function reach(data, j, o, d) {
+  const e1x = data[j + 3], e1y = data[j + 4], e1z = data[j + 5], e2x = data[j + 6], e2y = data[j + 7], e2z = data[j + 8];
+  const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+  const det = e1x * px + e1y * py + e1z * pz;
+  if (det > -1e-18 && det < 1e-18) return 0;
+  const inv = 1 / det, tx = o[0] - data[j], ty = o[1] - data[j + 1], tz = o[2] - data[j + 2];
+  const u = (tx * px + ty * py + tz * pz) * inv;
+  if (u < 0 || u > 1) return 0;
+  const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+  const v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+  if (v < 0 || u + v > 1) return 0;
+  const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+  return t > 1e-7 ? t : 0;
+}
+function blocker(data, o, d, skip, first) {
+  if (first >= 0 && first !== skip && reach(data, first * 9, o, d)) return first;
+  for (let j = 0, i = 0; j < data.length; j += 9, i++) if (i !== skip && i !== first && reach(data, j, o, d)) return i;
+  return -1;
 }
 function look(tris, pos, views, seen) {
-  const data = pack(tris, pos);
+  const data = pack(tris, pos), last = new Int32Array(views.length);
   for (let i = 0; i < tris.length; i++) {
     if (seen[i]) continue;
     const a = pos.get(tris[i][0]), e1 = data.subarray(i * 9 + 3, i * 9 + 6), e2 = data.subarray(i * 9 + 6, i * 9 + 9);
     let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     const size = Math.hypot(...n) || 1;
     n = n.map(x => x / size);
+    last.fill(-1);
     search: for (const w of SPOTS) {
       const spot = [0, 1, 2].map(k => a[k] + e1[k] * w[0] + e2[k] * w[1]);
-      for (const d of views) {
-        const side = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+      for (let v = 0; v < views.length; v++) {
+        const d = views[v], side = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
         if (side > -0.05 && side < 0.05) continue;
         const lift = side > 0 ? 2e-6 : -2e-6;
-        if (!blocked(data, [spot[0] + n[0] * lift, spot[1] + n[1] * lift, spot[2] + n[2] * lift], d, i)) { seen[i] = true; break search; }
+        last[v] = blocker(data, [spot[0] + n[0] * lift, spot[1] + n[1] * lift, spot[2] + n[2] * lift], d, i, last[v]);
+        if (last[v] < 0) { seen[i] = true; break search; }
       }
     }
   }
 }
-function prune(env, points, edges, poses) {
+function guard(tris, pos, verts, views, seen) {
+  const data = pack(tris, pos), last = new Int32Array(views.length).fill(-1);
+  for (const o of verts) for (let v = 0; v < views.length; v++) {
+    const d = views[v];
+    if (last[v] >= 0 && reach(data, last[v] * 9, o, d)) continue;
+    let held = -1, far = -1, at = 0;
+    for (let i = 0; i < tris.length; i++) {
+      const t = reach(data, i * 9, o, d);
+      if (!t) continue;
+      if (seen[i]) { held = i; break; }
+      if (t > at) { at = t; far = i; }
+    }
+    if (held < 0 && far >= 0) seen[far] = true;
+    last[v] = held >= 0 ? held : far;
+  }
+}
+function prune(env, points, edges, poses, bones) {
   const tris = trianglesOf(points, edges), seen = new Array(tris.length).fill(false), views = viewsAround(VIEWS);
   for (const pose of poses) look(tris, env.posed(points, pose), views, seen);
+  for (const pose of poses) { const pos = env.posed(points, pose); guard(tris, pos, bones.flatMap(bone => env.bonePosed(bone)), views, seen); }
   env.posed(points, null);
   const links = new Set(), ids = new Set();
   tris.forEach((t, i) => { if (seen[i]) { for (const [a, b] of sides(t)) links.add(key(a, b)); for (const id of t) ids.add(id); } });
