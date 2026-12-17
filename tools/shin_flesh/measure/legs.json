@@ -1,0 +1,20 @@
+{
+  "legs": {
+    "zeusL": {"statue": "Zeus", "sex": "male", "side": "L", "ankle": 6.0, "ankle_near": [75.5, -15.5], "knee": 35.0, "knee_near": [75.7, -11.7], "front": [1, 0, 0]},
+    "zeusR": {"statue": "Zeus", "sex": "male", "side": "R", "ankle": 9.0, "ankle_near": [38.5, -25.0], "knee": 34.0, "knee_near": [47.0, -13.6], "front": [-0.74, 0, 0.67]},
+    "aresR": {"statue": "Ares", "sex": "male", "side": "R", "ankle": 8.5, "ankle_near": [-14.5, 6.4], "knee": 36.0, "knee_near": [-8.4, 5.9], "front": [-0.5, 0, 0.87]},
+    "doryR": {"statue": "Doryphoros", "sex": "male", "side": "R", "ankle": 13.5, "ankle_near": [19.4, -21.4], "knee": 43.0, "knee_near": [16.6, -17.0], "front": [0, 0, 1]},
+    "doryL": {"statue": "Doryphoros", "sex": "male", "side": "L", "ankle": 18.0, "ankle_near": [29.5, -39.0], "knee": 43.0, "knee_near": [28.9, -14.5], "front": [0.3, 0, 1]},
+    "cesR": {"statue": "Cesarini", "sex": "female", "side": "R", "ankle": 18.5, "ankle_near": [15.5, -17.2], "knee": 42.5, "knee_near": [27.5, -15.0], "front": [1, 0, 0]},
+    "cesL": {"statue": "Cesarini", "sex": "female", "side": "L", "ankle": 17.5, "ankle_near": [20.5, -21.7], "knee": 42.5, "knee_near": [24.4, -24.5], "front": [1, 0, 0]},
+    "capR": {"statue": "Capitoline Venus", "sex": "female", "side": "R", "ankle": 14.5, "ankle_near": [14.2, -48.2], "knee": 47.0, "knee_near": [19.7, -26.8], "front": [0, 0, 1]},
+    "dresR": {"statue": "Dresden", "sex": "female", "side": "R", "ankle": 12.5, "ankle_near": [15.5, -22.3], "knee": 41.5, "knee_near": [16.7, -9.0], "front": [0, 0, 1]},
+    "archR": {"statue": "Architecture", "sex": "female", "side": "R", "ankle": 14.0, "ankle_near": [16.0, -18.5], "knee": 44.5, "knee_near": [9.5, -13.3], "front": [0, 0, 1]},
+    "archL": {"statue": "Architecture", "sex": "female", "side": "L", "ankle": 18.0, "ankle_near": [25.7, -12.7], "knee": 45.0, "knee_near": [20.1, -5.8], "front": [0, 0, 1]}
+  },
+  "sets": {
+    "male": [["zeusL"], ["aresR"], ["doryR"]],
+    "female": [["cesR", "cesL"], ["capR", "dresR"], ["archR", "archL"]]
+  },
+  "bent": ["cesL", "capR", "dresR", "archL"]
+}
