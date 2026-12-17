@@ -41,16 +41,18 @@ function shadow(F, spec, gap) {
   return out;
 }
 function outline(F, table, rows, spec, gap) {
-  const out = [], tilt = spec.tilt, held = shadow(F, spec, gap);
+  const out = [], need = [], tilt = spec.tilt, held = shadow(F, spec, gap);
   for (let deg = 0; deg < 360; deg += 2.5) {
     const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), off = Math.min(deg, 360 - deg);
     const keep = spec.front ? clamp((off - spec.front.inside) / (spec.front.outside - spec.front.inside), 0, 1) : 1;
     let r = 0;
     for (let k = 0; k < 4 && !spec.bones; k++) r = keep * radius(table, rows, spec.at + tilt * r * s / F.length, deg) + (1 - keep) * (spec.front ? radius(table, rows, spec.front.at, deg) : 0);
-    r = Math.max(r, held[deg / 2.5]);
+    const bone = held[deg / 2.5];
+    if (bone) need.push([bone * s, bone * c]);
+    r = Math.max(r, bone);
     out.push([r * s, r * c]);
   }
-  return out;
+  return { out, need };
 }
 function hull2(P) {
   const order = P.map((_, i) => i).sort((a, b) => P[a][0] - P[b][0] || P[a][1] - P[b][1]);
@@ -71,36 +73,52 @@ function fine(P, step) {
   }
   return out;
 }
-function spread(curve, count) {
+function strain(curve, need, idx) {
   const n = curve.length;
-  const sag = (i, j) => {
-    const a = curve[i], b = curve[j], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
-    let worst = 0;
-    for (let k = (i + 1) % n; k !== j; k = (k + 1) % n) worst = Math.max(worst, Math.abs((curve[k][0] - a[0]) * dy - (curve[k][1] - a[1]) * dx) / len);
-    return worst;
-  };
-  const cost = idx => idx.reduce((sum, v, i) => sum + sag(v, idx[(i + 1) % count]) ** 4, 0);
+  return idx.reduce((sum, i, at) => {
+    const j = idx[(at + 1) % idx.length], a = curve[i], b = curve[j], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    let sag = 0, poke = 0;
+    for (let k = (i + 1) % n; k !== j; k = (k + 1) % n) sag = Math.max(sag, Math.abs((curve[k][0] - a[0]) * dy - (curve[k][1] - a[1]) * dx) / len);
+    for (const p of need) poke = Math.max(poke, ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / len);
+    return [sum[0] + sag ** 4 + poke ** 2, Math.max(sum[1], poke)];
+  }, [0, 0]);
+}
+function spread(curve, count, need) {
+  const n = curve.length;
   let best = null;
-  for (let phase = 0; phase < Math.ceil(n / count); phase++) {
-    let idx = Array.from({ length: count }, (_, i) => Math.round(phase + i * n / count) % n).sort((a, b) => a - b), now = cost(idx);
+  for (let phase = 0; phase < Math.ceil(n / count); phase += 2) {
+    let idx = Array.from({ length: count }, (_, i) => Math.round(phase + i * n / count) % n).sort((a, b) => a - b), now = strain(curve, need, idx);
     for (let moved = true; moved;) {
       moved = false;
-      for (let i = 0; i < count; i++) for (const step of [-1, 1]) {
+      for (let i = 0; i < count; i++) for (const step of [-9, -3, -1, 1, 3, 9]) {
         const next = idx.slice();
         next[i] = (next[i] + step + n) % n;
         if (new Set(next).size < count) continue;
         next.sort((a, b) => a - b);
-        const c = cost(next);
-        if (c < now - 1e-24) { idx = next; now = c; moved = true; }
+        const c = strain(curve, need, next);
+        if (c[0] < now[0] - 1e-24) { idx = next; now = c; moved = true; }
       }
     }
-    if (!best || now < best.cost) best = { idx, cost: now };
+    if (!best || now[0] < best.cost[0]) best = { idx, cost: now };
   }
-  return best.idx.map(i => curve[i]);
+  return { idx: best.idx, poke: best.cost[1] };
+}
+function put(F, q, k) {
+  const at = q.curve[k];
+  q.k = k;
+  q.c = [at[0], q.lift(at[0]), at[1]];
+  q.p = F.from(q.c);
+  return q;
 }
 function ring(F, table, rows, plan, gap) {
-  const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at - (plan.below || 0) / 1000 / F.length } : {}), height = m => spec.at * F.length + spec.tilt * m;
-  const round = fine(hull2(outline(F, table, rows, spec, gap)), 0.0015), mid = centre(round);
-  return spread(round, spec.points).map(q => ({ c: [q[0], height(q[0]), q[1]], mid: [mid[0], height(mid[0]), mid[1]] }));
+  const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at - (plan.below || 0) / 1000 / F.length } : {}), lift = m => spec.at * F.length + spec.tilt * m;
+  const { out, need } = outline(F, table, rows, spec, gap), round = fine(hull2(out), 0.0015), mid = centre(round);
+  let curve = round, got = null;
+  for (let grow = 1; grow < 1.4; grow += 0.01) {
+    curve = round.map(p => [mid[0] + (p[0] - mid[0]) * grow, mid[1] + (p[1] - mid[1]) * grow]);
+    got = spread(curve, spec.points, need);
+    if (got.poke < 1e-5) break;
+  }
+  return got.idx.map(k => put(F, { curve, lift, mid: [mid[0], lift(mid[0]), mid[1]] }, k));
 }
-module.exports = { frame, ring, radius, outline, sub, add, mul, dot, cross, unit };
+module.exports = { frame, ring, put, strain, radius, outline, sub, add, mul, dot, cross, unit };
