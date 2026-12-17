@@ -56,4 +56,4 @@ if (require.main === module) {
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);
 }
-module.exports = { link, makeEnv, poseOf, tidy, SEXES };
+module.exports = { link, makeEnv, poseOf, tidy, SEXES, HEIGHT };

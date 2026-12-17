@@ -42,7 +42,7 @@ function build(env, store, plan, table, rows) {
   const link = (a, b) => { const k = key(a, b); if (a !== b && !have.has(k)) { have.add(k); edges.push([Math.min(a, b), Math.max(a, b)]); } };
   for (const [a, b] of store.edges) if (ids.has(a) && ids.has(b)) link(a, b);
   let next = Math.max(0, ...kept.map(p => p.id)) + 1;
-  const rings = plan.rings.map((spec, j) => R.ring(F, table, rows, spec, plan).map(q => Object.assign(q, { ring: j, p: F.from(q.c) })));
+  const rings = plan.rings.map((spec, j) => R.ring(F, table, rows, spec, plan.clear).map(q => Object.assign(q, { ring: j, p: F.from(q.c) })));
   const moved = clear(F, rings, bones.flat(), plan.clear / 1000);
   const nearest = (verts, p) => { let best = Infinity; for (let i = 0; i < verts.length; i += 3) best = Math.min(best, apart(verts[i], p)); return best; };
   for (const pts of rings) {
