@@ -73,27 +73,44 @@ the flesh popup.
 
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
-The page starts with **standard flesh on the feet** of the male and of the
-female body: 143 points and 485 links on the male foot, 150 and 491 on the
-female one, each stored once and drawn on both feet. It is made with
-**Auto-shape** at **Flesh %** 0: 8 points around every foot bone, 14 around the
-heel bone, 12 around the ankle bone. The shapes are then joined by links. The
-front of the foot is one tight wrap of links around the points of the midfoot
-bones, the metatarsals and the sesamoids, with every point taken out that the
-wrap does not need to hold those bones; a second wrap around it and the base
-of each toe joins the toes. The heel is one wrap around the points of the heel
-bone and the back of the front part. The ankle bone keeps its own shape and
-is tied down to the heel and the midfoot. Every toe bone keeps its own shape
-and shares one more wrap with the next bone of its toe. Last, every piece of
-skin that cannot be seen from outside in any pose of the toes and the foot is
-removed, with the links and points only it used. Of the 112 points on the toe
-bones 106 are left on the male foot and 111 on the female one; of the 122
-points on the other bones 37 and 39. The shin bones have no flesh.
+The page starts with **standard flesh on the feet and shins** of the male and
+of the female body: 182 points and 604 links on the male leg, 188 and 613 on
+the female one, each stored once and drawn on both legs.
+
+The feet are made with **Auto-shape** at **Flesh %** 0: 8 points around every
+foot bone, 14 around the heel bone, 12 around the ankle bone. The shapes are
+then joined by links. The front of the foot is one tight wrap of links around
+the points of the midfoot bones, the metatarsals and the sesamoids, with every
+point taken out that the wrap does not need to hold those bones; a second wrap
+around it and the base of each toe joins the toes. The heel is one wrap around
+the points of the heel bone and the back of the front part. The ankle bone
+keeps its own shape and is tied down to the heel and the midfoot. Every toe
+bone keeps its own shape and shares one more wrap with the next bone of its
+toe.
+
+The shins are six rings of points around the tibia and the fibula, 40 points,
+20 on each of the two bones: a ring of 8 just under the lower ends of both
+bones, around the ankle bumps, rings of 6 at the thinnest place above the
+ankle and at the lower end of the calf, a ring of 8 at the thickest place of
+the calf, and rings of 6 under the knee and at the top of the tibia. The rings
+follow the outline of the shin measured on nine legs of seven statues, three
+male and six female, and are moved outward where the skin between them would
+come closer than 2 mm to a bone. Neighbouring rings are linked, the top ring
+is closed by a lid, and the lowest ring is linked to the points of the foot
+under it, so foot and shin are one skin across the ankle. The kneecap and the
+thigh have no flesh.
+
+Last, every piece of skin that cannot be seen from outside in any pose of the
+toes, the foot and the ankle is removed, with the links and points only it
+used. Of the 112 points on the toe bones 106 are left on the male foot and 111
+on the female one; of the 122 points on the other foot bones 36 and 37. The 40
+points of the shin all stay.
+
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh
 JSON**: to make your own flesh the standard, save it and put the file there
-under that name. `tools/foot_flesh` holds the recipe and the script that joins
-and prunes.
+under that name. `tools/foot_flesh` and `tools/shin_flesh` hold the recipes
+and the scripts.
 
 A body stands on its flesh: the floor is under the lowest flesh point, or under
 the lowest bone where there is no flesh. While the Joints popup is open the

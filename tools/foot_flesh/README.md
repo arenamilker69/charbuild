@@ -1,8 +1,9 @@
 # Foot flesh tools
 
-How `standard_flesh.json`, the flesh on the feet that the page shows at the
-start, is made, and the script that turned the toes of the two standard
-skeletons. The app does not need this folder to run.
+How the feet in `standard_flesh.json`, the flesh that the page shows at the
+start, are made, and the script that turned the toes of the two standard
+skeletons. The app does not need this folder to run. The shins in that file
+come from `tools/shin_flesh`.
 
 ## The flesh
 
@@ -22,8 +23,9 @@ skeletons. The app does not need this folder to run.
    ```
 
    It writes `standard_flesh.json` in the repository root (or the file given
-   as second argument) and takes about two minutes. `join.js` makes the links
-   from the points alone:
+   as second argument) and takes about two minutes. The file then holds the
+   feet alone: run `node tools/shin_flesh/shin.js` after it to add the shins.
+   `join.js` makes the links from the points alone:
 
    - `parts`, in order. A part is one tight wrap of links around the points
      of its bones. Before the links are made the wrap is thinned: a point is
@@ -66,7 +68,8 @@ Of the 112 points on the toe bones 106 stay on the male foot and 111 on the
 female one: at 0 % each shape is a close box around a thin bone, and a joint
 needs the corners of both its bones to stay closed when it bends. Of the 122
 points on the heel, the ankle bone, the midfoot, the metatarsals and the
-sesamoids, 37 stay on the male foot and 39 on the female one.
+sesamoids, 37 stay on the male foot and 39 on the female one; the shin later
+hides one more of them on the male ankle bone and two on the female one.
 
 To change the foot, change `plan.json` and run the steps again: more points
 on a bone give a rounder shape there, a Flesh % above 0 gives a thicker one,
