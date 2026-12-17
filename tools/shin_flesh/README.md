@@ -30,7 +30,7 @@ last step also removes the points of the foot that the old shin hid.
    |---|---|---|---|
    | 0 | 6 mm under the ends of both bones | 8 | around the ankle bumps |
    | 1 | 0.12 | 6 | the thinnest place above the ankle |
-   | 2 | 0.36 | 6 | where the calf begins |
+   | 2 | 0.32 | 6 | where the calf begins |
    | 3 | 0.58 | 8 | the calf |
    | 4 | 0.84 | 6 | under the knee, around the head of the fibula |
    | 5 | 1.006 | 6 | the top of the tibia, around the bones alone |
@@ -63,69 +63,63 @@ last step also removes the points of the foot that the old shin hid.
    outside it, and the flat skin between two corners lies inside it. The
    skin is never grown to make up for that.
 
-2. **Settling.** The wall between two neighbouring rings is the tight wrap
-   around their points. One at a time, every corner slides along the wrap of
-   its ring to where less bone comes nearer than `clear` mm to the walls
-   above and below it while the sides of the ring still follow the wrap,
-   until no slide helps.
+2. **Off the bones.** The wall between two neighbouring rings is the tight
+   wrap around their points. While a point of the tibia or the fibula is
+   less than `clear` mm under a wall, the corners of that wall move outward
+   from the centre of their ring, the corner nearest to the bone point the
+   most. That takes 21 moves on the male shin and 17 on the female one. The
+   corner moved most is the one of ring 0 in front of the inner ankle bump:
+   6.2 mm on the male shin, 3.2 mm on the female one.
 
-3. **Off the bones.** While a point of the tibia or the fibula is still less
-   than `clear` mm under a wall, the corners of that wall move outward from
-   the centre of their ring, the corner nearest to the bone point the most.
-   That takes 25 moves on the male shin and 15 on the female one. The corner
-   moved most is the one of ring 0 in front of the inner ankle bump: 6.1 mm
-   on the male shin, 2.4 mm on the female one.
-
-4. **Bones.** Of every ring, the half of the points nearest to the fibula is
+3. **Bones.** Of every ring, the half of the points nearest to the fibula is
    stored on the fibula and the other half on the tibia: 20 points on each
    bone. The two bones never move against each other, so this does not
    change the skin.
 
-5. **Links.** Neighbouring rings are linked along the edges of the wrap
+4. **Links.** Neighbouring rings are linked along the edges of the wrap
    around both. The top ring is closed by a lid (`cap`). Ring 0 is linked to
    the foot: one wrap around the ring and those points of the foot on the
    bones under `foot` that lie between 0.5 and `reach` mm under the ring's
    plane, of which only the faces between ring and foot are kept. After that
    foot and shin are one skin.
 
-6. **Pruning.** `tools/foot_flesh/prune.js`, as for the feet, over the poses
+5. **Pruning.** `tools/foot_flesh/prune.js`, as for the feet, over the poses
    of the foot's plan and the twelve under `poses` here, each an ankle angle
    and a tilt of the foot in degrees.
 
 | | Points | Links |
 |---|---|---|
 | Male foot alone | 143 | 485 |
-| Male foot and shin before pruning | 183 | 608 |
-| Male foot and shin | 181 | 605 |
+| Male foot and shin before pruning | 183 | 611 |
+| Male foot and shin | 182 | 608 |
 | Female foot alone | 150 | 491 |
-| Female foot and shin before pruning | 190 | 616 |
-| Female foot and shin | 187 | 608 |
+| Female foot and shin before pruning | 190 | 619 |
+| Female foot and shin | 188 | 611 |
 
-Of the 40 points of the shin 39 stay. The pruning takes one corner that
-stands behind its two neighbours after those were moved off the bone: on the
-male shin the front corner of ring 1, on the female shin a corner of ring 0
-in front of the inner ankle bump. It also takes one point off the male ankle bone and
-two off the female one, which the shin hides. Of the links that stay, 106
-(male) or 107 (female) are within the shin and 14 run from ring 0 to the
-foot.
+The 40 points of the shin all stay. The pruning takes one point off the male
+ankle bone and two off the female one, which the shin hides, with 3 and 8
+links. Of the links that stay, 109 are within the shin and 14 (male) or 15
+(female) run from ring 0 to the foot.
 
 Width across and depth front to back in mm, the skin against the statues:
 
 | Height | Male skin | Male statues | Female skin | Female statues |
 |---|---|---|---|---|
-| 0.10 | 61 x 81 | 59 x 76 | 58 x 66 | 64 x 73 |
-| 0.30 | 79 x 85 | 81 x 87 | 75 x 73 | 76 x 70 |
-| 0.60 | 106 x 113 | 113 x 120 | 105 x 103 | 110 x 103 |
-| 0.80 | 94 x 104 | 97 x 109 | 114 x 102 | 115 x 104 |
-| 1.00 | 93 x 71 | 100 x 118 | 82 x 60 | 104 x 100 |
+| 0.10 | 62 x 78 | 59 x 76 | 65 x 66 | 64 x 73 |
+| 0.30 | 80 x 81 | 81 x 87 | 75 x 68 | 76 x 70 |
+| 0.60 | 106 x 114 | 113 x 120 | 110 x 104 | 110 x 103 |
+| 0.80 | 97 x 112 | 97 x 109 | 116 x 101 | 115 x 104 |
+| 1.00 | 94 x 73 | 100 x 118 | 85 x 60 | 104 x 100 |
 
 Between 0.05 and 0.8 of the shin the skin lies inside the outline at three
 places out of four on the male shin and four out of five on the female one;
-over all places it is 2.6 and 2.4 mm inside on average. It lies more than
-4 mm outside at 7 % and 1 % of the places, and 6.9 mm at the most: on the
-front edge and the inner face of the shin, where the tibia is right under
-the skin and a corner stands out over it, and on the inner side at 0.78 of
-the male shin, where the leg is hollow between two rings.
+over all places it is 1.9 and 2.0 mm inside on average. It lies more than
+4 mm outside at 4 % of the places on the male shin and at three single
+places on the female one. On the male shin these are the inner face from
+the ankle bump up to 0.22 of the shin, by up to 7 mm, where the tibia is
+right under the skin and the corners were moved off it, and the inner side
+and the front edge between 0.7 and 0.8 of the shin, by up to 8.1 mm, where
+the leg is hollow between ring 3 and ring 4.
 
 From ring 4 up the skin leaves the outline on purpose. The top ring goes
 around the bones alone, because what makes the statues wide and deep there
@@ -221,7 +215,7 @@ What the table shows, width across and depth front to back in mm:
 
 The male calf is thickest at 0.6 of the shin and reaches 86 mm behind the
 shin line there. The female calf is slim up to 0.4, thickest at 0.7 to 0.8
-and reaches about 75 mm behind the shin line. At 0.6 of the shin the three
+and reaches 76 mm behind the shin line. At 0.6 of the shin the three
 male legs measure 112 to 115 mm across and 118 to 125 mm deep, the four
 female ones 107 to 114 mm across and 98 to 107 mm deep.
 
@@ -231,10 +225,14 @@ Weak places of the table:
   stand close together and touch. Their bones fit less well, with up to
   6 mm of bone outside the skin against at most 3.6 mm for the male legs.
 - The two cuts of a leg are set by eye on the scan, and the length between
-  them is the scale: a shin read 5 % too long gives a leg 5 % too thin. On
-  the Doryphoros the kneecap seems to lie lower against the knee cut than
-  on the skeleton; if that cut is too high, the male table is a little too
-  thin, not too thick.
+  them is the scale: a shin read 5 % too long gives a leg 5 % too thin.
+- The shins of the statues are not the skeleton's share of the body. With
+  its shin made as long as the skeleton's, the Doryphoros stands about
+  1.55 m tall, the Zeus 1.60 m in his stride, the Ares 1.67 m with his
+  helmet, and the two Graces 1.66 and 1.79 m, against the skeleton's
+  1.72 m. Brought to the skeleton's height instead, the male legs would be
+  3 to 11 % thicker than in the table, one Grace's 4 % thicker and the
+  other's 4 % thinner.
 - The depths of the bones under the skin are assumed, not measured.
 - The Ares has a ring carved around the ankle, which leaves a small bump in
   the male outline at 0.13 to 0.17 of the shin.
@@ -242,7 +240,8 @@ Weak places of the table:
 Legs that were measured and left out:
 
 - the Venus Cesarini and the Allegory of Architecture: their lower legs are
-  much heavier than all the others and partly under drapery;
+  much heavier than the Graces', at 0.3 of the shin 76 to 102 mm across and
+  88 to 108 mm deep against 70 to 82 mm and 64 to 77 mm;
 - the Venus Callipyge: drapery;
 - the Capitoline Venus and the Aphrodite of the Dresden-Capitoline type:
   the knee is bent by 25 to 35 degrees and the other leg and the thigh

@@ -74,7 +74,7 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet and shins** of the male and
-of the female body: 181 points and 605 links on the male leg, 187 and 608 on
+of the female body: 182 points and 608 links on the male leg, 188 and 611 on
 the female one, each stored once and drawn on both legs.
 
 The feet are made with **Auto-shape** at **Flesh %** 0: 8 points around every
@@ -106,8 +106,8 @@ and shin are one skin across the ankle.
 Last, every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot and the ankle is removed, with the links and points only it
 used. Of the 112 points on the toe bones 106 are left on the male foot and 111
-on the female one; of the 122 points on the other foot bones 36 and 37; of the
-40 points of the shin 39.
+on the female one; of the 122 points on the other foot bones 36 and 37. The 40
+points of the shin all stay.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh
