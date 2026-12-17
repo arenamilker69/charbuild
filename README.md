@@ -74,7 +74,7 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet and shins** of the male and
-of the female body: 182 points and 604 links on the male leg, 188 and 613 on
+of the female body: 181 points and 605 links on the male leg, 187 and 608 on
 the female one, each stored once and drawn on both legs.
 
 The feet are made with **Auto-shape** at **Flesh %** 0: 8 points around every
@@ -91,20 +91,23 @@ toe.
 The shins are six rings of points around the tibia and the fibula, 40 points,
 20 on each of the two bones: a ring of 8 just under the lower ends of both
 bones, around the ankle bumps, rings of 6 at the thinnest place above the
-ankle and at the lower end of the calf, a ring of 8 at the thickest place of
-the calf, and rings of 6 under the knee and at the top of the tibia. The rings
-follow the outline of the shin measured on nine legs of seven statues, three
-male and six female, and are moved outward where the skin between them would
-come closer than 2 mm to a bone. Neighbouring rings are linked, the top ring
-is closed by a lid, and the lowest ring is linked to the points of the foot
-under it, so foot and shin are one skin across the ankle. The kneecap and the
-thigh have no flesh.
+ankle and where the calf begins, a ring of 8 around the calf, a ring of 6
+under the knee and a ring of 6 around the top of the tibia. The corners of
+the lower five rings lie on the outline of the shin measured on seven legs of
+four statues, three male legs and four legs of the Three Graces, each statue
+at its own proportions, so the flat skin between the corners lies inside that
+outline. A ring is made wider, or a corner moved outward, only where the skin
+would come closer than 2 mm to a bone. The top ring goes around the bones
+alone: the kneecap, its tendon and the hollow of the knee belong to the thigh,
+which has no flesh. Neighbouring rings are linked, the top ring is closed by a
+lid, and the lowest ring is linked to the points of the foot under it, so foot
+and shin are one skin across the ankle.
 
 Last, every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot and the ankle is removed, with the links and points only it
 used. Of the 112 points on the toe bones 106 are left on the male foot and 111
-on the female one; of the 122 points on the other foot bones 36 and 37. The 40
-points of the shin all stay.
+on the female one; of the 122 points on the other foot bones 36 and 37; of the
+40 points of the shin 39.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh

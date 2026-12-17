@@ -103,13 +103,6 @@ function spread(curve, count, need) {
   }
   return { idx: best.idx, poke: best.cost[1] };
 }
-function put(F, q, k) {
-  const at = q.curve[k];
-  q.k = k;
-  q.c = [at[0], q.lift(at[0]), at[1]];
-  q.p = F.from(q.c);
-  return q;
-}
 function ring(F, table, rows, plan, gap) {
   const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at - (plan.below || 0) / 1000 / F.length } : {}), lift = m => spec.at * F.length + spec.tilt * m;
   const { out, need } = outline(F, table, rows, spec, gap), round = fine(hull2(out), 0.0015), mid = centre(round);
@@ -119,6 +112,6 @@ function ring(F, table, rows, plan, gap) {
     got = spread(curve, spec.points, need);
     if (got.poke < 1e-5) break;
   }
-  return got.idx.map(k => put(F, { curve, lift, mid: [mid[0], lift(mid[0]), mid[1]] }, k));
+  return got.idx.map(k => { const c = [curve[k][0], lift(curve[k][0]), curve[k][1]]; return { c, p: F.from(c), mid: [mid[0], lift(mid[0]), mid[1]] }; });
 }
-module.exports = { frame, ring, put, strain, radius, outline, sub, add, mul, dot, cross, unit };
+module.exports = { frame, ring, radius, outline, sub, add, mul, dot, cross, unit };

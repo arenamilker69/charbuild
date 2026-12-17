@@ -1,9 +1,9 @@
 {
   "bones": ["Tibia", "Fibula"],
   "rings": [
-    {"at": "tips", "below": 6, "hold": 20, "points": 8, "front": {"at": 0.1, "inside": 50, "outside": 75}},
+    {"at": "tips", "below": 6, "hold": 28, "points": 8, "front": {"at": 0.1, "inside": 50, "outside": 75}},
     {"at": 0.12, "hold": 6, "points": 6},
-    {"at": 0.36, "hold": 10, "points": 6},
+    {"at": 0.32, "hold": 10, "points": 6},
     {"at": 0.58, "hold": 10, "points": 8},
     {"at": 0.84, "hold": 22, "points": 6},
     {"at": 1.006, "hold": 22, "points": 6, "bones": true}

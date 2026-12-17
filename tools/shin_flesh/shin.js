@@ -17,46 +17,21 @@ function shares([a, b, c], p) {
 function breach(rings, j, verts, gap) {
   const pts = [...rings[j], ...rings[j + 1]], faces = hull(pts).tris;
   const ends = faces.filter(f => f.t.every(i => pts[i].ring === pts[f.t[0]].ring)), walls = faces.filter(f => !ends.includes(f));
-  let sum = 0, worst = null;
+  let worst = null;
   for (const v of verts) {
     if (ends.some(f => R.dot(f.n, v) > f.d)) continue;
-    let most = null;
     for (const f of walls) {
       const out = R.dot(f.n, v) - f.d + gap;
-      if (out > 1e-6 && (!most || out > most.out)) most = { out, v, pts: f.t.map(i => pts[i]) };
+      if (out > 1e-6 && (!worst || out > worst.out)) worst = { out, v, pts: f.t.map(i => pts[i]) };
     }
-    if (!most) continue;
-    sum += most.out ** 2;
-    if (!worst || most.out > worst.out) worst = most;
   }
-  return { sum, worst };
-}
-function settle(F, rings, verts, gap) {
-  const some = verts.filter((_, i) => i % 3 === 0);
-  const cost = j => {
-    let sum = R.strain(rings[j][0].curve, [], rings[j].map(q => q.k).sort((a, b) => a - b))[0];
-    for (const strip of [j - 1, j]) if (strip >= 0 && strip + 1 < rings.length) sum += breach(rings, strip, some, gap).sum;
-    return sum;
-  };
-  for (let pass = 0, moved = true; moved && pass < 40; pass++) {
-    moved = false;
-    rings.forEach((ring, j) => {
-      let now = cost(j);
-      for (const q of ring) for (const step of [-9, -3, -1, 1, 3, 9]) {
-        const was = q.k, k = (was + step + q.curve.length) % q.curve.length;
-        if (ring.some(other => other.k === k)) continue;
-        R.put(F, q, k);
-        const next = cost(j);
-        if (next < now - 1e-12) { now = next; moved = true; } else R.put(F, q, was);
-      }
-    });
-  }
+  return worst;
 }
 function clear(F, rings, verts, gap) {
   for (let pass = 0; pass < 500; pass++) {
     let worst = null;
     for (let j = 0; j + 1 < rings.length; j++) {
-      const found = breach(rings, j, verts, gap).worst;
+      const found = breach(rings, j, verts, gap);
       if (found && (!worst || found.out > worst.out)) worst = found;
     }
     if (!worst) return pass;
@@ -74,7 +49,6 @@ function build(env, store, plan, table, rows) {
   for (const [a, b] of store.edges) if (ids.has(a) && ids.has(b)) link(a, b);
   let next = Math.max(0, ...kept.map(p => p.id)) + 1;
   const rings = plan.rings.map((spec, j) => R.ring(F, table, rows, spec, plan.clear).map(q => Object.assign(q, { ring: j })));
-  settle(F, rings, bones.flat(), plan.clear / 1000);
   const set = rings.flat().map(q => q.c), moved = clear(F, rings, bones.flat(), plan.clear / 1000);
   const pushed = rings.flat().map((q, i) => apart(q.c, set[i]) * 1000);
   const nearest = (verts, p) => { let best = Infinity; for (let i = 0; i < verts.length; i += 3) best = Math.min(best, apart(verts[i], p)); return best; };
