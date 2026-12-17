@@ -46,7 +46,7 @@ function outline(F, table, rows, spec, gap) {
     const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), off = Math.min(deg, 360 - deg);
     const keep = spec.front ? clamp((off - spec.front.inside) / (spec.front.outside - spec.front.inside), 0, 1) : 1;
     let r = 0;
-    for (let k = 0; k < 4; k++) r = keep * radius(table, rows, spec.at + tilt * r * s / F.length, deg) + (1 - keep) * (spec.front ? radius(table, rows, spec.front.at, deg) : 0);
+    for (let k = 0; k < 4 && !spec.bones; k++) r = keep * radius(table, rows, spec.at + tilt * r * s / F.length, deg) + (1 - keep) * (spec.front ? radius(table, rows, spec.front.at, deg) : 0);
     r = Math.max(r, held[deg / 2.5]);
     out.push([r * s, r * c]);
   }
@@ -57,11 +57,6 @@ function hull2(P) {
   const turn = (o, a, b) => (P[a][0] - P[o][0]) * (P[b][1] - P[o][1]) - (P[a][1] - P[o][1]) * (P[b][0] - P[o][0]);
   const chain = list => { const out = []; for (const i of list) { while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], i) <= 0) out.pop(); out.push(i); } out.pop(); return out; };
   return [...chain(order), ...chain(order.slice().reverse())].map(i => P[i]);
-}
-function area(P) {
-  let s = 0;
-  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - a[1] * b[0]; }
-  return Math.abs(s) / 2;
 }
 function centre(P) {
   let s = 0, x = 0, y = 0;
@@ -105,10 +100,7 @@ function spread(curve, count) {
 }
 function ring(F, table, rows, plan, gap) {
   const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at - (plan.below || 0) / 1000 / F.length } : {}), height = m => spec.at * F.length + spec.tilt * m;
-  const round = fine(hull2(outline(F, table, rows, spec, gap)), 0.0015), mid = centre(round), poly = spread(round, spec.points), grow = Math.sqrt(area(round) / area(poly));
-  return poly.map(q => {
-    const m = mid[0] + (q[0] - mid[0]) * grow, f = mid[1] + (q[1] - mid[1]) * grow;
-    return { c: [m, height(m), f], mid: [mid[0], height(mid[0]), mid[1]] };
-  });
+  const round = fine(hull2(outline(F, table, rows, spec, gap)), 0.0015), mid = centre(round);
+  return spread(round, spec.points).map(q => ({ c: [q[0], height(q[0]), q[1]], mid: [mid[0], height(mid[0]), mid[1]] }));
 }
 module.exports = { frame, ring, radius, outline, sub, add, mul, dot, cross, unit };

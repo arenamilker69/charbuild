@@ -95,42 +95,33 @@ class Fit:
         self.weight = np.concatenate([np.full(len(idx), w / np.sqrt(len(idx))) for _, b, idx, d, w in self.sets])
         self.allb = np.concatenate([leg.frame(leg.bones['Tibia'][0][::3]), leg.frame(leg.bones['Fibula'][0][::3])])
         self.R0 = start_frame(self.K, self.A, self.hint)
-        self.s0 = np.linalg.norm(self.K - self.A) / leg.L
+        self.s = np.linalg.norm(self.K - self.A) / leg.L
 
-    def scales(self, x):
-        return self.s0 * np.exp(x[6]), self.s0 * np.exp(x[7])
+    def turn(self, x):
+        side, front = self.R0[:, 0], self.R0[:, 2]
+        return Rotation.from_rotvec(side * x[0] + front * x[1]).as_matrix() @ self.R0, self.A + (side * x[2] + front * x[3]) * self.s * 0.01
 
     def place(self, x, c):
-        R = Rotation.from_rotvec(x[:3]).as_matrix() @ self.R0
-        along, across = self.scales(x)
-        return (c * np.array([across, along, across])) @ R.T + self.A + x[3:6] * self.s0 * 0.01
+        R, origin = self.turn(x)
+        return (c * self.s) @ R.T + origin
 
     def to_leg(self, q):
-        x = self.x
-        R = Rotation.from_rotvec(x[:3]).as_matrix() @ self.R0
-        along, across = self.scales(x)
-        return ((q - self.A - x[3:6] * self.s0 * 0.01) @ R) / np.array([across, along, across])
+        R, origin = self.turn(self.x)
+        return ((q - origin) @ R) / self.s
 
     def inside(self, q):
         _, i = self.tree.query(q)
         return np.einsum('ij,ij->i', q - self.cloud[i], self.cn[i])
 
     def residuals(self, x, parts=False):
-        across = self.scales(x)[1]
-        a = self.inside(self.place(x, self.lm)) / across * 1000 + self.depth
-        b = np.maximum(0, self.inside(self.place(x, self.allb)) / across * 1000 + 2.0)
+        a = self.inside(self.place(x, self.lm)) / self.s * 1000 + self.depth
+        b = np.maximum(0, self.inside(self.place(x, self.allb)) / self.s * 1000 + 2.0)
         if parts:
             return a, b
-        return np.concatenate([a * self.weight * 3, b * 0.15, [x[6] * 20, (x[7] - x[6]) * 10]])
+        return np.concatenate([a * self.weight * 3, b * 0.15])
 
-    def solve(self, twists=(-40, -20, 0, 20, 40)):
-        best = None
-        for tw in twists:
-            x0 = np.zeros(8)
-            x0[:3] = Rotation.from_rotvec(np.radians(tw) * unit(self.K - self.A)).as_rotvec()
-            r = least_squares(self.residuals, x0, loss='soft_l1', f_scale=1.0, diff_step=1e-3, max_nfev=300)
-            if best is None or r.cost < best.cost:
-                best = r
+    def solve(self):
+        best = least_squares(self.residuals, np.zeros(4), loss='soft_l1', f_scale=1.0, diff_step=1e-3, max_nfev=300)
         self.x = best.x
         return best
 
@@ -139,12 +130,11 @@ if __name__ == '__main__':
         fit = Fit(key)
         best = fit.solve()
         a, b = fit.residuals(fit.x, parts=True)
-        along, across = fit.scales(fit.x)
-        print(key, 'cost', round(best.cost, 1), 'scan units per metre along', round(along, 2), 'across', round(across, 2))
+        print(key, 'cost', round(best.cost, 1), '| %.2f scan units per metre, from the length of the shin alone' % fit.s)
         k = 0
         for name, bone, idx, d, w in fit.sets:
             seg = a[k:k + len(idx)]
             k += len(idx)
-            print('   %-24s %4.1f mm under the skin, %4.1f mm wanted' % (name, d - seg.mean(), d))
+            print('   %-24s %4.1f mm under the skin, %4.1f mm assumed' % (name, d - seg.mean(), d))
         print('   bone points less than 2 mm under the skin: %d of %d, the worst %.1f mm outside it' % ((b > 0).sum(), len(b), b.max() - 2), flush=True)
-        np.savez(paths.work(f'fit_{key}.npz'), v=fit.to_leg(fit.v), f=fit.f)
+        np.savez(paths.work(f'fit_{key}.npz'), v=fit.to_leg(fit.v), f=fit.f, scale=fit.s)
