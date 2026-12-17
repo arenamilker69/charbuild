@@ -120,4 +120,4 @@ function join(env, store, plan) {
   const used = new Set(edges.flat());
   return { points: store.points.filter(p => used.has(p.id)), edges };
 }
-module.exports = { join };
+module.exports = { join, hull };

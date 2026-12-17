@@ -9,9 +9,14 @@ function makeEnv(sex) {
   const ctx = H.makeContext(), body = H.makeBody(ctx, H.loadSource(ctx, sex), sex, HEIGHT);
   const J = H.get(ctx, 'SkeletonFitJoints'), R = H.get(ctx, 'SkeletonFitRig');
   J.sync(body);
+  const half = (box, i) => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5);
   const rest = point => {
     const box = body.partBounds.get(point.bone);
-    return [0, 1, 2].map(i => box.center[i] + point.local[i] * Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5));
+    return [0, 1, 2].map(i => box.center[i] + point.local[i] * half(box, i));
+  };
+  const local = (bone, p) => {
+    const box = body.partBounds.get(bone);
+    return [0, 1, 2].map(i => (p[i] - box.center[i]) / half(box, i));
   };
   const posed = (points, pose) => {
     J.resetValues(body);
@@ -21,7 +26,7 @@ function makeEnv(sex) {
   const mesh = bone => body.meshes.find(m => m.name === bone + '_R');
   const bone = name => mesh(name).vertices;
   const bonePosed = name => mesh(name).vertices.map(v => R.posedBonePoint(v, body, name + '_R'));
-  return { rest, posed, bone, bonePosed };
+  return { rest, local, posed, bone, bonePosed };
 }
 function poseOf([base, middle, end, tilt, side]) {
   const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };
@@ -51,4 +56,4 @@ if (require.main === module) {
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);
 }
-module.exports = { link, makeEnv };
+module.exports = { link, makeEnv, poseOf, tidy, SEXES };
