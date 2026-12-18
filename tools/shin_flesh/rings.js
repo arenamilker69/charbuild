@@ -7,7 +7,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-function frame(tibia, fibula) {
+function frame(tibia, fibula, femur) {
   const lowest = verts => Math.min(...verts.map(v => v[1]));
   const top = Math.max(...tibia.map(v => v[1])), plate = tibia.filter(v => v[1] > top - 0.02);
   const mid = k => (Math.min(...plate.map(v => v[k])) + Math.max(...plate.map(v => v[k]))) / 2;
@@ -22,7 +22,8 @@ function frame(tibia, fibula) {
   const from = c => add(ankle, add(mul(medial, c[0]), add(mul(up, c[1]), mul(front, c[2]))));
   const tip = verts => to(verts.reduce((a, b) => (b[1] < a[1] ? b : a)));
   const low = [tip(tibia), tip(fibula)], tilt = (low[0][1] - low[1][1]) / (low[0][0] - low[1][0]);
-  return { length, to, from, tips: { tilt, at: (low[0][1] - tilt * low[0][0]) / length }, bone: [...tibia, ...fibula].map(to) };
+  const thigh = femur.map(to), floor = Math.min(...thigh.map(v => v[1])), end = thigh.filter(v => v[1] < floor + 0.04).map(v => v[0]);
+  return { length, to, from, tips: { tilt, at: (low[0][1] - tilt * low[0][0]) / length }, bone: [...tibia, ...fibula].map(to), knee: thigh, lean: (Math.min(...end) + Math.max(...end)) / 2 };
 }
 function radius(table, rows, level, deg) {
   const levels = table.levels, angles = table.angles;
@@ -33,7 +34,7 @@ function radius(table, rows, level, deg) {
 }
 function shadow(F, spec, gap) {
   const out = new Array(144).fill(0);
-  for (const [m, h, f] of F.bone) {
+  for (const [m, h, f] of spec.knee ? [...F.bone, ...F.knee] : F.bone) {
     if (Math.abs(h - spec.at * F.length - spec.tilt * m) > (spec.hold || 0) / 1000) continue;
     const bin = Math.round((Math.atan2(m, f) * 180 / Math.PI + 360) / 2.5) % 144;
     out[bin] = Math.max(out[bin], Math.hypot(m, f) + gap / 1000);
@@ -41,18 +42,19 @@ function shadow(F, spec, gap) {
   return out;
 }
 function outline(F, table, rows, spec, gap) {
-  const out = [], need = [], tilt = spec.tilt, held = shadow(F, spec, gap);
+  const out = [], need = [], tilt = spec.tilt, held = shadow(F, spec, gap), shift = F.lean * clamp(spec.at, 0, 1);
+  const bins = held.map((r, i) => [r, Math.min(i * 2.5, 360 - i * 2.5)]), ahead = spec.front ? Math.max(...bins.filter(b => b[1] <= spec.front.inside).map(b => b[0])) + (spec.front.pad - gap) / 1000 : 0;
   for (let deg = 0; deg < 360; deg += 2.5) {
-    const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), off = Math.min(deg, 360 - deg);
+    const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), off = Math.min(deg, 360 - deg), aside = Math.min(Math.abs(deg - 90), Math.abs(deg - 270));
     const keep = spec.front ? clamp((off - spec.front.inside) / (spec.front.outside - spec.front.inside), 0, 1) : 1;
-    let r = 0;
-    for (let k = 0; k < 4 && !spec.bones; k++) r = keep * radius(table, rows, spec.at + tilt * r * s / F.length, deg) + (1 - keep) * (spec.front ? radius(table, rows, spec.front.at, deg) : 0);
     const bone = held[deg / 2.5];
     if (bone) need.push([bone * s, bone * c]);
-    r = Math.max(r, bone);
-    out.push([r * s, r * c]);
+    if (spec.bones && !(aside <= spec.sides)) continue;
+    let r = 0;
+    for (let k = 0; k < 4; k++) { const wide = radius(table, rows, spec.at + tilt * r * s / F.length, deg); r = keep * wide + (1 - keep) * Math.min(wide, ahead); }
+    out.push([shift + r * s, r * c]);
   }
-  return { out, need };
+  return { out: [...out, ...need], need };
 }
 function hull2(P) {
   const order = P.map((_, i) => i).sort((a, b) => P[a][0] - P[b][0] || P[a][1] - P[b][1]);
@@ -104,7 +106,7 @@ function spread(curve, count, need) {
   return { idx: best.idx, poke: best.cost[1] };
 }
 function ring(F, table, rows, plan, gap) {
-  const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at - (plan.below || 0) / 1000 / F.length } : {}), lift = m => spec.at * F.length + spec.tilt * m;
+  const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at + (plan.above || 0) / 1000 / F.length } : {}), lift = m => spec.at * F.length + spec.tilt * m;
   const { out, need } = outline(F, table, rows, spec, gap), round = fine(hull2(out), 0.0015), mid = centre(round);
   let curve = round, got = null;
   for (let grow = 1; grow < 1.4; grow += 0.01) {

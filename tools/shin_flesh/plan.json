@@ -1,16 +1,18 @@
 {
   "bones": ["Tibia", "Fibula"],
+  "knee": "Femur",
   "rings": [
-    {"at": "tips", "below": 6, "hold": 28, "points": 8, "front": {"at": 0.1, "inside": 50, "outside": 75}},
+    {"at": "tips", "above": 11, "hold": 13, "points": 7, "front": {"pad": 9, "inside": 40, "outside": 70}},
     {"at": 0.12, "hold": 6, "points": 6},
     {"at": 0.32, "hold": 10, "points": 6},
     {"at": 0.58, "hold": 10, "points": 8},
-    {"at": 0.84, "hold": 22, "points": 6},
-    {"at": 1.006, "hold": 22, "points": 6, "bones": true}
+    {"at": 0.90, "hold": 10, "points": 6},
+    {"at": 1.006, "hold": 22, "points": 6, "bones": true, "knee": true, "sides": 40}
   ],
   "cap": true,
   "clear": 2,
-  "foot": ["Tal", "Cal", "Nav", "Cub"],
-  "reach": 45,
+  "most": 20,
+  "tip": {"bone": "Fibula", "out": 4.5, "down": 4.5},
+  "land": {"falls": [35, 125, 5], "reach": 45, "long": 0.6, "depth": 4, "snap": 4, "near": 20, "graze": 3, "lift": 0.8},
   "poses": [[-20, 0], [25, 0], [50, 0], [0, 35], [0, -15], [-20, 35], [-20, -15], [50, 35], [50, -15], [25, 17], [-10, 17], [50, 17]]
 }
