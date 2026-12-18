@@ -40,10 +40,10 @@ function sleeve(low, next, tris, spec) {
       if (!met) continue;
       const n = R.unit(R.cross(R.sub(met.t.p[1], met.t.p[0]), R.sub(met.t.p[2], met.t.p[0])));
       const crease = Math.asin(Math.min(1, Math.abs(R.dot(n, d)))) / RAD, bend = Math.abs(fall - wall), cost = Math.max(bend, crease) + spec.long * met.at * 1000;
-      if (!best || cost < best.cost) best = { cost, fall, bend, crease, d, met };
+      if (!best || cost < best.cost) best = { cost, fall, bend, crease, d, met, into: R.mul(n, R.dot(n, d) < 0 ? -1 : 1) };
     }
     if (!best) throw new Error('No way from the ankle ring into the foot.');
-    const t = best.met.t, at = R.add(q.c, R.mul(best.d, best.met.at)), c = R.add(at, R.mul(best.d, spec.depth / 1000));
+    const t = best.met.t, at = R.add(q.c, R.mul(best.d, best.met.at)), c = R.add(at, R.mul(best.into, spec.depth / 1000));
     const off = (a, b) => { const e = R.sub(b, a), k = Math.min(1, Math.max(0, R.dot(R.sub(at, a), e) / R.dot(e, e))); return far(at, R.add(a, R.mul(e, k))); };
     const rim = [[0, 1], [1, 2], [2, 0]].filter(([i, j]) => off(t.p[i], t.p[j]) < spec.snap / 1000).flat().filter(i => far(t.p[i], at) < spec.near / 1000).map(i => t.q[i].id);
     const bone = t.q.reduce((a, b) => (far(b.c, at) < far(a.c, at) ? b : a)).bone;
