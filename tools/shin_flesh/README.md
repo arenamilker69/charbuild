@@ -16,121 +16,198 @@ node tools/shin_flesh/shin.js
 The first line writes the feet alone into `standard_flesh.json` in the
 repository root (about two minutes), the second adds the shins to that file
 (about four minutes). `shin.js feet.json out.json` reads the feet from one
-file and writes to another. Run on a file that already has shins, it puts
-new ones in their place and, with an unchanged plan, writes the same file
-again. After a change to `plan.json` start from the feet alone, because the
-last step also removes the points of the foot that the old shin hid.
+file and writes to another. In a file that already has shins, everything
+from the first point on the tibia or the fibula to the end of the list is
+the shin's and is made anew; the points before it are the foot and stay as
+they are. With an unchanged plan the same file comes out again.
 
-1. **Rings.** The shin is six rings of points, listed under `rings` from the
-   ankle up. `at` is the height of a ring as a part of the shin: 0 at the
-   ankle, the middle between the two ankle bumps, and 1 at the top of the
-   tibia. `points` is the number of points.
+1. **The leg's line.** Heights are parts of the shin: 0 at the ankle, the
+   middle between the two ankle bumps, and 1 at the top of the tibia. That
+   is the shin line, around which the statues were measured. The outline is
+   not laid around it, though, but around the leg's line: from the middle of
+   the ankle to the middle of the knee end of the thigh bone (`knee`). At
+   the knee that is 11.1 mm to the inner side of the shin line on the male
+   body and 1.4 mm on the female one, and in proportion less further down.
+   On the male skeleton the head of the tibia reaches 8 mm further out than
+   the thigh bone above it and the head of the fibula 21 mm; skin laid
+   around the shin line sits to the outside of the knee that one sees.
+
+2. **Rings.** The shin is six rings of points, listed under `rings` from the
+   ankle up. `at` is the height, `points` the number of points.
 
    | Ring | Height | Points | Place |
    |---|---|---|---|
-   | 0 | 6 mm under the ends of both bones | 8 | around the ankle bumps |
+   | 0 | 11 mm above the ends of both bones | 7 | through the two ankle bumps |
    | 1 | 0.12 | 6 | the thinnest place above the ankle |
    | 2 | 0.32 | 6 | where the calf begins |
    | 3 | 0.58 | 8 | the calf |
-   | 4 | 0.84 | 6 | under the knee, around the head of the fibula |
-   | 5 | 1.006 | 6 | the top of the tibia, around the bones alone |
+   | 4 | 0.90 | 6 | the head of the fibula |
+   | 5 | 1.006 | 6 | the knee |
 
    Ring 0 lies in the plane through the lowest point of the tibia and the
-   lowest point of the fibula (`"at": "tips"`), moved down by `below` mm, so
-   the ends of both bones stay inside the skin when the foot is raised.
+   lowest point of the fibula (`"at": "tips"`), moved up by `above` mm.
 
    A ring is made in two moves:
 
    - Its outline is read from `outline.json` at its height, in 144
-     directions. Where a ring has `hold`, the outline is widened until it is
-     `clear` mm off every bone point within `hold` mm of the ring's plane. A
-     ring with `bones` takes nothing from the table: its outline is those
-     bone points alone. Where a ring has `front`, the directions within
-     `inside` degrees of straight ahead take their distance from the height
-     `front.at` instead, fading back to the ring's own height by `outside`
-     degrees: at ankle height the front of the outline is the instep, which
-     the foot makes.
+     directions, and moved sideways to the leg's line. Where a ring has
+     `hold`, the outline is widened until it is `clear` mm off every bone
+     point within `hold` mm of the ring's plane. Where a ring has `front`,
+     the outline within `inside` degrees of straight ahead goes no further
+     than `pad` mm in front of those bone points, fading back to the table
+     by `outside` degrees: at ankle height the table runs out onto the
+     instep there, 40 mm on the male and 66 mm on the female body, and the
+     instep is the foot's. A ring with `bones` takes its outline from the
+     bone points, with `knee` from those of the thigh bone's end too, and
+     from the table only within `sides` degrees of straight sideways. So
+     the top ring is as wide as the statues' knee and as the bones, 108 mm
+     on the male and 101 mm on the female body, and stays at the bones in
+     front and behind, 82 and 73 mm deep.
    - The corners are put on the tight wrap around the outline. Of all places
      they take those where no bone point that the ring holds comes out
      through a side, and among these the ones where the straight sides leave
      the wrap least: the sum of the fourth powers of the largest gap under
-     each side is the smallest. Where six or eight corners cannot hold the
-     bones, the wrap is grown about its centre in steps of 1 % until they
-     can: by 0 to 4 % on rings 0 to 4, by 9 % (male) and 14 % (female) on
-     the top ring.
+     each side is the smallest. Where the corners cannot hold the bones, the
+     wrap is grown about its centre in steps of 1 % until they can: on the
+     male shin by 4 % on rings 0 and 4 and 5 % on ring 5, on the female one
+     by 1 to 3 % on all rings but ring 1.
 
    So the corners of a ring lie on the statue's outline, or a few percent
    outside it, and the flat skin between two corners lies inside it. The
    skin is never grown to make up for that.
 
-2. **Off the bones.** The wall between two neighbouring rings is the tight
+3. **Off the bones.** The wall between two neighbouring rings is the tight
    wrap around their points. While a point of the tibia or the fibula is
    less than `clear` mm under a wall, the corners of that wall move outward
    from the centre of their ring, the corner nearest to the bone point the
-   most. That takes 21 moves on the male shin and 17 on the female one. The
-   corner moved most is the one of ring 0 in front of the inner ankle bump:
-   6.2 mm on the male shin, 3.2 mm on the female one.
+   most. That takes 14 moves on the male shin and 9 on the female one. The
+   corner moved most on the male shin is the one of ring 0 in front of the
+   inner ankle bump, by 1.6 mm, on the female shin the one of ring 3 over
+   the front edge of the tibia, by 0.9 mm.
 
-3. **Bones.** Of every ring, the half of the points nearest to the fibula is
-   stored on the fibula and the other half on the tibia: 20 points on each
-   bone. The two bones never move against each other, so this does not
+4. **Bones.** Of every ring, the half of the points nearest to the fibula is
+   stored on the fibula and the rest on the tibia. One more point lies
+   under the end of the fibula (`tip`), `out` mm further from the middle of
+   ring 0 and `down` mm lower than the bone's lowest point: it keeps that
+   end under the skin when the foot tilts. That makes 20 points on each
+   bone. The two bones never move against each other, so the split does not
    change the skin.
 
-4. **Links.** Neighbouring rings are linked along the edges of the wrap
-   around both. The top ring is closed by a lid (`cap`). Ring 0 is linked to
-   the foot: one wrap around the ring and those points of the foot on the
-   bones under `foot` that lie between 0.5 and `reach` mm under the ring's
-   plane, of which only the faces between ring and foot are kept. After that
-   foot and shin are one skin.
+5. **The cuff** (`land`). Ring 0 stands above the foot, and the foot's skin
+   is closed on top. A cuff carries the shin's skin down into it.
 
-5. **Pruning.** `tools/foot_flesh/prune.js`, as for the feet, over the poses
+   - From each corner of ring 0 a straight line runs down and away from the
+     ring's centre. Its slope is tried in steps of 5 degrees (`falls`), from
+     35 degrees under level, far out onto the foot, over 90, straight down,
+     to 125, back in under the ring. A slope counts if the line meets the
+     foot's skin within `reach` mm. Each has two bends: against the wall
+     above it, between ring 1 and ring 0, and against the foot's skin where
+     it meets it. The slope with the smaller larger bend wins, each mm of
+     length counted as `long` degrees. On the male foot that is 50 and 65
+     degrees at the front, onto the instep 34 and 36 mm on, 75 degrees at
+     the back, onto the top edge of the heel, and 85 to 110 degrees at the
+     sides. The largest bend is 33 degrees on the male and 36 on the female
+     foot.
+   - The cuff's point is put `depth` mm under the foot's skin where the line
+     meets it, and stored on the bone of the nearest corner of the triangle
+     of skin it met. Where the line meets the skin within `snap` mm of an
+     edge of that triangle, the ends of that edge within `near` mm are taken
+     in.
+   - The cuff is the tight wrap around ring 0, the point under the fibula
+     and these points. While a point of the foot stands out through the side
+     of the wrap by less than `graze` mm, or is one of those taken in, the
+     wrap gets a point `lift` mm above it: the two ends of the heel's top
+     edge and one point of the navicular on the male foot, those two ends
+     and five points of the instep, the navicular and the ankle bone on the
+     female one, one of them twice.
+     Points the wrap does not need are dropped. Left are 4 points from the
+     lines and 3 above points of the foot on the male foot, 2 and 8 on the
+     female one.
+
+   The points on the tibia and the fibula are then 2.1 mm or more under the
+   cuff. The cuff is not linked to the foot: the two skins cross.
+
+6. **Links.** Neighbouring rings are linked along the edges of the wrap
+   around both. The top ring is closed by a lid (`cap`). The cuff is linked
+   along the edges of its wrap, all but those between corners of ring 0
+   alone, so it has a floor inside the foot.
+
+7. **Pruning.** `tools/foot_flesh/prune.js`, as for the feet, over the poses
    of the foot's plan and the twelve under `poses` here, each an ankle angle
-   and a tilt of the foot in degrees.
+   and a tilt of the foot in degrees. Only the shin's own skin is pruned:
+   the foot keeps all its points and links, also where the cuff hides them,
+   so the file can be the start of the next run. `most` is the largest
+   number of points a bone may carry; the run stops if a bone has more.
 
 | | Points | Links |
 |---|---|---|
 | Male foot alone | 143 | 485 |
-| Male foot and shin before pruning | 183 | 611 |
-| Male foot and shin | 182 | 608 |
+| Male foot and shin | 190 | 620 |
 | Female foot alone | 150 | 491 |
-| Female foot and shin before pruning | 190 | 619 |
-| Female foot and shin | 188 | 611 |
+| Female foot and shin before pruning | 200 | 635 |
+| Female foot and shin | 200 | 634 |
 
-The 40 points of the shin all stay. The pruning takes one point off the male
-ankle bone and two off the female one, which the shin hides, with 3 and 8
-links. Of the links that stay, 109 are within the shin and 14 (male) or 15
-(female) run from ring 0 to the foot.
+Of the points, 40 are on the tibia and the fibula and 7 (male) or 10 (female)
+are the cuff's on bones of the foot: on the male foot 3 on the heel bone and
+one each on the ankle bone, the navicular, the inner cuneiform and the fifth
+metatarsal; on the female foot 4 on the heel bone, 3 on the navicular, 2 on
+the middle cuneiform and one on the ankle bone. No other bone carries more
+than 13 points. Of the links, 109 are among the 40
+points, 14 (male) or 18 (female) run from these to the cuff's points and 12
+or 16 among the cuff's points. The pruning takes one link out of the floor
+of the female cuff.
 
 Width across and depth front to back in mm, the skin against the statues:
 
 | Height | Male skin | Male statues | Female skin | Female statues |
 |---|---|---|---|---|
-| 0.10 | 62 x 78 | 59 x 76 | 65 x 66 | 64 x 73 |
-| 0.30 | 80 x 81 | 81 x 87 | 75 x 68 | 76 x 70 |
-| 0.60 | 106 x 114 | 113 x 120 | 110 x 104 | 110 x 103 |
-| 0.80 | 97 x 112 | 97 x 109 | 116 x 101 | 115 x 104 |
-| 1.00 | 94 x 73 | 100 x 118 | 85 x 60 | 104 x 100 |
+| 0.10 | 60 x 74 | 59 x 76 | 64 x 66 | 64 x 73 |
+| 0.30 | 80 x 82 | 81 x 87 | 73 x 75 | 76 x 70 |
+| 0.60 | 108 x 116 | 113 x 120 | 109 x 103 | 110 x 103 |
+| 0.80 | 109 x 113 | 97 x 109 | 112 x 98 | 115 x 104 |
+| 0.90 | 110 x 111 | 97 x 109 | 113 x 95 | 110 x 99 |
+| 1.00 | 108 x 82 | 100 x 118 | 101 x 73 | 104 x 100 |
 
-Between 0.05 and 0.8 of the shin the skin lies inside the outline at three
-places out of four on the male shin and four out of five on the female one;
-over all places it is 1.9 and 2.0 mm inside on average. It lies more than
-4 mm outside at 4 % of the places on the male shin and at three single
-places on the female one. On the male shin these are the inner face from
-the ankle bump up to 0.22 of the shin, by up to 7 mm, where the tibia is
-right under the skin and the corners were moved off it, and the inner side
-and the front edge between 0.7 and 0.8 of the shin, by up to 8.1 mm, where
-the leg is hollow between ring 3 and ring 4.
+Measured around the leg's line, between 0.05 and 0.8 of the shin the skin
+lies inside the outline at three places out of four on both bodies; over all
+places it is 1.9 mm (male) and 2.0 mm (female) inside on average. On the
+female shin it is nowhere more than 4.4 mm outside.
 
-From ring 4 up the skin leaves the outline on purpose. The top ring goes
-around the bones alone, because what makes the statues wide and deep there
-is the knee: the kneecap and its tendon in front, the tendons of the thigh
-and the hollow of the knee behind. These belong to the flesh of the knee and
-the thigh, which does not exist yet; when it does, ring 5 and the lid are
-the place to join it.
+Above 0.7 of the shin the male shin is wider than the statues, by 12 and
+13 mm at 0.8 and 0.9, and that is the skeleton:
 
-To change the shin, change `plan.json` and run the two lines again: more
+- On the outer side the head of the fibula reaches 53 mm from the shin line
+  at 0.9. The outline, moved to the leg's line, would pass at 45 mm; the
+  ring holds the bone and passes at 57 mm.
+- On the inner side the statues are hollow under the knee: 44 mm from the
+  shin line at the calf, 35 mm at 0.8, 49 mm at the knee. On this skeleton
+  the knee end of the thigh bone reaches 55 mm, so the hollow would be
+  20 mm deep under a bare knuckle. Ring 4 stands at 0.9 and not in the
+  hollow, and the skin runs straight from the calf to the knee, up to
+  10 mm outside the outline at 0.8.
+
+In front and behind the top ring leaves the outline on purpose, by up to
+22 mm at the back. What makes the statues deep there is the knee: the
+kneecap and its tendon in front, the tendons of the thigh and the hollow of
+the knee behind. These belong to the flesh of the knee and the thigh, which
+does not exist yet; when it does, ring 5 and the lid are the place to join
+it.
+
+Weak places of the skin:
+
+- The cuff and the foot are two skins that cross. The line where they cross
+  shows as a crease, and where they meet at a small angle it wanders by a
+  few mm. Points of the foot that stand 3 mm or more out of the cuff stay
+  what they were, corners of the foot.
+- A point of skin moves with one bone. With the foot pointed down the heel
+  rises behind the leg and its top stands out behind the cuff as a wedge;
+  with the foot raised the instep folds against the cuff.
+- Six to eight corners make flat faces up to 60 mm wide.
+
+To change the shin, change `plan.json` and run the second line again: more
 points make a ring rounder, another ring follows the outline more closely
-along the shin. A point costs about three links.
+along the shin. A point costs about three links, and the tibia and the
+fibula are full at 20 points each.
 
 ## The outline
 

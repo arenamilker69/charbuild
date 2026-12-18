@@ -68,8 +68,9 @@ Of the 112 points on the toe bones 106 stay on the male foot and 111 on the
 female one: at 0 % each shape is a close box around a thin bone, and a joint
 needs the corners of both its bones to stay closed when it bends. Of the 122
 points on the heel, the ankle bone, the midfoot, the metatarsals and the
-sesamoids, 37 stay on the male foot and 39 on the female one; the shin later
-hides one more of them on the male ankle bone and two on the female one.
+sesamoids, 37 stay on the male foot and 39 on the female one. The shin
+takes none of them away: its cuff runs into the foot's skin and has points of
+its own on the foot's bones (see `tools/shin_flesh`).
 
 To change the foot, change `plan.json` and run the steps again: more points
 on a bone give a rounder shape there, a Flesh % above 0 gives a thicker one,
