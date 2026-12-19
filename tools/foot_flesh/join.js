@@ -96,7 +96,7 @@ function join(env, store, plan) {
   };
   const centres = new Map();
   const centreOf = bone => { if (!centres.has(bone)) centres.set(bone, mean(pointsOf([bone]))); return centres.get(bone); };
-  const kept = {};
+  const kept = {}, wraps = {};
   const pick = (rule, towards) => kept[rule.part].filter(q => (!rule.bones || rule.bones.includes(q.bone)) && (!towards || dot(sub(q.p, centreOf(q.bone)), sub(towards, centreOf(q.bone))) > 0));
   const bases = plan.toes.flatMap(chain => {
     const first = hull(pointsOf([chain[0]]));
@@ -107,6 +107,7 @@ function join(env, store, plan) {
     const skin = thin([...own, ...held], fixed, corners(part.bones.flatMap(bone => env.bone(bone))));
     wrap(skin, add, has);
     kept[part.name] = skin.filter(q => !fixed.has(q.id));
+    wraps[part.name] = skin.map(q => q.id);
     if (part.toes) wrap([...skin, ...bases], add, has);
     if (part.tent) {
       const pts = [...kept[part.name], ...part.tent.flatMap(rule => pick(rule))], mine = new Set(kept[part.name].map(q => q.id));
@@ -118,6 +119,6 @@ function join(env, store, plan) {
     if (i + 1 < chain.length) wrap([...pointsOf([bone]), ...pointsOf([chain[i + 1]])], add, has);
   });
   const used = new Set(edges.flat());
-  return { points: store.points.filter(p => used.has(p.id)), edges };
+  return { points: store.points.filter(p => used.has(p.id)), edges, wraps };
 }
-module.exports = { join, hull };
+module.exports = { join, hull, wrap };

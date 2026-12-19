@@ -18,15 +18,20 @@ function makeEnv(sex) {
     const box = body.partBounds.get(bone);
     return [0, 1, 2].map(i => (p[i] - box.center[i]) / half(box, i));
   };
-  const posed = (points, pose) => {
+  const pose = set => {
     J.resetValues(body);
-    for (const [id, value] of Object.entries(pose || {})) J.setValue(body, id, value);
-    return new Map(points.map(p => [p.id, R.posedBonePoint(rest(p), body, p.bone)]));
+    for (const [id, value] of Object.entries(set || {})) J.setValue(body, id, value);
+    return (p, bone) => R.posedBonePoint(p, body, bone);
+  };
+  const posed = (points, set) => {
+    const at = pose(set);
+    return new Map(points.map(p => [p.id, at(rest(p), p.bone)]));
   };
   const mesh = bone => body.meshes.find(m => m.name === bone + '_R');
   const bone = name => mesh(name).vertices;
   const bonePosed = name => mesh(name).vertices.map(v => R.posedBonePoint(v, body, name + '_R'));
-  return { rest, local, posed, bone, bonePosed };
+  const faces = name => mesh(name).faces;
+  return { rest, local, pose, posed, bone, bonePosed, faces };
 }
 function poseOf([base, middle, end, tilt, side]) {
   const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };
