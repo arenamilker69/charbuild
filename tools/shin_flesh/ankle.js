@@ -39,6 +39,7 @@ function sharp(loop, flat) {
 }
 function flush(target, form, spec) {
   for (let front = mm(spec.from); front <= mm(spec.to); front += 0.001) {
+    if (form.pts.some(q => q.p[2] > front && q.p[2] < front + mm(spec.bare))) continue;
     const { mid } = section(form, front);
     let worst = 0;
     for (let deg = 0; deg < 360; deg += 5) {
@@ -63,87 +64,46 @@ function cross(tris, dir) {
   }
   return null;
 }
-function strike(o, d, a, e1, e2) {
-  const p = R.cross(d, e2), det = R.dot(e1, p);
-  if (det > -1e-18 && det < 1e-18) return null;
-  const s = R.sub(o, a), u = R.dot(s, p) / det;
-  if (u < 0 || u > 1) return null;
-  const q = R.cross(s, e1), v = R.dot(d, q) / det;
-  if (v < 0 || u + v > 1) return null;
-  const t = R.dot(e2, q) / det;
-  return t > 0 ? { t, w: [1 - u - v, u, v] } : null;
-}
-function pack(centre, verts, faces, keep) {
-  const out = [];
-  for (const f of faces) {
-    const [a, b, c] = f.map(i => verts[i]);
-    if (keep(a) || keep(b) || keep(c)) out.push([R.sub(a, centre), R.sub(b, a), R.sub(c, a)]);
-  }
-  return out;
-}
-function aim(target, centre, spec, edge, bones) {
-  const want = [], zero = [0, 0, 0];
+function aim(target, centre, spec, edge) {
+  const want = [];
   for (const dir of rays(spec.rays)) {
     const r = S.reach(target.at, centre, dir, FAR, target.cell / 2), c = along(centre, dir, r);
-    if (!(r > 0 && r < FAR && c[1] < edge.top - mm(spec.margin[0]) && c[2] < edge.front - mm(spec.margin[1]))) continue;
-    const e = target.cell, slope = [0, 1, 2].map(k => { const hi = c.slice(), lo = c.slice(); hi[k] += e; lo[k] -= e; return target.at(lo) - target.at(hi); }), inward = R.unit(slope), from = R.sub(c, centre);
-    let deep = 0, below = -1, flesh = Infinity;
-    bones.forEach((tris, i) => {
-      for (const [a, e1, e2] of tris) {
-        const out = strike(zero, dir, a, e1, e2), inn = strike(from, inward, a, e1, e2);
-        if (out && out.t > deep) deep = out.t;
-        if (inn && inn.t < flesh) { flesh = inn.t; below = i; }
-      }
-    });
-    want.push({ dir, r, c, deep, below, flesh });
+    if (r > 0 && r < FAR && c[1] < edge.top - mm(spec.margin[0]) && c[2] < edge.front - mm(spec.margin[1])) want.push({ dir, r, c });
   }
   return want;
 }
-function ball(want, centre, fixed, spec, bind, gap) {
-  const pts = fixed.slice(), miss = tris => want.map(w => { const hit = cross(tris, w.dir); return hit ? [(w.r - hit.r) * hit.tilt, (w.deep + gap - hit.r) * hit.tilt] : [w.r, w.r]; });
-  const weigh = ([off, bare]) => Math.max(Math.abs(off), bare * spec.guard);
+function whole(tris, rims) {
+  const have = new Set();
+  for (const { t } of tris) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) have.add(Math.min(a, b) + ',' + Math.max(a, b));
+  let from = 0;
+  for (const size of rims) {
+    for (let i = 0; i < size; i++) { const a = from + i, b = from + (i + 1) % size; if (!have.has(Math.min(a, b) + ',' + Math.max(a, b))) return false; }
+    from += size;
+  }
+  return true;
+}
+function ball(want, centre, fixed, rims, spec, bind) {
+  const pts = fixed.slice(), miss = tris => want.map(w => { const hit = cross(tris, w.dir); return hit ? (w.r - hit.r) * hit.tilt : w.r; });
+  for (const seed of spec.seeds) { const w = want.reduce((a, b) => (R.dot(b.dir, seed) > R.dot(a.dir, seed) ? b : a)); pts.push({ c: w.c, off: 0, bone: bind(w.c, true) }); }
   let tris = mesh(centre, pts);
-  for (let count = 0; count < spec.points; count++) {
-    const all = miss(tris), off = all.map(x => x[0]), score = all.map(weigh), order = off.map((_, i) => i).sort((i, j) => score[j] - score[i]);
-    let got = null;
+  if (!whole(tris, rims)) throw new Error('The ankle skin does not keep its two rims.');
+  const barred = new Set();
+  while (pts.length < fixed.length + spec.points) {
+    const off = miss(tris), order = off.map((_, i) => i).sort((i, j) => Math.abs(off[j]) - Math.abs(off[i]));
+    let next = null;
     for (const i of order) {
-      if (score[i] < mm(spec.within)) break;
-      if (pts.some(q => far(q.c, want[i].c) < mm(spec.apart))) continue;
-      const bone = bind(want[i]);
-      if (bone) { got = { c: want[i].c, bone, off: off[i] }; break; }
+      if (Math.abs(off[i]) < mm(spec.within)) break;
+      if (barred.has(i) || pts.some(q => far(q.c, want[i].c) < mm(spec.apart)) || !bind(want[i].c, false)) continue;
+      const tried = mesh(centre, [...pts, { c: want[i].c }]);
+      if (!whole(tried, rims)) { barred.add(i); continue; }
+      pts.push({ c: want[i].c, off: off[i], bone: bind(want[i].c, true) });
+      next = tried;
+      break;
     }
-    if (!got) break;
-    pts.push(got);
-    tris = mesh(centre, pts);
+    if (!next) break;
+    tris = next;
   }
   const left = miss(tris);
-  return { pts, tris, worst: [Math.max(0, ...left.map(x => x[0])), Math.max(0, ...left.map(x => -x[0])), Math.max(0, ...left.map(x => x[1]))] };
+  return { pts, tris, worst: [Math.max(0, ...left), Math.max(0, ...left.map(x => -x))] };
 }
-function hold(env, F, centre, home, pts, tris, bones, poses, gap, free) {
-  const sets = [null, ...poses], log = [];
-  for (let pass = 0; pass < 200; pass++) {
-    const need = new Map();
-    let worst = 0, cause = null;
-    for (const set of sets) {
-      const at = env.pose(set), mid = at(F.from(centre), home), where = pts.map(q => at(F.from(q.c), q.bone));
-      const faces = tris.map(f => { const a = where[f.t[0]]; return { f, a, e1: R.sub(where[f.t[1]], a), e2: R.sub(where[f.t[2]], a) }; });
-      for (const bone of bones) for (const v of env.bonePosed(bone.name).filter((_, i) => bone.keep[i])) {
-        const size = far(v, mid), dir = R.mul(R.sub(v, mid), 1 / (size || 1));
-        let hit = null;
-        for (const face of faces) { const got = strike(mid, dir, face.a, face.e1, face.e2); if (got && (!hit || got.t > hit.t)) hit = Object.assign(got, { face }); }
-        if (!hit) continue;
-        const share = hit.w.map((w, k) => (free(pts[hit.face.f.t[k]]) ? w : 0)), loose = share[0] + share[1] + share[2], short = size + gap * loose - hit.t;
-        if (short <= 1e-6 || loose < 0.05) continue;
-        const all = share.reduce((sum, w) => sum + w * w, 0);
-        if (short > worst) { worst = short; cause = [bone.name, JSON.stringify(set)]; }
-        hit.face.f.t.forEach((i, k) => { if (share[k] > 0) need.set(i, Math.max(need.get(i) || 0, short * share[k] / all)); });
-      }
-    }
-    env.pose(null);
-    if (process.env.SHOW && cause && pass < 6) console.log('   hold pass', pass, (worst * 1000).toFixed(1), cause[0], cause[1]);
-    if (!need.size) return pass;
-    for (const [i, push] of need) pts[i].c = R.add(pts[i].c, R.mul(R.unit(R.sub(pts[i].c, centre)), Math.min(push, worst)));
-  }
-  throw new Error('The ankle does not clear the bones.');
-}
-module.exports = { section, sharp, flush, pack, aim, ball, hold, far };
+module.exports = { section, sharp, flush, aim, ball, far };

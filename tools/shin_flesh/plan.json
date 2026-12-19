@@ -2,8 +2,7 @@
   "bones": ["Tibia", "Fibula"],
   "knee": "Femur",
   "rings": [
-    {"at": 0.12, "hold": 6, "points": 6},
-    {"at": 0.32, "hold": 10, "points": 6},
+    {"at": 0.17, "hold": 10, "points": 6},
     {"at": 0.58, "hold": 10, "points": 8},
     {"at": 0.9, "hold": 10, "points": 6},
     {"at": 1.006, "hold": 22, "points": 6, "bones": true, "knee": true, "sides": 40}
@@ -28,16 +27,17 @@
     "from": 40,
     "to": 110,
     "flush": 1.5,
+    "bare": 8,
     "flat": 0.5,
     "centre": "Tal",
     "rays": 9000,
-    "points": 64,
-    "apart": 9,
+    "seeds": [[0, -1, 0], [0, 0, -1], [1, 0, 0], [-1, 0, 0]],
+    "points": 68,
+    "apart": 7,
     "within": 1,
-    "margin": [20, 6],
-    "deep": 40,
+    "margin": [20, 2],
     "clear": 2,
-    "guard": 0,
+    "lift": 8,
     "bones": ["Tibia", "Fibula", "Tal", "Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun", "FootMeta1", "FootMeta2", "FootMeta3", "FootMeta4", "FootMeta5"]
   },
   "poses": [[-20, 0], [25, 0], [50, 0], [0, 35], [0, -15], [-20, 35], [-20, -15], [50, 35], [50, -15], [25, 17], [-10, 17], [50, 17]]
