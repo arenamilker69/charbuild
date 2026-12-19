@@ -83,7 +83,7 @@ function wrap(pts, add, has) {
     add(pts[a].id, pts[b].id);
   }
 }
-function join(env, store, plan) {
+function join(env, store, plan, trim) {
   const have = new Set(), edges = [];
   const add = (x, y) => { const k = key(x, y); if (x !== y && !have.has(k)) { have.add(k); edges.push([Math.min(x, y), Math.max(x, y)]); } };
   const has = (x, y) => have.has(key(x, y));
@@ -104,7 +104,7 @@ function join(env, store, plan) {
   });
   for (const part of plan.parts) {
     const own = pointsOf(part.bones), held = (part.hold || []).flatMap(rule => pick(rule, mean(own))), fixed = new Set(held.map(q => q.id));
-    const skin = thin([...own, ...held], fixed, corners(part.bones.flatMap(bone => env.bone(bone))));
+    const tight = thin([...own, ...held], fixed, corners(part.bones.flatMap(bone => env.bone(bone)))), skin = trim ? trim(part, tight) : tight;
     wrap(skin, add, has);
     kept[part.name] = skin.filter(q => !fixed.has(q.id));
     wraps[part.name] = skin.map(q => q.id);

@@ -2,16 +2,43 @@
   "bones": ["Tibia", "Fibula"],
   "knee": "Femur",
   "rings": [
-    {"at": "tips", "above": 11, "hold": 13, "gap": 30, "step": 45, "with": ["Tal"], "front": {"pad": 6, "inside": 75, "outside": 105}},
     {"at": 0.12, "hold": 6, "points": 6},
     {"at": 0.32, "hold": 10, "points": 6},
     {"at": 0.58, "hold": 10, "points": 8},
-    {"at": 0.90, "hold": 10, "points": 6},
+    {"at": 0.9, "hold": 10, "points": 6},
     {"at": 1.006, "hold": 22, "points": 6, "bones": true, "knee": true, "sides": 40}
   ],
   "cap": true,
   "clear": 2,
   "most": 20,
-  "ankle": {"replaces": ["ankle"], "heel": "heel", "bones": ["Tibia", "Fibula", "Tal", "Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun"], "front": 60, "back": 140, "ahead_bone": "Tal", "behind": "Cal", "drop": 20, "ahead": 19, "sharp": 1, "snap": 8, "lift": 1},
+  "form": {
+    "cell": 1.5,
+    "top": 132,
+    "ahead": 126,
+    "table": {"inside": 75, "outside": 105, "above": 0.06},
+    "pads": {"Tibia": 2.5, "Fibula": 2.5, "Tal": 2.5, "Cal": 2.5, "Nav": 1, "Cub": 1, "MedCun": 1, "InterCun": 1, "LatCun": 1},
+    "wraps": ["front"],
+    "heel": {"bone": "Cal", "wrap": "heel", "pad": 5, "round": 14},
+    "fill": [{"ball": 45, "above": -50}, {"ball": 12}],
+    "blur": 2.4
+  },
+  "ankle": {
+    "replaces": ["heel", "ankle"],
+    "cut": "front",
+    "from": 40,
+    "to": 110,
+    "flush": 1.5,
+    "flat": 0.5,
+    "centre": "Tal",
+    "rays": 9000,
+    "points": 64,
+    "apart": 9,
+    "within": 1,
+    "margin": [20, 6],
+    "deep": 40,
+    "clear": 2,
+    "guard": 0,
+    "bones": ["Tibia", "Fibula", "Tal", "Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun", "FootMeta1", "FootMeta2", "FootMeta3", "FootMeta4", "FootMeta5"]
+  },
   "poses": [[-20, 0], [25, 0], [50, 0], [0, 35], [0, -15], [-20, 35], [-20, -15], [50, 35], [50, -15], [25, 17], [-10, 17], [50, 17]]
 }

@@ -20,10 +20,8 @@ function frame(tibia, fibula, femur) {
   if (medial[0] < 0) medial = mul(medial, -1);
   const to = p => { const q = sub(p, ankle); return [dot(q, medial), dot(q, up), dot(q, front)]; };
   const from = c => add(ankle, add(mul(medial, c[0]), add(mul(up, c[1]), mul(front, c[2]))));
-  const tip = verts => to(verts.reduce((a, b) => (b[1] < a[1] ? b : a)));
-  const low = [tip(tibia), tip(fibula)], tilt = (low[0][1] - low[1][1]) / (low[0][0] - low[1][0]);
   const thigh = femur.map(to), floor = Math.min(...thigh.map(v => v[1])), end = thigh.filter(v => v[1] < floor + 0.04).map(v => v[0]);
-  return { length, to, from, tips: { tilt, at: (low[0][1] - tilt * low[0][0]) / length }, bone: [...tibia, ...fibula].map(to), knee: thigh, lean: (Math.min(...end) + Math.max(...end)) / 2 };
+  return { length, to, from, bone: [...tibia, ...fibula].map(to), knee: thigh, lean: (Math.min(...end) + Math.max(...end)) / 2 };
 }
 function radius(table, rows, level, deg) {
   const levels = table.levels, angles = table.angles;
@@ -34,39 +32,21 @@ function radius(table, rows, level, deg) {
 }
 function shadow(F, spec, gap) {
   const out = new Array(144).fill(0);
-  for (const [m, h, f] of [...F.bone, ...(spec.knee ? F.knee : []), ...(spec.more || [])]) {
-    if (Math.abs(h - spec.at * F.length - spec.tilt * m) > (spec.hold || 0) / 1000) continue;
+  for (const [m, h, f] of spec.knee ? [...F.bone, ...F.knee] : F.bone) {
+    if (Math.abs(h - spec.at * F.length) > (spec.hold || 0) / 1000) continue;
     const bin = Math.round((Math.atan2(m, f) * 180 / Math.PI + 360) / 2.5) % 144;
     out[bin] = Math.max(out[bin], Math.hypot(m, f) + gap / 1000);
   }
   return out;
 }
-function reachOf(poly, u) {
-  let best = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length], ex = b[0] - a[0], ey = b[1] - a[1], den = u[0] * ey - u[1] * ex;
-    if (Math.abs(den) < 1e-12) continue;
-    const r = (a[0] * ey - a[1] * ex) / den, s = (a[0] * u[1] - a[1] * u[0]) / den;
-    if (r > 0 && s >= -1e-9 && s <= 1 + 1e-9) best = Math.max(best, r);
-  }
-  return best;
-}
 function outline(F, table, rows, spec, gap) {
-  const out = [], need = [], tilt = spec.tilt, held = shadow(F, spec, gap), shift = F.lean * clamp(spec.at, 0, 1);
-  held.forEach((r, i) => { if (r) need.push([r * Math.sin(i * 2.5 * Math.PI / 180), r * Math.cos(i * 2.5 * Math.PI / 180)]); });
-  const core = spec.front ? hull2(need) : null;
+  const out = [], need = [], shift = F.lean * clamp(spec.at, 0, 1);
+  shadow(F, spec, gap).forEach((r, i) => { if (r) need.push([r * Math.sin(i * 2.5 * Math.PI / 180), r * Math.cos(i * 2.5 * Math.PI / 180)]); });
   for (let deg = 0; deg < 360; deg += 2.5) {
-    const s = Math.sin(deg * Math.PI / 180), c = Math.cos(deg * Math.PI / 180), off = Math.min(deg, 360 - deg), aside = Math.min(Math.abs(deg - 90), Math.abs(deg - 270));
-    const keep = spec.front ? clamp((off - spec.front.inside) / (spec.front.outside - spec.front.inside), 0, 1) : 1;
-    if (spec.bones && !(aside <= spec.sides)) continue;
-    const cap = core ? reachOf(core, [s, c]) + (spec.front.pad - gap) / 1000 : 0;
-    let r = 0;
-    for (let k = 0; k < 4; k++) { const wide = radius(table, rows, spec.at + tilt * r * s / F.length, deg); r = keep * wide + (1 - keep) * Math.min(wide, cap); }
-    out.push([shift + r * s, r * c]);
+    const r = radius(table, rows, spec.at, deg);
+    if (!spec.bones || Math.min(Math.abs(deg - 90), Math.abs(deg - 270)) <= spec.sides) out.push([shift + r * Math.sin(deg * Math.PI / 180), r * Math.cos(deg * Math.PI / 180)]);
   }
-  const own = [];
-  shadow(F, Object.assign({}, spec, { more: [] }), gap).forEach((r, i) => { if (r) own.push([r * Math.sin(i * 2.5 * Math.PI / 180), r * Math.cos(i * 2.5 * Math.PI / 180)]); });
-  return { out: [...out, ...need], need, own };
+  return { out: [...out, ...need], need };
 }
 function hull2(P) {
   const order = P.map((_, i) => i).sort((a, b) => P[a][0] - P[b][0] || P[a][1] - P[b][1]);
@@ -117,35 +97,14 @@ function spread(curve, count, need) {
   }
   return { idx: best.idx, poke: best.cost[1] };
 }
-function evenly(curve, mid, need, own, spec) {
-  const turn = p => Math.atan2(p[0] - mid[0], p[1] - mid[1]) * 180 / Math.PI, far = p => Math.hypot(p[0] - mid[0], p[1] - mid[1]);
-  const bump = side => turn(own.filter(p => (p[0] - mid[0]) * side > 0).reduce((a, b) => (far(b) > far(a) ? b : a)));
-  const back = 180 - spec.gap, marks = [-back, bump(-1), bump(1), back], turns = [];
-  for (let i = 0; i + 1 < marks.length; i++) {
-    const n = Math.max(1, Math.round((marks[i + 1] - marks[i]) / spec.step));
-    for (let k = 0; k < n; k++) turns.push(marks[i] + (marks[i + 1] - marks[i]) * k / n);
-  }
-  turns.push(back);
-  const idx = turns.map(t => curve.reduce((best, p, i) => { const off = Math.abs(((turn(p) - t + 540) % 360) - 180); return off < best.off ? { off, i } : best; }, { off: Infinity, i: 0 }).i);
-  let poke = 0;
-  for (let at = 0; at + 1 < idx.length; at++) {
-    const a = curve[idx[at]], b = curve[idx[at + 1]], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, side = Math.sign((mid[0] - a[0]) * dy - (mid[1] - a[1]) * dx) || 1;
-    for (const p of need) {
-      const along = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (len * len);
-      if (along >= 0 && along <= 1) poke = Math.max(poke, -side * ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / len);
-    }
-  }
-  return { idx, poke };
-}
-function ring(F, table, rows, plan, gap) {
-  const spec = Object.assign({ tilt: 0 }, plan, plan.at === 'tips' ? { tilt: F.tips.tilt, at: F.tips.at + (plan.above || 0) / 1000 / F.length } : {}), lift = m => spec.at * F.length + spec.tilt * m;
-  const { out, need, own } = outline(F, table, rows, spec, gap), round = fine(hull2(out), 0.0015), mid = centre(round);
+function ring(F, table, rows, spec, gap) {
+  const up = spec.at * F.length, { out, need } = outline(F, table, rows, spec, gap), round = fine(hull2(out), 0.0015), mid = centre(round);
   let curve = round, got = null;
   for (let grow = 1; grow < 1.4; grow += 0.01) {
     curve = round.map(p => [mid[0] + (p[0] - mid[0]) * grow, mid[1] + (p[1] - mid[1]) * grow]);
-    got = spec.step ? evenly(curve, mid, need, own, spec) : spread(curve, spec.points, need);
+    got = spread(curve, spec.points, need);
     if (got.poke < 1e-5) break;
   }
-  return got.idx.map(k => { const c = [curve[k][0], lift(curve[k][0]), curve[k][1]]; return { c, p: F.from(c), mid: [mid[0], lift(mid[0]), mid[1]] }; });
+  return got.idx.map(k => { const c = [curve[k][0], up, curve[k][1]]; return { c, p: F.from(c), mid: [mid[0], up, mid[1]] }; });
 }
-module.exports = { frame, ring, radius, outline, sub, add, mul, dot, cross, unit };
+module.exports = { frame, ring, radius, sub, add, mul, dot, cross, unit };
