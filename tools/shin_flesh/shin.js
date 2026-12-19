@@ -81,9 +81,9 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   const edge = q => (q.ring === 0 ? 'ring' : q.kind === 'cut' ? 'cut' : ''), open = got.tris.map(f => f.t).filter(t => { const q = t.map(i => all[i]); return !edge(q[0]) || q.some(x => edge(x) !== edge(q[0])); });
   const loose = all.map(q => q.kind === 'new'), kind = all.map(q => kindOf(q.bone));
   const scenes = B.stage(env, F, centre, spec.centre + '_R', hard, poses), where = B.place(env, F, scenes, all, kinds.map((_, k) => hard.find(h => kindOf(h.bone) === k).bone));
-  const settled = B.settle(scenes, where, open, loose, kind, free, spec.clear / 1000);
+  const gaps = all.map(q => kinds.map((_, k) => Math.min(...hard.filter(h => kindOf(h.bone) === k).map(h => gapTo(h.verts, F.from(q.c))))));
+  const settled = B.settle(scenes, where, open, loose, kind, free, (i, k) => gaps[i][k] < Math.min(...gaps[i]) + spec.reach / 1000, spec.clear / 1000);
   all.forEach((q, i) => { if (loose[i]) { q.bone = nearest(q.c, hard.filter(h => kindOf(h.bone) === kind[i] && room(h))).h.bone; count(q.bone); } });
-  if (process.env.SHOW) console.log(`  search: ${settled.moves} moves, left rms ${(settled.left * 1000).toFixed(1)} worst ${(settled.worst * 1000).toFixed(1)} mm; groups ${kinds.map((_, k) => all.filter((q, i) => loose[i] && kind[i] === k).length).join('/')} room ${free.join('/')}`);
   const held = B.hold(env, F, centre, scenes, all, open, loose, spec.clear / 1000, spec.lift / 1000);
   for (const q of all) q.p = F.from(q.c);
   const skin = open.map(t => t.map(i => all[i]));
@@ -113,7 +113,7 @@ if (require.main === module) {
       console.log('  load   ' + [...load].map(([bone, n]) => `${bone.replace('_R', '')} ${n}`).join(', '));
       console.log('  centre ' + mm(made.centre) + '  corners ' + made.corners.map(q => `${q.bone.replace('_R', '')}(${mm(q.c)})`).join(' '));
       console.log('  ankle  ' + made.all.map((q, i) => (q.kind === 'new' ? `${q.bone.replace('_R', '')}(${mm(q.c)})${(q.off * 1000).toFixed(0)}${lifted[i] > 0.05 ? '^' + lifted[i].toFixed(1) : ''}` : '')).filter(Boolean).join(' '));
-      console.log(`  bones left short after the search: rms ${(made.settled.left * 1000).toFixed(1)}, worst ${(made.settled.worst * 1000).toFixed(1)} mm`);
+      console.log(`  bones left short after the search: worst ${(made.settled.worst * 1000).toFixed(1)} mm`);
     }
     if (heavy.length) throw new Error(`More than ${plan.most} points on ${heavy.join(', ')}.`);
     stores[sex] = tidy(kept);

@@ -39,39 +39,58 @@ function place(env, F, scenes, pts, bones) {
 }
 function probe(faces, loose, gap) {
   const uv = [0, 0];
-  return (data, scene, ray, only, seen) => {
-    let best = seen || { face: -1, t: 0, short: 0 };
+  const hits = (data, scene, ray, only, kept) => {
+    const out = kept || [];
     for (const n of only || faces.keys()) {
       const t = strike(data, n * 9, scene.mid, ray.dir, uv);
-      if (t <= best.t) continue;
-      const w = [1 - uv[0] - uv[1], uv[0], uv[1]], open = faces[n].reduce((sum, i, k) => sum + (loose[i] ? w[k] : 0), 0);
-      best = { face: n, t, w, open, short: open < 0.05 ? 0 : Math.max(0, ray.size + gap * open - t) };
+      if (t > 0) out.push({ face: n, t, w: [1 - uv[0] - uv[1], uv[0], uv[1]] });
     }
-    return best;
+    return out;
   };
+  const judge = (list, ray) => {
+    let over = 0, next = null, last = null;
+    for (const h of list) {
+      if (h.t > ray.size) { over++; if (!next || h.t < next.t) next = h; } else if (!last || h.t > last.t) last = h;
+    }
+    const hit = over % 2 ? next : last;
+    if (!hit) return { short: 0 };
+    const open = faces[hit.face].reduce((sum, i, k) => sum + (loose[i] ? hit.w[k] : 0), 0);
+    return { hit, short: open < 0.05 ? 0 : Math.max(0, ray.size + gap * open - hit.t) };
+  };
+  return { hits, judge };
 }
-function settle(scenes, where, faces, loose, kind, room, gap) {
+function settle(scenes, where, faces, loose, kind, room, allow, gap) {
   const look = probe(faces, loose, gap), around = loose.map(() => []), sq = x => x * x;
   faces.forEach((f, n) => f.forEach(i => around[i].push(n)));
-  const state = scenes.map((scene, s) => { const data = pack(faces, i => where[s][kind[i]][i]); return { data, hits: scene.rays.map(ray => look(data, scene, ray)) }; });
+  const state = scenes.map((scene, s) => {
+    const data = pack(faces, i => where[s][kind[i]][i]), hits = scene.rays.map(ray => look.hits(data, scene, ray));
+    return { data, hits, short: hits.map((list, r) => look.judge(list, scene.rays[r]).short) };
+  });
   const attempt = (i, k) => {
     const mine = new Set(around[i]);
     let gain = 0;
     const next = scenes.map((scene, s) => {
-      const data = pack(faces, j => where[s][j === i ? k : kind[j]][j], state[s].data.slice(), around[i]);
-      const hits = scene.rays.map((ray, r) => { const old = state[s].hits[r], now = mine.has(old.face) ? look(data, scene, ray) : look(data, scene, ray, around[i], old); gain += sq(now.short) - sq(old.short); return now; });
-      return { data, hits };
+      const data = pack(faces, j => where[s][j === i ? k : kind[j]][j], state[s].data.slice(), around[i]), short = state[s].short.slice();
+      const hits = scene.rays.map((ray, r) => {
+        const list = look.hits(data, scene, ray, around[i], state[s].hits[r].filter(h => !mine.has(h.face)));
+        short[r] = look.judge(list, ray).short;
+        gain += sq(short[r]) - sq(state[s].short[r]);
+        return list;
+      });
+      return { data, hits, short };
     });
     return { gain, next };
   };
   let moves = 0;
   for (let sweep = 0; sweep < 6; sweep++) {
     let changed = false;
+    const bare = new Set();
+    state.forEach((st, s) => st.short.forEach((x, r) => { if (x > 0) for (const h of st.hits[r]) bare.add(h.face); }));
     for (let i = 0; i < loose.length; i++) {
-      if (!loose[i] || !around[i].some(n => state.some(st => st.hits.some(h => h.face === n && h.short > 0)))) continue;
+      if (!loose[i] || !around[i].some(n => bare.has(n))) continue;
       let best = null;
       for (let k = 0; k < room.length; k++) {
-        if (k === kind[i] || room[k] < 1) continue;
+        if (k === kind[i] || room[k] < 1 || !allow(i, k)) continue;
         const got = attempt(i, k);
         if (got.gain < -1e-10 && (!best || got.gain < best.gain)) best = Object.assign(got, { k });
       }
@@ -82,7 +101,7 @@ function settle(scenes, where, faces, loose, kind, room, gap) {
     }
     if (!changed) break;
   }
-  return { moves, left: Math.sqrt(state.reduce((sum, st) => sum + st.hits.reduce((x, h) => x + sq(h.short), 0), 0)), worst: Math.max(...state.map(st => Math.max(...st.hits.map(h => h.short)))) };
+  return { moves, worst: Math.max(...state.map(st => Math.max(...st.short))) };
 }
 function hold(env, F, centre, scenes, pts, faces, loose, gap, most) {
   const look = probe(faces, loose, gap), start = pts.map(q => q.c);
@@ -92,18 +111,16 @@ function hold(env, F, centre, scenes, pts, faces, loose, gap, most) {
     scenes.forEach((scene, s) => {
       const data = pack(faces, i => where[s][0][i]);
       for (const ray of scene.rays) {
-        const hit = look(data, scene, ray);
-        if (hit.short <= 1e-6) continue;
+        const { hit, short } = look.judge(look.hits(data, scene, ray), ray);
+        if (short <= 1e-6) continue;
         const share = faces[hit.face].map((i, k) => (loose[i] ? hit.w[k] : 0)), all = share.reduce((sum, w) => sum + w * w, 0);
-        if (process.env.SHOW && pass === 0 && hit.short > 0.003) console.log('   short', (hit.short * 1000).toFixed(1), 'scene', s, 'vertex', F.to(R.add(scene.mid, R.mul(ray.dir, ray.size))).map(x => (x * 1000).toFixed(0)).join(','), 'open', hit.open.toFixed(2), 'face', faces[hit.face].map(i => pts[i].bone.replace('_R', '') + '(' + pts[i].c.map(x => (x * 1000).toFixed(0)).join(',') + ')' + (loose[i] ? '' : '*')).join(' '));
-        worst = Math.max(worst, hit.short);
-        faces[hit.face].forEach((i, k) => { if (share[k] > 0) need.set(i, Math.max(need.get(i) || 0, hit.short * share[k] / all)); });
+        worst = Math.max(worst, short);
+        faces[hit.face].forEach((i, k) => { if (share[k] > 0) need.set(i, Math.max(need.get(i) || 0, short * share[k] / all)); });
       }
     });
-    if (!need.size || (process.env.SHOW && pass > 40)) return { passes: pass, lifted: pts.map((q, i) => far(q.c, start[i])) };
+    if (!need.size) return { passes: pass, lifted: pts.map((q, i) => far(q.c, start[i])) };
     for (const [i, push] of need) {
       const room = most - far(pts[i].c, start[i]);
-      if (room <= 0 && process.env.SHOW) { console.log('   stuck', pts[i].bone, pts[i].c.map(x => (x * 1000).toFixed(0)).join(','), 'push', (push * 1000).toFixed(1)); continue; }
       if (room <= 0) throw new Error(`The ankle does not clear the bones: a point would have to move more than ${(most * 1000).toFixed(0)} mm.`);
       pts[i].c = R.add(pts[i].c, R.mul(R.unit(R.sub(pts[i].c, centre)), Math.min(push, worst, room)));
     }

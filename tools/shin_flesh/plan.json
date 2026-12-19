@@ -2,7 +2,7 @@
   "bones": ["Tibia", "Fibula"],
   "knee": "Femur",
   "rings": [
-    {"at": 0.17, "hold": 10, "points": 6},
+    {"at": 0.15, "hold": 10, "points": 6},
     {"at": 0.58, "hold": 10, "points": 8},
     {"at": 0.9, "hold": 10, "points": 6},
     {"at": 1.006, "hold": 22, "points": 6, "bones": true, "knee": true, "sides": 40}
@@ -37,6 +37,7 @@
     "within": 1,
     "margin": [20, 2],
     "clear": 2,
+    "reach": 12,
     "lift": 8,
     "bones": ["Tibia", "Fibula", "Tal", "Cal", "Nav", "Cub", "MedCun", "InterCun", "LatCun", "FootMeta1", "FootMeta2", "FootMeta3", "FootMeta4", "FootMeta5"]
   },
