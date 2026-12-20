@@ -93,7 +93,7 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   for (let j = 0; j < last; j++) take([...rings[j], ...rings[j + 1]], q => q.some(x => x.ring !== q[0].ring) || (plan.cap && q[0].ring === last));
   const used = new Set(edges.flat()), added = [...rings.flat(), ...made].filter(q => used.has(q.id)).sort((a, b) => names.includes(b.bone) - names.includes(a.bone));
   const points = [...foot.points, ...added.map(q => ({ id: q.id, bone: q.bone, local: env.local(q.bone, q.p) }))];
-  return { points, edges, foot: foot.points.length, rings, front, corners, all, skin, ball: got, settled, held, moved, pushed, frame: F, centre, target };
+  return { points, edges, foot: foot.points.length, rings, front, corners, all, skin, ball: got, settled, held, moved, pushed, centre };
 }
 if (require.main === module) {
   const output = process.argv[2] || path.join(H.ROOT, 'standard_flesh.json');
