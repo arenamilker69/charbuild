@@ -26,11 +26,22 @@ function strike(data, j, o, d, uv) {
 function stage(env, F, centre, home, bones, poses) {
   const scenes = [null, ...poses].map(set => {
     const at = env.pose(set), mid = at(F.from(centre), home);
-    const rays = bones.flatMap(b => env.bonePosed(b.name).filter((_, i) => b.keep[i])).map(v => { const size = far(v, mid); return { dir: R.mul(R.sub(v, mid), 1 / (size || 1)), size }; });
+    const rays = bones.flatMap(b => env.bonePosed(b.name).filter((_, i) => b.keep[i]).map(v => { const size = far(v, mid); return { dir: R.mul(R.sub(v, mid), 1 / (size || 1)), size }; }));
     return { set, mid, rays };
   });
   env.pose(null);
   return scenes;
+}
+function rigs(env, F, scenes, bones) {
+  const out = scenes.map(scene => {
+    const at = env.pose(scene.set);
+    return new Map(bones.map(bone => {
+      const o = at(F.from([0, 0, 0]), bone), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => R.sub(at(F.from(e), bone), o));
+      return [bone, c => [0, 1, 2].map(i => o[i] + c[0] * axes[0][i] + c[1] * axes[1][i] + c[2] * axes[2][i])];
+    }));
+  });
+  env.pose(null);
+  return out;
 }
 function place(env, F, scenes, pts, bones) {
   const out = scenes.map(scene => { const at = env.pose(scene.set); return bones.map(bone => pts.map(q => at(F.from(q.c), bone || q.bone))); });
@@ -75,53 +86,39 @@ function turn(data, [m, n, sign]) {
   const size = Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz);
   return size ? Math.acos(Math.max(-1, Math.min(1, sign * (ax * bx + ay * by + az * bz) / size))) * 180 / Math.PI : 0;
 }
-function settle(scenes, where, faces, loose, kind, room, allow, gap, fold) {
-  const look = probe(faces, loose, gap), around = loose.map(() => []), sq = x => x * x;
-  faces.forEach((f, n) => f.forEach(i => around[i].push(n)));
-  const joins = seams(faces), beside = loose.map((_, i) => joins.filter(j => around[i].includes(j[0]) || around[i].includes(j[1])));
-  const crease = (data, list) => list.reduce((sum, j) => sum + sq(Math.max(0, turn(data, j) - fold[0]) * fold[1]), 0);
-  const state = scenes.map((scene, s) => {
-    const data = pack(faces, i => where[s][kind[i]][i]), hits = scene.rays.map(ray => look.hits(data, scene, ray));
-    return { data, hits, short: hits.map((list, r) => look.judge(list, scene.rays[r]).short) };
-  });
-  const attempt = (i, k) => {
-    const mine = new Set(around[i]);
-    let gain = 0;
-    const next = scenes.map((scene, s) => {
-      const data = pack(faces, j => where[s][j === i ? k : kind[j]][j], state[s].data.slice(), around[i]), short = state[s].short.slice();
-      const hits = scene.rays.map((ray, r) => {
-        const list = look.hits(data, scene, ray, around[i], state[s].hits[r].filter(h => !mine.has(h.face)));
-        short[r] = look.judge(list, ray).short;
-        gain += sq(short[r]) - sq(state[s].short[r]);
-        return list;
-      });
-      gain += crease(data, beside[i]) - crease(state[s].data, beside[i]);
-      return { data, hits, short };
-    });
-    return { gain, next };
-  };
-  let moves = 0;
-  for (let sweep = 0; sweep < 6; sweep++) {
-    let changed = false;
-    const bare = new Set();
-    state.forEach((st, s) => st.short.forEach((x, r) => { if (x > 0) for (const h of st.hits[r]) bare.add(h.face); }));
-    for (const st of state) for (const j of joins) if (turn(st.data, j) > fold[0]) { bare.add(j[0]); bare.add(j[1]); }
-    for (let i = 0; i < loose.length; i++) {
-      if (!loose[i] || !around[i].some(n => bare.has(n))) continue;
-      let best = null;
-      for (let k = 0; k < room.length; k++) {
-        if (k === kind[i] || room[k] < 1 || !allow(i, k)) continue;
-        const got = attempt(i, k);
-        if (got.gain < -1e-10 && (!best || got.gain < best.gain)) best = Object.assign(got, { k });
-      }
-      if (!best) continue;
-      room[kind[i]]++; room[best.k]--; kind[i] = best.k;
-      best.next.forEach((st, s) => { state[s] = st; });
-      changed = true; moves++;
+function ease(faces, rest, mid, locked, cost, start) {
+  const sides = t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]], key = (a, b) => Math.min(a, b) + ',' + Math.max(a, b);
+  const faced = t => { const [a, b, c] = t.map(i => R.sub(rest[i], mid)); return R.dot(a, R.cross(b, c)); };
+  let now = start === undefined ? cost(faces) : start, flips = 0;
+  for (;;) {
+    const linked = new Map(), across = new Map();
+    const tie = (a, b) => { if (!linked.has(a)) linked.set(a, new Set()); linked.get(a).add(b); };
+    faces.forEach((t, n) => sides(t).forEach(([a, b], k) => { tie(a, b); tie(b, a); const list = across.get(key(a, b)) || []; list.push({ n, a, b, c: t[(k + 2) % 3] }); across.set(key(a, b), list); }));
+    let best = null;
+    for (const pair of across.values()) {
+      if (pair.length !== 2) continue;
+      const { n, a, b, c } = pair[0], m = pair[1].n, d = pair[1].c;
+      if (locked(a, b) || linked.get(c).has(d)) continue;
+      if ([...linked.get(c)].some(x => x !== a && x !== b && linked.get(d).has(x))) continue;
+      const made = [[a, d, c], [d, b, c]];
+      if (made.some(t => faced(t) <= 1e-12)) continue;
+      const next = faces.map((t, i) => (i === n ? made[0] : i === m ? made[1] : t)), value = cost(next);
+      if (value < now - 1e-9 && (!best || value < best.value)) best = { next, value };
     }
-    if (!changed) break;
+    if (!best) return { faces, flips, cost: now };
+    faces = best.next; now = best.value; flips++;
   }
-  return { moves, worst: Math.max(...state.map(st => Math.max(...st.short))), folds: state.map(st => Math.max(...joins.map(j => turn(st.data, j)))) };
+}
+function stray(faces) {
+  const linked = new Map(), have = new Set(faces.map(t => t.slice().sort((x, y) => x - y).join())), out = [];
+  const tie = (a, b) => { if (!linked.has(a)) linked.set(a, new Set()); linked.get(a).add(b); };
+  for (const t of faces) for (let k = 0; k < 3; k++) { tie(t[k], t[(k + 1) % 3]); tie(t[(k + 1) % 3], t[k]); }
+  for (const [a, set] of linked) for (const b of set) for (const c of set) if (a < b && b < c && linked.get(b).has(c) && !have.has([a, b, c].join())) out.push([a, b, c]);
+  return out;
+}
+function folds(where, faces) {
+  const joins = seams(faces);
+  return where.map(at => { const data = pack(faces, i => at[i]); return joins.map(j => ({ turn: turn(data, j), ends: faces[j[0]].filter(i => faces[j[1]].includes(i)) })).sort((x, y) => y.turn - x.turn); });
 }
 function hold(env, F, centre, scenes, pts, faces, loose, gap, most) {
   const look = probe(faces, loose, gap), start = pts.map(q => q.c);
@@ -147,4 +144,4 @@ function hold(env, F, centre, scenes, pts, faces, loose, gap, most) {
   }
   throw new Error('The ankle does not clear the bones.');
 }
-module.exports = { stage, place, settle, hold };
+module.exports = { pack, seams, turn, probe, stage, place, rigs, ease, stray, folds, hold };

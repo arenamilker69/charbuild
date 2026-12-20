@@ -7,6 +7,7 @@ const { prune } = require('../foot_flesh/prune');
 const R = require('./rings');
 const A = require('./ankle');
 const B = require('./bend');
+const T = require('./tune');
 const { form, shape } = require('./form');
 const key = (a, b) => Math.min(a, b) + ',' + Math.max(a, b);
 const sides = t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]];
@@ -63,10 +64,8 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   });
   const target = form(F, env, plan.form, table, rows, wraps), cut = shape(wraps[spec.cut]), front = A.flush(target, cut, spec);
   const top = rings[0][0].c[1], inZone = c => c[1] < top && c[2] < front;
-  const hard = spec.bones.map(bone => ({ name: bone, bone: bone + '_R', verts: env.bone(bone), keep: env.bone(bone).map(v => inZone(F.to(v))) })), origin = F.from([0, 0, 0]);
-  const moves = hard.map(h => poses.map(pose => env.pose(pose)(origin, h.bone).map(x => x.toFixed(6)).join()).join(';')), kinds = [...new Set(moves)], kindOf = bone => kinds.indexOf(moves[hard.findIndex(h => h.bone === bone)]);
-  env.pose(null);
-  const room = h => (load.get(h.bone) || 0) < plan.most, nearest = (c, list) => { const p = F.from(c); return list.map(h => ({ h, gap: gapTo(h.verts, p) })).sort((x, y) => x.gap - y.gap)[0]; };
+  const hard = spec.bones.map(bone => ({ name: bone, bone: bone + '_R', verts: env.bone(bone), keep: env.bone(bone).map(v => inZone(F.to(v))) }));
+  const nearest = (c, list) => { const p = F.from(c); return list.map(h => ({ h, gap: gapTo(h.verts, p) })).sort((x, y) => x.gap - y.gap)[0]; };
   const corners = A.sharp(A.section(cut, front).loop, spec.flat / 1000).map(c => make(c, nearest(c, hard).h.bone, 'cut'));
   const parts = footPlan.parts.filter(part => !spec.replaces.includes(part.name));
   const foot = join(env, shapes, Object.assign({}, footPlan, { parts }), (part, skin) => (part.name === spec.cut ? [...skin.filter(q => F.to(q.p)[2] > front), ...corners] : skin));
@@ -74,17 +73,22 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   for (const [a, b] of foot.edges) if (!rim.has(a) || !rim.has(b) || beside(a, b)) link(a, b);
   for (const p of [...foot.points, ...rings.flat(), ...corners]) count(p.bone);
   const centre = [0, 1, 2].map(k => env.bone(spec.centre).reduce((sum, v) => sum + F.to(v)[k], 0) / env.bone(spec.centre).length);
-  const fixed = [...rings[0], ...corners], free = kinds.map((_, k) => hard.filter(h => kindOf(h.bone) === k).reduce((sum, h) => sum + plan.most - (load.get(h.bone) || 0), 0));
-  const bind = (c, take) => { const { h } = nearest(c, hard), k = kindOf(h.bone); if (free[k] < 1) return null; if (take) free[k]--; return h.bone; };
-  const got = A.ball(A.aim(target, centre, spec, { top, front }), centre, fixed, [rings[0].length, corners.length], spec, bind);
-  const all = [...fixed, ...got.pts.slice(fixed.length).map(q => Object.assign(make(q.c, q.bone, 'new'), { off: q.off }))];
-  const edge = q => (q.ring === 0 ? 'ring' : q.kind === 'cut' ? 'cut' : ''), open = got.tris.map(f => f.t).filter(t => { const q = t.map(i => all[i]); return !edge(q[0]) || q.some(x => edge(x) !== edge(q[0])); });
-  const loose = all.map(q => q.kind === 'new'), kind = all.map(q => kindOf(q.bone));
-  const scenes = B.stage(env, F, centre, spec.centre + '_R', hard, poses), where = B.place(env, F, scenes, all, kinds.map((_, k) => hard.find(h => kindOf(h.bone) === k).bone));
-  const gaps = all.map(q => kinds.map((_, k) => Math.min(...hard.filter(h => kindOf(h.bone) === k).map(h => gapTo(h.verts, F.from(q.c))))));
-  const settled = B.settle(scenes, where, open, loose, kind, free, (i, k) => gaps[i][k] < Math.min(...gaps[i]) + spec.reach / 1000, spec.clear / 1000, [spec.fold[0], spec.fold[1] / 1000]);
-  all.forEach((q, i) => { if (loose[i]) { q.bone = nearest(q.c, hard.filter(h => kindOf(h.bone) === kind[i] && room(h))).h.bone; count(q.bone); } });
+  const fixed = [...rings[0], ...corners], rims = [rings[0].length, corners.length], low = bone => env.bone(bone).map(F.to).filter(c => c[1] < top);
+  const plans = spec.marks.map(m => ({ name: m.name, bone: m.bone + '_R', home: T.home(m, centre, low), out: m.out || 0, roam: m.roam }));
+  const first = [...fixed, ...plans.map(m => ({ c: A.mark(target, centre, { name: m.name, at: m.home, out: m.out }) }))], tris = A.mesh(centre, first);
+  if (!A.whole(tris, rims)) throw new Error('The ankle skin does not keep its two rims.');
+  const edge = i => (i < rims[0] ? 'ring' : i < fixed.length ? 'cut' : ''), locked = (a, b) => edge(a) && edge(a) === edge(b);
+  const lidless = tris.map(f => f.t).filter(t => !edge(t[0]) || t.some(i => edge(i) !== edge(t[0])));
+  const scenes = B.stage(env, F, centre, spec.centre + '_R', hard, poses), rig = B.rigs(env, F, scenes, [...new Set([...fixed, ...plans].map(q => q.bone))]);
+  const inside = c => c[1] < top - spec.margin / 1000 && c[2] < front - spec.margin / 1000;
+  const tuned = T.tune({ centre, target, fixed, marks: plans, scenes, rig, faces: lidless, locked, inside, spec: Object.assign({ clear: spec.clear }, spec.tune) });
+  const marks = plans.map((m, k) => Object.assign(make(tuned.pts[fixed.length + k], m.bone, 'new'), { name: m.name, state: tuned.state[k], home: m.home }));
+  for (const q of marks) count(q.bone);
+  const all = [...fixed, ...marks], loose = all.map(q => q.kind === 'new'), open = tuned.faces;
+  const stray = B.stray(open);
+  if (stray.length) throw new Error('The ankle skin has links that close a face inside the flesh.');
   const held = B.hold(env, F, centre, scenes, all, open, loose, spec.clear / 1000, spec.lift / 1000);
+  const bent = B.folds(B.place(env, F, scenes, all, [null]).map(scene => scene[0]), open);
   for (const q of all) q.p = F.from(q.c);
   const skin = open.map(t => t.map(i => all[i]));
   for (const q of skin) for (const [a, b] of sides(q)) link(a.id, b.id);
@@ -93,7 +97,7 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   for (let j = 0; j < last; j++) take([...rings[j], ...rings[j + 1]], q => q.some(x => x.ring !== q[0].ring) || (plan.cap && q[0].ring === last));
   const used = new Set(edges.flat()), added = [...rings.flat(), ...made].filter(q => used.has(q.id)).sort((a, b) => names.includes(b.bone) - names.includes(a.bone));
   const points = [...foot.points, ...added.map(q => ({ id: q.id, bone: q.bone, local: env.local(q.bone, q.p) }))];
-  return { points, edges, foot: foot.points.length, rings, front, corners, all, skin, ball: got, settled, held, moved, pushed, centre };
+  return { points, edges, foot: foot.points.length, rings, front, corners, all, skin, tuned, bent, held, moved, pushed, centre };
 }
 if (require.main === module) {
   const output = process.argv[2] || path.join(H.ROOT, 'standard_flesh.json');
@@ -108,12 +112,16 @@ if (require.main === module) {
     for (const p of kept.points) load.set(p.bone, (load.get(p.bone) || 0) + 1);
     const heavy = [...load].filter(([, n]) => n > plan.most).map(([bone, n]) => `${bone} ${n}`);
     const lifted = made.held.lifted.map(x => x * 1000);
-    console.log(`${sex}: foot ${made.foot} points, cut ${(made.front * 1000).toFixed(0)} mm ahead of the ankle at ${made.corners.length} corners; ankle ${made.all.length - made.corners.length - made.rings[0].length} points, ${made.skin.length} faces, off the target by ${made.ball.worst.map(x => (x * 1000).toFixed(1)).join(' / ')} mm; ${made.settled.moves} points moved to another bone group, sharpest fold in a pose ${Math.max(...made.settled.folds).toFixed(0)} degrees, ${made.held.passes} passes lift ${lifted.filter(x => x > 0.05).length} points off the bones, most ${Math.max(...lifted).toFixed(1)} mm; rings ${made.moved} pushes, largest ${Math.max(...made.pushed).toFixed(1)} mm; all ${made.points.length} points, ${made.edges.length} links; kept ${kept.points.length} points, ${kept.edges.length} links`);
+    const sharp = made.bent.map(list => list[0].turn), parts = made.tuned.parts;
+    console.log(`${sex}: foot ${made.foot} points, cut ${(made.front * 1000).toFixed(0)} mm ahead of the ankle at ${made.corners.length} corners; ankle ${made.all.length - made.corners.length - made.rings[0].length} points, ${made.skin.length} faces; ${made.tuned.rounds} rounds of tuning, ${made.tuned.turned} links turned, cost ${made.tuned.cost.toFixed(1)} (folds ${parts.fold.toFixed(1)}, form ${parts.off.toFixed(2)}, bare ${parts.bare.toFixed(1)}); sharpest fold at rest ${sharp[0].toFixed(0)} degrees, in a pose ${Math.max(...sharp).toFixed(0)}; ${made.held.passes} passes lift ${lifted.filter(x => x > 0.05).length} points off the bones, most ${Math.max(...lifted).toFixed(1)} mm; rings ${made.moved} pushes, largest ${Math.max(...made.pushed).toFixed(1)} mm; all ${made.points.length} points, ${made.edges.length} links; kept ${kept.points.length} points, ${kept.edges.length} links`);
     if (process.env.SHOW) {
+      const tag = i => made.all[i].name || `${made.all[i].ring === 0 ? 'ring' : 'cut'}${i < made.rings[0].length ? i : i - made.rings[0].length}`;
       console.log('  load   ' + [...load].map(([bone, n]) => `${bone.replace('_R', '')} ${n}`).join(', '));
-      console.log('  centre ' + mm(made.centre) + '  corners ' + made.corners.map(q => `${q.bone.replace('_R', '')}(${mm(q.c)})`).join(' '));
-      console.log('  ankle  ' + made.all.map((q, i) => (q.kind === 'new' ? `${q.bone.replace('_R', '')}(${mm(q.c)})${(q.off * 1000).toFixed(0)}${lifted[i] > 0.05 ? '^' + lifted[i].toFixed(1) : ''}` : '')).filter(Boolean).join(' '));
-      console.log(`  bones left short after the search: worst ${(made.settled.worst * 1000).toFixed(1)} mm`);
+      console.log('  centre ' + mm(made.centre) + '  ring ' + made.rings[0].map(q => `${q.bone.replace('_R', '')}(${mm(q.c)})`).join(' ') + '  corners ' + made.corners.map(q => `${q.bone.replace('_R', '')}(${mm(q.c)})`).join(' '));
+      console.log('  marks  ' + made.all.map((q, i) => (q.kind === 'new' ? `${q.name} ${q.bone.replace('_R', '')}(${mm(q.c)}) [${q.home.map(x => x.toFixed(0)).join(',')}]>[${q.state.at.map(x => x.toFixed(0)).join(',')}]+${q.state.out}${lifted[i] > 0.05 ? '^' + lifted[i].toFixed(1) : ''}` : '')).filter(Boolean).join('; '));
+      console.log(`  tuned  ${made.tuned.samples} form rays, ${made.tuned.watched} bone rays watched`);
+      made.bent.forEach((list, n) => console.log(`  folds  ${n ? plan.poses[n - 1].join('/') : 'rest'}: ` + list.slice(0, 6).map(f => `${f.turn.toFixed(0)} ${f.ends.map(tag).join('-')}`).join(', ')));
+      console.log('  faces  ' + made.skin.map(q => q.map(x => made.all.indexOf(x)).map(tag).join(',')).join(' | '));
     }
     if (heavy.length) throw new Error(`More than ${plan.most} points on ${heavy.join(', ')}.`);
     stores[sex] = tidy(kept);
