@@ -74,55 +74,52 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet and shins** of the male and
-of the female body: 190 points and 620 links on the male leg, 200 and 634 on
+of the female body: 227 points and 736 links on the male leg, 232 and 732 on
 the female one, each stored once and drawn on both legs.
 
-The feet are made with **Auto-shape** at **Flesh %** 0: 8 points around every
-foot bone, 14 around the heel bone, 12 around the ankle bone. The shapes are
-then joined by links. The front of the foot is one tight wrap of links around
-the points of the midfoot bones, the metatarsals and the sesamoids, with every
-point taken out that the wrap does not need to hold those bones; a second wrap
-around it and the base of each toe joins the toes. The heel is one wrap around
-the points of the heel bone and the back of the front part. The ankle bone
-keeps its own shape and is tied down to the heel and the midfoot. Every toe
-bone keeps its own shape and shares one more wrap with the next bone of its
-toe.
+The toes and the front of the foot are made with **Auto-shape** at **Flesh %**
+0: 8 points around every bone. The shapes are then joined by links. The front
+of the foot is one tight wrap of links around the points of the midfoot bones,
+the metatarsals and the sesamoids, with every point taken out that the wrap
+does not need to hold those bones; a second wrap around it and the base of
+each toe joins the toes. Every toe bone keeps its own shape and shares one
+more wrap with the next bone of its toe.
 
-The shins are six rings of points around the tibia and the fibula and one
-point under the end of the fibula, 40 points, 20 on each of the two bones: a
-ring of 7 through the two ankle bumps, rings of 6 at the thinnest place above
-the ankle and where the calf begins, a ring of 8 around the calf, a ring of 6
-at the head of the fibula and a ring of 6 around the knee. The corners of the
-lower five rings lie on the outline of the shin measured on seven legs of
-four statues, three male legs and four legs of the Three Graces, each statue
-at its own proportions, so the flat skin between the corners lies inside that
-outline. The outline is laid around the line from the middle of the ankle to
-the middle of the thigh bone's knee end, not around the shin bone: on the
-male skeleton the shin bone's head stands 11 mm to the outside of the thigh
-bone, on the female one 1 mm. A ring is made wider, or a corner moved
-outward, only where the skin would come closer than 2 mm to a bone. The top
-ring is as wide from side to side as the statues' knee and the bones of the
-knee, the thigh bone's end among them; in front and behind it stays at the
-bones: the kneecap, its tendon and the hollow of the knee belong to the
-thigh, which has no flesh. Neighbouring rings are linked and the top ring is
-closed by a lid.
+The shins are five rings of points around the tibia and the fibula, 32
+points: a ring of 6 above the ankle, at 0.15 of the shin's height, a ring of
+6 where the calf begins, a ring of 8 around the calf, a ring of 6 at the head
+of the fibula and a ring of 6 around the knee. The corners of the lower four
+rings lie on the outline of the shin measured on seven legs of four statues,
+three male legs and four legs of the Three Graces, each statue at its own
+proportions, so the flat skin between the corners lies inside that outline.
+The outline is laid around the line from the middle of the ankle to the
+middle of the thigh bone's knee end, not around the shin bone: on the male
+skeleton the shin bone's head stands 11 mm to the outside of the thigh bone,
+on the female one 1 mm. A ring is made wider, or a corner moved outward, only
+where the skin would come closer than 2 mm to a bone. The top ring is as wide
+from side to side as the statues' knee and the bones of the knee, the thigh
+bone's end among them; in front and behind it stays at the bones: the
+kneecap, its tendon and the hollow of the knee belong to the thigh, which has
+no flesh. Neighbouring rings are linked and the top ring is closed by a lid.
 
-Under the lowest ring a cuff carries the skin into the foot. From each corner
-of that ring a line runs down to the foot's skin: forward onto the instep,
-back to the top edge of the heel, a little inward under the ankle bumps, each
-at the slope that bends the skin least. The cuff ends 4 mm under the foot's
-skin. Where a point of the foot would stand out of the cuff by less than
-3 mm, and at the two ends of the heel's top edge, the cuff has a point 0.8 mm
-above that point instead. These points of the cuff sit on bones of the foot
-and move with it: 7 on the male foot, 10 on the female one. The cuff is not
-tied to the foot's skin, it runs into it, and the foot keeps every point and
-link it had before the shin.
+Ankle, heel and midfoot are one skin with the shin. It hangs between the
+lowest ring and a cut across the foot, 55 mm in front of the ankle on the
+male foot and 58 mm on the female one, where the front of the foot takes
+over. It follows one smooth form: the statues' outline as far down as it fits
+the skeleton, the bones under 1 to 2.5 mm of padding, the front of the foot
+and a rounded heel, with the hollows between them filled. On that form 68
+points are put one at a time, each where the flat skin is still furthest from
+it, and 10 (male) or 11 (female) on the cut; the flat skin then lies within
+3.5 mm of the form. Every point sits on a bone near it and moves with it. The
+bone is chosen so that, when the ankle bends and the foot tilts, no bone
+comes through and the skin folds least. Last, points are moved outward, by up
+to 5.2 mm on the male and 2.7 mm on the female ankle, until every bone has
+2 mm of skin over it in every pose.
 
-Last, every piece of skin that cannot be seen from outside in any pose of the
+Then every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot and the ankle is removed, with the links and points only it
 used. Of the 112 points on the toe bones 106 are left on the male foot and 111
-on the female one; of the 122 points on the other foot bones 37 and 39. The 40
-points of the shin and the points of the cuff all stay.
+on the female one; all other points stay.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh

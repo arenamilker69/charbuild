@@ -59,9 +59,27 @@ function probe(faces, loose, gap) {
   };
   return { hits, judge };
 }
-function settle(scenes, where, faces, loose, kind, room, allow, gap) {
+function seams(faces) {
+  const seen = new Map(), out = [];
+  faces.forEach((f, n) => f.forEach((a, j) => {
+    const b = f[(j + 1) % 3], k = Math.min(a, b) + ',' + Math.max(a, b), mate = seen.get(k);
+    if (!mate) seen.set(k, { n, a });
+    else out.push([mate.n, n, mate.a === a ? -1 : 1]);
+  }));
+  return out;
+}
+function turn(data, [m, n, sign]) {
+  const i = m * 9, j = n * 9;
+  const ax = data[i + 4] * data[i + 8] - data[i + 5] * data[i + 7], ay = data[i + 5] * data[i + 6] - data[i + 3] * data[i + 8], az = data[i + 3] * data[i + 7] - data[i + 4] * data[i + 6];
+  const bx = data[j + 4] * data[j + 8] - data[j + 5] * data[j + 7], by = data[j + 5] * data[j + 6] - data[j + 3] * data[j + 8], bz = data[j + 3] * data[j + 7] - data[j + 4] * data[j + 6];
+  const size = Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz);
+  return size ? Math.acos(Math.max(-1, Math.min(1, sign * (ax * bx + ay * by + az * bz) / size))) * 180 / Math.PI : 0;
+}
+function settle(scenes, where, faces, loose, kind, room, allow, gap, fold) {
   const look = probe(faces, loose, gap), around = loose.map(() => []), sq = x => x * x;
   faces.forEach((f, n) => f.forEach(i => around[i].push(n)));
+  const joins = seams(faces), beside = loose.map((_, i) => joins.filter(j => around[i].includes(j[0]) || around[i].includes(j[1])));
+  const crease = (data, list) => list.reduce((sum, j) => sum + sq(Math.max(0, turn(data, j) - fold[0]) * fold[1]), 0);
   const state = scenes.map((scene, s) => {
     const data = pack(faces, i => where[s][kind[i]][i]), hits = scene.rays.map(ray => look.hits(data, scene, ray));
     return { data, hits, short: hits.map((list, r) => look.judge(list, scene.rays[r]).short) };
@@ -77,6 +95,7 @@ function settle(scenes, where, faces, loose, kind, room, allow, gap) {
         gain += sq(short[r]) - sq(state[s].short[r]);
         return list;
       });
+      gain += crease(data, beside[i]) - crease(state[s].data, beside[i]);
       return { data, hits, short };
     });
     return { gain, next };
@@ -86,6 +105,7 @@ function settle(scenes, where, faces, loose, kind, room, allow, gap) {
     let changed = false;
     const bare = new Set();
     state.forEach((st, s) => st.short.forEach((x, r) => { if (x > 0) for (const h of st.hits[r]) bare.add(h.face); }));
+    for (const st of state) for (const j of joins) if (turn(st.data, j) > fold[0]) { bare.add(j[0]); bare.add(j[1]); }
     for (let i = 0; i < loose.length; i++) {
       if (!loose[i] || !around[i].some(n => bare.has(n))) continue;
       let best = null;
@@ -101,7 +121,7 @@ function settle(scenes, where, faces, loose, kind, room, allow, gap) {
     }
     if (!changed) break;
   }
-  return { moves, worst: Math.max(...state.map(st => Math.max(...st.short))) };
+  return { moves, worst: Math.max(...state.map(st => Math.max(...st.short))), folds: state.map(st => Math.max(...joins.map(j => turn(st.data, j)))) };
 }
 function hold(env, F, centre, scenes, pts, faces, loose, gap, most) {
   const look = probe(faces, loose, gap), start = pts.map(q => q.c);

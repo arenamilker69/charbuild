@@ -48,8 +48,8 @@ function link(store, sex, plan) {
   return { joined, pruned: prune(env, joined.points, joined.edges, plan.poses.map(poseOf), plan.shapes.map(shape => shape[0])) };
 }
 if (require.main === module) {
-  const input = process.argv[2], output = process.argv[3] || path.join(H.ROOT, 'standard_flesh.json');
-  if (!input) { console.error('Use: node tools/foot_flesh/link.js <flesh with shapes.json> [out.json]'); process.exit(1); }
+  const input = process.argv[2], output = process.argv[3];
+  if (!input || !output) { console.error('Use: node tools/foot_flesh/link.js <flesh with shapes.json> <out.json>'); process.exit(1); }
   const stores = JSON.parse(fs.readFileSync(input, 'utf8')), plan = JSON.parse(fs.readFileSync(path.join(__dirname, 'plan.json'), 'utf8'));
   for (const sex of SEXES) {
     const store = stores[sex];
