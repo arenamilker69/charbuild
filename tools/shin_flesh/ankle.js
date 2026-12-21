@@ -32,6 +32,22 @@ function sharp(loop, flat) {
     pts.splice(best.i, 1);
   }
 }
+function merge(loop, apart, turn) {
+  const pts = loop.slice(), kept = new Set(), gap = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+  for (;;) {
+    const n = pts.length;
+    let best = -1;
+    for (let i = 0; i < n && n > 4; i++) if (!kept.has(pts[i]) && gap(pts[i], pts[(i + 1) % n]) < apart && (best < 0 || gap(pts[i], pts[(i + 1) % n]) < gap(pts[best], pts[(best + 1) % n]))) best = i;
+    if (best < 0) return pts;
+    const a = pts[(best + n - 1) % n], b = pts[best], c = pts[(best + 1) % n], d = pts[(best + 2) % n];
+    const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - d[0], c[1] - d[1]], w = [c[0] - b[0], c[1] - b[1]], det = v[0] * u[1] - u[0] * v[1];
+    const t = (v[0] * w[1] - w[0] * v[1]) / det, tip = [b[0] + t * u[0], b[1] + t * u[1], b[2]];
+    const bend = Math.acos(Math.max(-1, Math.min(1, -(u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))))) * 180 / Math.PI;
+    if (!(t > 0) || !Number.isFinite(t) || bend > turn || gap(tip, b) > apart || gap(tip, c) > apart) { kept.add(b); continue; }
+    pts.splice(best, 1, tip);
+    pts.splice(pts.indexOf(c), 1);
+  }
+}
 function flush(target, form, spec) {
   for (let front = mm(spec.from); front <= mm(spec.to); front += 0.001) {
     if (form.pts.some(q => q.p[2] > front && q.p[2] < front + mm(spec.bare))) continue;
@@ -67,4 +83,4 @@ function whole(tris, rims) {
   }
   return true;
 }
-module.exports = { section, sharp, flush, mark, mesh, whole, far };
+module.exports = { section, sharp, merge, flush, mark, mesh, whole, far };

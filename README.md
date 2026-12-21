@@ -74,7 +74,7 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh on the feet and shins** of the male and
-of the female body: 179 points and 592 links on the male leg, 184 and 588 on
+of the female body: 175 points and 577 links on the male leg, 179 and 570 on
 the female one, each stored once and drawn on both legs.
 
 The toes and the front of the foot are made with **Auto-shape** at **Flesh %**
@@ -107,19 +107,21 @@ lowest ring and a cut across the foot, 55 mm in front of the ankle on the
 male foot and 58 mm on the female one, where the front of the foot takes
 over. It follows one smooth form: the statues' outline as far down as it fits
 the skeleton, the bones under 1 to 2.5 mm of padding, the front of the foot
-and a rounded heel, with the hollows between them filled. Only 20 points hold
-that skin, besides the 10 (male) or 11 (female) on the cut: four on the
-tibia in front of the ankle and on the inner ankle bump, one on the fibula on
-the outer bump, four at the instep and at both edges of the foot, on the
-navicular, the cuboid and the fifth metatarsal, and eleven on the heel bone
+and a rounded heel, with the hollows between them filled. The cut has few
+points, 7 on the male foot and 8 on the female one: corners of its outline
+less than 15 mm apart are one point, and the top of the instep is a single
+point on the navicular. Only 19 more points hold the skin: four on the tibia
+in front of the ankle and on the inner ankle bump, one on the fibula on the
+outer bump, three beside the instep and at both edges of the foot, on the
+cuboid, the navicular and the fifth metatarsal, and eleven on the heel bone
 around the heel and the back of the sole. Every point moves with its bone, so
-the skin folds when the ankle bends. The 20 points are therefore not put
+the skin folds when the ankle bends. The 19 points are therefore not put
 where the skin lies closest to the form at rest. They are shifted over the
 form, and links between them are turned, until the skin folds least with the
 foot pointed down, raised and tilted, stays near the form and leaves no bone
-bare: no fold is sharper than 55 degrees at rest and 62 in the twelve poses
+bare: no fold is sharper than 49 degrees at rest and 57 in the twelve poses
 that go to the ends of both joints. Last, points are moved outward, by up to
-1.5 mm, until every bone has 2 mm of skin over it in every pose.
+1.2 mm, until every bone has 2 mm of skin over it in every pose.
 
 Then every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot and the ankle is removed, with the links and points only it

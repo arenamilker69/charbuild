@@ -78,11 +78,11 @@ points on the heel, the ankle bone, the midfoot, the metatarsals and the
 sesamoids, 37 stay on the male foot alone and 39 on the female one.
 
 In `standard_flesh.json` the toes are the same points. Of the 37 and 39
-others, 11 are left on the male foot and 10 on the female one, those of the
+others, 11 are left on the male foot and 9 on the female one, those of the
 `front` wrap ahead of the cut, 55 and 58 mm in front of the ankle: 8
-(female 6) on the metatarsals, 2 (3) on the sesamoids and one on a
-cuneiform. The heel, the ankle bone and the midfoot behind the cut carry
-the points of the ankle skin instead (see `tools/shin_flesh`).
+(female 6) on the metatarsals, 2 (3) on the sesamoids and, on the male foot,
+one on a cuneiform. The heel, the ankle bone and the midfoot behind the cut
+carry the points of the ankle skin instead (see `tools/shin_flesh`).
 
 To change the foot, change `plan.json` and run the steps again: more points
 on a bone give a rounder shape there, a Flesh % above 0 gives a thicker one,

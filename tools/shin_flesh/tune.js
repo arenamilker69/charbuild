@@ -34,11 +34,6 @@ function cross(planes, dir) {
   }
   return null;
 }
-function home(mark, centre, verts) {
-  if (!mark.tip) return mark.at;
-  const tip = verts(mark.bone).reduce((a, b) => (R.dot(b, mark.tip) > R.dot(a, mark.tip) ? b : a));
-  return angles(R.unit(R.sub(tip, centre)));
-}
 function tune(job) {
   const { centre, target, fixed, marks, scenes, rig, faces: first, locked, inside, spec } = job;
   const want = sample(target, centre, spec.rays, inside), weight = scenes.map((_, s) => (s ? 1 : spec.rest));
@@ -107,4 +102,4 @@ function tune(job) {
   const last = parts(faces, posed());
   return { pts: pts.map(q => q.c), faces, state, rounds, turned, cost: now, parts: last, watched: watch.reduce((sum, list) => sum + list.length, 0), samples: want.length };
 }
-module.exports = { tune, home, aim };
+module.exports = { tune, aim };

@@ -43,7 +43,7 @@ function clear(F, rings, verts, gap) {
   }
   throw new Error('The rings do not clear the bones.');
 }
-function build(env, shapes, footPlan, plan, table, rows, poses) {
+function build(env, shapes, footPlan, plan, table, rows, poses, sex) {
   const names = plan.bones.map(bone => bone + '_R'), bones = plan.bones.map(bone => env.bone(bone)), spec = plan.ankle;
   const F = R.frame(bones[0], bones[1], env.bone(plan.knee));
   const have = new Set(), edges = [], load = new Map(), made = [];
@@ -66,15 +66,20 @@ function build(env, shapes, footPlan, plan, table, rows, poses) {
   const top = rings[0][0].c[1], inZone = c => c[1] < top && c[2] < front;
   const hard = spec.bones.map(bone => ({ name: bone, bone: bone + '_R', verts: env.bone(bone), keep: env.bone(bone).map(v => inZone(F.to(v))) }));
   const nearest = (c, list) => { const p = F.from(c); return list.map(h => ({ h, gap: gapTo(h.verts, p) })).sort((x, y) => x.gap - y.gap)[0]; };
-  const corners = A.sharp(A.section(cut, front).loop, spec.flat / 1000).map(c => make(c, nearest(c, hard).h.bone, 'cut'));
+  const centre = [0, 1, 2].map(k => env.bone(spec.centre).reduce((sum, v) => sum + F.to(v)[k], 0) / env.bone(spec.centre).length);
+  const across = A.section(cut, front), turn = c => Math.atan2(c[0] - across.mid[0], c[1] - across.mid[1]);
+  const seam = spec.marks.filter(m => m.rim).map(m => ({ name: m.name, bone: m.bone + '_R', c: A.mark(target, centre, { name: m.name, at: m[sex].slice(0, 2), out: m[sex][2] }) }));
+  const ahead = wraps[spec.cut].filter(c => c[2] > front), rim0 = [...A.merge(A.sharp(across.loop, spec.flat / 1000), spec.apart / 1000, spec.turn).map(c => ({ c })), ...seam];
+  const outer = new Set(hull([...ahead, ...rim0.map(q => q.c)].map(c => ({ p: c }))).tris.flatMap(f => f.t));
+  const corners = rim0.filter((q, k) => outer.has(ahead.length + k)).sort((a, b) => turn(a.c) - turn(b.c)).map(q => Object.assign(make(q.c, q.bone || nearest(q.c, hard).h.bone, 'cut'), q.name ? { name: q.name } : {}));
   const parts = footPlan.parts.filter(part => !spec.replaces.includes(part.name));
   const foot = join(env, shapes, Object.assign({}, footPlan, { parts }), (part, skin) => (part.name === spec.cut ? [...skin.filter(q => F.to(q.p)[2] > front), ...corners] : skin));
   const rim = new Map(corners.map((q, i) => [q.id, i])), beside = (a, b) => { const gap = Math.abs(rim.get(a) - rim.get(b)); return gap === 1 || gap === corners.length - 1; };
   for (const [a, b] of foot.edges) if (!rim.has(a) || !rim.has(b) || beside(a, b)) link(a, b);
+  if (corners.some((q, i) => !foot.edges.some(([a, b]) => a === Math.min(q.id, corners[(i + 1) % corners.length].id) && b === Math.max(q.id, corners[(i + 1) % corners.length].id)))) throw new Error('The front of the foot does not meet the cut all the way round.');
   for (const p of [...foot.points, ...rings.flat(), ...corners]) count(p.bone);
-  const centre = [0, 1, 2].map(k => env.bone(spec.centre).reduce((sum, v) => sum + F.to(v)[k], 0) / env.bone(spec.centre).length);
-  const fixed = [...rings[0], ...corners], rims = [rings[0].length, corners.length], low = bone => env.bone(bone).map(F.to).filter(c => c[1] < top);
-  const plans = spec.marks.map(m => ({ name: m.name, bone: m.bone + '_R', home: T.home(m, centre, low), out: m.out || 0, roam: m.roam }));
+  const fixed = [...rings[0], ...corners], rims = [rings[0].length, corners.length];
+  const plans = spec.marks.filter(m => !m.rim).map(m => ({ name: m.name, bone: m.bone + '_R', home: m[sex].slice(0, 2), out: m[sex][2], roam: m.roam }));
   const first = [...fixed, ...plans.map(m => ({ c: A.mark(target, centre, { name: m.name, at: m.home, out: m.out }) }))], tris = A.mesh(centre, first);
   if (!A.whole(tris, rims)) throw new Error('The ankle skin does not keep its two rims.');
   const edge = i => (i < rims[0] ? 'ring' : i < fixed.length ? 'cut' : ''), locked = (a, b) => edge(a) && edge(a) === edge(b);
@@ -106,7 +111,7 @@ if (require.main === module) {
   const bends = plan.poses.map(([ankle, tilt]) => ({ ankleR: [ankle, 0, 0], subtalarR: [tilt, 0, 0] })), poses = [...foot.poses.map(poseOf), ...bends];
   const stores = {}, mm = c => c.map(x => (x * 1000).toFixed(0)).join(',');
   for (const sex of SEXES) {
-    const env = makeEnv(sex), made = build(env, shapes[sex], foot, plan, table, table[sex], bends);
+    const env = makeEnv(sex), made = build(env, shapes[sex], foot, plan, table, table[sex], bends, sex);
     const kept = process.env.KEEP ? made : prune(env, made.points, made.edges, poses, [...foot.shapes.map(shape => shape[0]), ...plan.bones]);
     const load = new Map();
     for (const p of kept.points) load.set(p.bone, (load.get(p.bone) || 0) + 1);
