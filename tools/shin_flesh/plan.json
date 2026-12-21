@@ -18,7 +18,7 @@
     "table": {"inside": 75, "outside": 105, "above": 0.06},
     "pads": {"Tibia": 2.5, "Fibula": 2.5, "Tal": 2.5, "Cal": 2.5, "Nav": 1, "Cub": 1, "MedCun": 1, "InterCun": 1, "LatCun": 1},
     "wraps": ["front"],
-    "heel": {"bone": "Cal", "wrap": "heel", "pad": 5, "round": 14},
+    "heel": {"bone": "Cal", "wrap": "heel", "pad": 5, "round": 22},
     "fill": [{"ball": 45, "above": -50}, {"ball": 12}],
     "blur": 2.4
   },
@@ -47,16 +47,17 @@
       {"name": "outer foot", "tip": [-1, -0.5, -2], "bone": "FootMeta5"},
       {"name": "heel back outer", "at": [192, 27], "bone": "Cal"},
       {"name": "heel back inner", "at": [171, 27], "bone": "Cal"},
-      {"name": "heel low", "at": [182, 42], "bone": "Cal"},
-      {"name": "heel outer back", "at": [203, 45], "bone": "Cal"},
-      {"name": "heel inner back", "at": [160, 45], "bone": "Cal"},
+      {"name": "heel low", "at": [182, 38], "bone": "Cal"},
+      {"name": "heel under", "at": [182, 50], "bone": "Cal"},
+      {"name": "heel outer back", "at": [205, 43], "bone": "Cal"},
+      {"name": "heel inner back", "at": [158, 43], "bone": "Cal"},
       {"name": "heel outer", "at": [232, 56], "bone": "Cal"},
       {"name": "heel inner", "at": [134, 55], "bone": "Cal"},
-      {"name": "sole back", "at": [182, 56], "bone": "Cal"},
+      {"name": "sole back", "at": [182, 62], "bone": "Cal"},
       {"name": "sole outer", "at": [231, 70], "bone": "Cal"},
       {"name": "sole inner", "at": [139, 73], "bone": "Cal"}
     ],
-    "tune": {"soft": 45, "power": 4, "rest": 3, "near": 2, "form": 50, "cover": 1, "watch": 8, "steps": [4, 2, 1], "rounds": 12, "roam": 12, "out": [-2, 8], "rays": 3000}
+    "tune": {"soft": 45, "power": 4, "rest": 3, "near": 2, "form": 50, "cover": 1, "watch": 8, "steps": [4, 2, 1], "rounds": 12, "roam": 12, "out": [-2, 8], "rays": 3000, "sharp": 28}
   },
   "poses": [[-20, 0], [25, 0], [50, 0], [0, 35], [0, -15], [-20, 35], [-20, -15], [50, 35], [50, -15], [25, 17], [-10, 17], [50, 17]]
 }

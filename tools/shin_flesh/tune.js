@@ -51,17 +51,23 @@ function tune(job) {
   const posed = () => scenes.map((_, s) => pts.map(q => rig[s].get(q.bone)(q.c)));
   const parts = (list, at) => {
     const joins = K.seams(list), look = K.probe(list, loose, gap);
-    let fold = 0, bare = 0, off = 0, hit = 0;
+    let fold = 0, bare = 0, off = 0, hit = 0, tip = 0;
     at.forEach((where, s) => {
-      const data = K.pack(list, i => where[i]);
+      const data = K.pack(list, i => where[i]), spread = pts.map(() => 0);
       for (const j of joins) fold += weight[s] * (K.turn(data, j) / spec.soft) ** spec.power;
       for (const ray of watch[s]) bare += (look.judge(look.hits(data, scenes[s], ray), ray).short / mm(1)) ** 2;
+      for (const t of list) for (let k = 0; k < 3; k++) {
+        if (!loose[t[k]]) continue;
+        const o = where[t[k]], a = R.unit(R.sub(where[t[(k + 1) % 3]], o)), b = R.unit(R.sub(where[t[(k + 2) % 3]], o));
+        spread[t[k]] += Math.acos(Math.max(-1, Math.min(1, R.dot(a, b)))) * 180 / Math.PI;
+      }
+      spread.forEach((sum, i) => { if (loose[i]) tip += weight[s] * ((360 - sum) / spec.sharp) ** 2; });
     });
     const planes = list.map(t => plane(...t.map(i => R.sub(pts[i].c, centre))));
     for (const w of want) { const got = cross(planes, w.dir); if (got) { off += ((w.r - got.r) * got.tilt / mm(spec.near)) ** 2; hit++; } }
-    return { fold, bare, off: off / (hit || 1) };
+    return { fold, tip, bare, off: off / (hit || 1) };
   };
-  const cost = list => { const p = parts(list, posed()); return p.fold + spec.cover * p.bare + spec.form * p.off; };
+  const cost = list => { const p = parts(list, posed()); return p.fold + p.tip + spec.cover * p.bare + spec.form * p.off; };
   const select = () => {
     const at = posed(), look = K.probe(faces, loose, gap);
     watch = scenes.map((scene, s) => {

@@ -16,10 +16,12 @@ node tools/shin_flesh/shin.js
 It makes the whole leg of both bodies, the foot included, and writes
 `standard_flesh.json` in the repository root, or the file given as argument.
 It reads no flesh file: the foot comes from `shapes.json` and `plan.json` in
-`tools/foot_flesh`. A run takes about seven minutes, nearly all of it
-pruning. `KEEP=1 node tools/shin_flesh/shin.js trial.json` leaves the pruning
-out and takes 20 seconds; `SHOW=1` also lists every point of the ankle skin.
-With an unchanged plan the same file comes out again.
+`tools/foot_flesh`. A run takes about eight minutes: more than one tuning the
+ankle skin, the rest pruning.
+`KEEP=1 node tools/shin_flesh/shin.js trial.json` leaves the pruning out;
+`SHOW=1` also lists the marks of the ankle skin before and after tuning, its
+sharpest folds in every pose and its faces. With an unchanged plan the same
+file comes out again.
 
 Places are given in mm to the inner side, up and forward from the ankle, the
 middle between the two ankle bumps. Heights are also given as parts of the
@@ -117,39 +119,64 @@ shin: 0 at the ankle and 1 at the top of the tibia.
    with the new ones; it has no links across the plane. The `heel` and
    `ankle` parts of the foot plan are not made (`replaces`).
 
-6. **The ankle skin.** From the middle of the ankle bone (`centre`) `rays`
-   lines go out in all directions. Where a line leaves the form is a place
-   for a point, if it lies at least 20 mm under ring 0 and 2 mm behind the
-   cut (`margin`). The skin is the tight wrap around the directions of its
-   points as seen from that middle, so it cannot fold at rest. It starts
-   with ring 0, the points of the cut and the four places furthest down,
-   back, inward and outward (`seeds`). Then it takes, one at a time, the
-   place where the flat skin is furthest from the form, not closer than
-   `apart` mm to a point it has, until `points` are taken or the skin is
-   within `within` mm of the form everywhere. Both rims stay whole: a place
-   that would break the row of links around ring 0 or around the cut is
-   passed over.
+6. **The ankle skin** (`marks`). Between ring 0 and the cut the skin is held
+   by 20 points with names, the marks. A mark names the `bone` it moves with
+   and the direction in which it starts, seen from the middle of the ankle
+   bone (`centre`). `at` gives that direction in degrees: the turn (0 in
+   front, 90 on the inner side, 180 behind, 270 on the outer side) and the
+   drop below level. `tip` gives a direction to the inner side, up and
+   forward instead, and the mark starts over the point of its bone that lies
+   furthest that way. The mark sits where the line in its direction leaves
+   the form.
 
-7. **Bending.** A point of skin moves with one bone. The bones under
-   `bones` fall into three groups that move as one when the ankle bends and
-   the foot tilts: the tibia and the fibula, the ankle bone, and the heel
-   bone with the midfoot and the metatarsals. A point first belongs to the
-   group of the bone nearest to it. Then the ankle is put in the twelve
-   `poses`, each an ankle angle and a tilt of the foot in degrees, and every
-   point is tried in the other groups whose nearest bone is at most `reach`
-   mm further away. It changes its group if that lowers the sum of two
-   things over all poses: the squares of what each bone point lacks of
-   `clear` mm of skin over it, and the squares of what each fold between
-   two faces of skin exceeds `fold` degrees (first number), a degree
-   counting as much as the second number in mm. All points are gone through
-   until none changes, at most six times.
-   Within its group a point is stored on the nearest bone that has fewer
-   than `most` points.
+   | Bone | Marks |
+   |---|---|
+   | Tibia | shin front, shin outer front, inner ankle, inner ankle front |
+   | Fibula | outer ankle |
+   | Navicular | instep, inner foot |
+   | Cuboid | outer instep |
+   | Fifth metatarsal | outer foot |
+   | Heel bone | heel back outer, heel back inner, heel low, heel under, heel outer back, heel inner back, heel outer, heel inner, sole back, sole outer, sole inner |
+
+   The points of ring 0 stay on the tibia and the fibula, and a point of the
+   cut moves with the nearest of the `bones`. The skin is the tight wrap
+   around the directions of all these points as seen from the middle of the
+   ankle bone, so it cannot fold at rest. The wrap's faces across ring 0 and
+   across the cut are left out.
+
+7. **Tuning** (`tune`). A point of skin moves with one bone, so the skin
+   folds when the ankle bends. The marks are moved and links are turned
+   until one sum is as small as it gets. It is taken over the rest pose and
+   the twelve `poses`, each an ankle angle and a tilt of the foot in
+   degrees, the rest pose counting `rest` times:
+
+   - Folds: for every link between two faces, the angle between them,
+     divided by `soft` degrees, to the power `power`.
+   - Tips: for every mark, what the corners of the faces around it lack of
+     a full turn, divided by `sharp` degrees, squared. A mark that stands
+     out of the skin as a spike lacks much.
+   - Bare bone, times `cover`: for every bone point less than `watch` mm
+     under the skin, the square of what it lacks of `clear` mm of skin, in
+     mm.
+   - The form, times `form`: along `rays` lines from the middle of the
+     ankle bone, the mean square of the distance between the flat skin and
+     the form, counted in `near` mm.
+
+   One mark at a time tries a step in its turn, in its drop and 1 mm out of
+   the form or into it, and keeps the step if the sum falls. The steps are
+   of `steps` degrees, one size after the other, each for at most `rounds`
+   rounds through all marks. A mark stays within `roam` degrees of where it
+   started, between the two numbers of `out` in mm off the form, `margin` mm
+   under ring 0 and behind the cut, and the faces around it must keep facing
+   outward. After every round each link between two faces is tried the other
+   way across those two faces and stays so if the sum falls; the links along
+   ring 0 and along the cut are not turned.
 
    Last, points are moved outward from the middle of the ankle bone until
    every bone point under ring 0 and behind the cut has `clear` mm of skin
    over it in every pose. The run stops with an error if a point would have
-   to move more than `lift` mm.
+   to move more than `lift` mm, or if three points of the ankle skin are
+   linked without being a face: the page would draw them as one.
 
 8. **Links.** The ankle skin is linked along the sides of its faces,
    neighbouring rings along the edges of the wrap around both, and the top
@@ -164,14 +191,15 @@ shin: 0 at the ankle and 1 at the top of the tibia.
 | Points of the toes and the front of the foot | 123 | 122 |
 | Points of the five rings | 32 | 32 |
 | Points on the cut | 10 | 11 |
-| Other points of the ankle skin | 68 | 68 |
-| Faces of the ankle skin | 152 | 153 |
-| Flat skin inside / outside the form at most, mm | 3.4 / 3.5 | 2.6 / 2.9 |
-| Points that changed their group | 8 | 8 |
-| Sharpest fold in a pose before the last step, degrees | 128 | 96 |
-| Points moved outward, the furthest in mm | 20, 5.2 | 15, 2.7 |
-| All points and links | 233, 783 | 233, 753 |
-| Points and links after pruning | 227, 736 | 232, 732 |
+| Marks | 20 | 20 |
+| Faces of the ankle skin | 56 | 57 |
+| Rounds of tuning, links turned | 19, 29 | 19, 21 |
+| Sharpest fold at rest, degrees | 54 | 55 |
+| Sharpest fold in a pose, degrees | 62 | 62 |
+| Flat skin off the form, root mean square in mm | 4.2 | 3.1 |
+| Points moved outward, the furthest in mm | 11, 1.5 | 7, 1.0 |
+| All points and links | 185, 639 | 185, 609 |
+| Points and links after pruning | 179, 592 | 184, 588 |
 
 The pruning takes points from the toes only, 6 on the male foot and one on
 the female one. Points on each bone in the file:
@@ -179,24 +207,23 @@ the female one. Points on each bone in the file:
 | Bones | Male | Female |
 |---|---|---|
 | Toe bones | 106 | 111 |
-| Metatarsals | 16 | 13 |
+| Metatarsals | 12 | 11 |
 | Sesamoids | 2 | 3 |
-| Cuneiforms | 10 | 8 |
-| Navicular | 5 | 12 |
-| Cuboid | 19 | 17 |
-| Heel bone | 20 | 20 |
-| Ankle bone | 11 | 13 |
-| Tibia | 20 | 17 |
-| Fibula | 18 | 18 |
+| Cuneiforms | 8 | 8 |
+| Navicular | 2 | 2 |
+| Cuboid | 1 | 1 |
+| Heel bone | 11 | 11 |
+| Ankle bone | 0 | 0 |
+| Tibia | 20 | 20 |
+| Fibula | 17 | 17 |
 
-The heel bone is full, so the rest of the heel's points sit on the cuboid,
-which moves with the heel bone in every joint.
+The tibia is full: 16 points of the rings and 4 marks.
 
 Width across and depth front to back in mm, the skin against the statues:
 
 | Height | Male skin | Male statues | Female skin | Female statues |
 |---|---|---|---|---|
-| 0.10 | 62 x 80 | 59 x 76 | 64 x 75 | 64 x 73 |
+| 0.10 | 64 x 82 | 59 x 76 | 64 x 73 | 64 x 73 |
 | 0.20 | 65 x 78 | 69 x 80 | 66 x 70 | 70 x 67 |
 | 0.30 | 79 x 82 | 81 x 87 | 73 x 75 | 76 x 70 |
 | 0.45 | 95 x 100 | 99 x 106 | 91 x 90 | 93 x 85 |
@@ -227,27 +254,28 @@ it.
 
 Weak places of the skin:
 
-- The skin is flat between its points. Around the ankle and the heel the
-  faces are 10 to 30 mm wide: the outline has corners, most of all at the
-  outer ankle bump and under the heel, and face edges show in slanting
-  light. Between two rings the faces are up to 60 mm wide and the shin runs
-  straight from ring to ring.
-- The ankle bumps are only as marked as the bones under 2.5 mm of padding,
-  smoothed.
-- On the male ankle 10 points stand 2 to 5.2 mm outside the form, in front
-  of the ankle, around the outer ankle bump and at the outer edge of the
-  sole, because bones would show in a pose otherwise. On the female ankle
-  one point stands out by 2.7 mm and the others by less than 2.
-- A point of skin moves with one bone. With the foot pointed down the heel
-  rises behind the leg and the skin folds sharply behind the ankle; with the
-  foot raised one crease runs across the front of the ankle.
+- The skin is flat between its points, and 20 marks are few: around the
+  ankle and the heel the faces are 20 to 60 mm wide. The outline has
+  corners, most of all at the heel, which from the side is three or four
+  straight pieces, at the outer ankle bump and across the front of the
+  ankle, and face edges show in slanting light. Between two rings the faces
+  are up to 60 mm wide and the shin runs straight from ring to ring.
+- Each ankle bump is one mark over the bone under 2.5 mm of padding.
+- With the foot pointed down the heel rises behind the leg. The skin runs
+  in one straight line from the calf to the heel and the heel stands out
+  behind it as a corner; nothing folds in between, but the hollow beside
+  the heel cord is not there. With the foot raised one crease runs across
+  the front of the ankle. No fold is sharper than 62 degrees in the twelve
+  poses.
 - Below the ankle the form is not the statues' foot but the bones with
   padding: the statues' feet do not fit these skeletons.
 
-To change the leg, change `plan.json` and run again. More `points` make the
-ankle rounder, as long as the bones have room: the heel bone and the tibia
-are full at `most`. Another ring follows the outline more closely along the
-shin, but its points on the tibia and the fibula are then missing at the
+To change the leg, change `plan.json` and run again. A mark can be moved,
+taken out or added under `marks`. More marks make the ankle rounder but give
+it more places to fold when it bends, and the tibia has no room for another
+one. A smaller `soft` or `sharp` trades closeness to the form for softer
+folds and blunter marks. Another ring follows the outline more closely along
+the shin, but its points on the tibia and the fibula are then missing at the
 ankle. Larger `pads` make the ankle fuller, a larger `round` a rounder heel.
 
 ## The outline
