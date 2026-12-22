@@ -83,7 +83,7 @@ const SkeletonFitBones = (() => {
     }
   }
   function validateScene(scene, namesBySex, jointNames) {
-    if (!scene || scene.version !== 4 || !Array.isArray(scene.bodies) || scene.bodies.length > 4 || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
+    if (!scene || scene.version !== 4 || !Array.isArray(scene.bodies) || !Number.isInteger(scene.selectedIndex)) throw new Error('Unsupported or invalid scene file.');
     if (scene.selectedIndex < -1 || scene.selectedIndex >= scene.bodies.length || (scene.bodies.length && scene.selectedIndex === -1)) throw new Error('Invalid selected body.');
     const templates = {};
     if (scene.templates !== undefined) {
@@ -106,9 +106,10 @@ const SkeletonFitBones = (() => {
       }
     }
     return { version: scene.version, selectedIndex: scene.selectedIndex, templates: scene.templates !== undefined ? templates : null, bodies: scene.bodies.map(item => {
-      if (!item || !namesBySex[item.sex] || typeof item.height !== 'number' || item.height < .5 || item.height > 2.5) throw new Error('Invalid body profile or height.');
+      if (!item || !namesBySex[item.sex] || !Number.isFinite(item.height) || item.height <= 0) throw new Error('Invalid body profile or height.');
       const world = item.world;
-      if (!world || ['x', 'z', 'yaw', 'tilt'].some((key, i) => typeof world[key] !== 'number' || !Number.isFinite(world[key]) || Math.abs(world[key]) > [10, 10, 180, 90][i])) throw new Error('Invalid world transform.');
+      if (!world || ['x', 'z', 'yaw', 'tilt'].some(key => !Number.isFinite(world[key])) || ['y', 'roll'].some(key => world[key] !== undefined && !Number.isFinite(world[key]))) throw new Error('Invalid world transform.');
+      const grounded = world.grounded !== false || world.y === undefined;
       if (typeof item.symmetry !== 'boolean' || !item.joints || typeof item.joints !== 'object' || !item.bones || typeof item.bones !== 'object' || Array.isArray(item.bones)) throw new Error('Invalid pose data.');
       const joints = {};
       for (const key of jointNames) {
@@ -125,7 +126,7 @@ const SkeletonFitBones = (() => {
         }
       }
       if (item.symmetry) enforceSymmetry(offsets, names);
-      return { sex: item.sex, height: item.height, world: { x: world.x, z: world.z, yaw: world.yaw, tilt: world.tilt }, symmetry: item.symmetry, joints, bones: offsets };
+      return { sex: item.sex, height: item.height, world: { x: world.x, y: world.y || 0, z: world.z, yaw: world.yaw, tilt: world.tilt, roll: world.roll || 0, grounded }, symmetry: item.symmetry, joints, bones: offsets };
     }) };
   }
   return { zero, counterpart, mirrored, transformPoint, composeRotation, setTransform, enforceSymmetry, validateScene };

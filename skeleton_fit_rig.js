@@ -11,10 +11,14 @@ const SkeletonFitRig = (() => {
   const rotatePoint = (point, pivot, degrees) => SkeletonFitCamera.rotatePoint(point, pivot, degrees);
 
   const transformJointChain = (point, body, chain) => P.apply(P.chainAffine(body, chain), point);
-  function worldToBodyLocal(body, world) {
-    const a = rotatePoint([world[0] - body.worldX, world[1] - body.worldY, world[2] - body.worldZ], [0, 0, 0], [0, -body.yaw, 0]);
-    return rotatePoint(a, [0, 0, 0], [-body.tilt, 0, 0]);
+  const ORIGIN = [0, 0, 0];
+  const eulerDegrees = item => [item.rotX ?? item.tilt, item.rotY ?? item.yaw, item.rotZ ?? item.roll].map(n => (Number.isFinite(n) ? n : 0));
+  const scales = item => [item.scaleX, item.scaleY, item.scaleZ].map(n => (Number.isFinite(n) && n ? n : 1));
+  function unturn(item, vector) {
+    const [rx, ry, rz] = eulerDegrees(item);
+    return rotatePoint(rotatePoint(rotatePoint(vector, ORIGIN, [0, 0, -rz]), ORIGIN, [0, -ry, 0]), ORIGIN, [-rx, 0, 0]);
   }
+  const worldToBodyLocal = (body, world) => unturn(body, [world[0] - body.worldX, world[1] - body.worldY, world[2] - body.worldZ]);
   function bounds(vertices) {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (const p of vertices) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
@@ -25,22 +29,21 @@ const SkeletonFitRig = (() => {
     for (const x of [box.min[0], box.max[0]]) for (const y of [box.min[1], box.max[1]]) for (const z of [box.min[2], box.max[2]]) points.push([x, y, z]);
     return points;
   }
-  function eulerDegrees(body) {
-    const rx = Number.isFinite(body.rotX) ? body.rotX : (Number.isFinite(body.tilt) ? body.tilt : 0);
-    const ry = Number.isFinite(body.rotY) ? body.rotY : (Number.isFinite(body.yaw) ? body.yaw : 0);
-    return [rx, ry, 0];
-  }
   function updateGroundHeight(body) {
-    if (!body.meshBounds) return;
-    const posed = body.posedFloor && body.posedFloor.tilt === body.tilt ? body.posedFloor.y : null;
-    let floor = posed !== null ? posed : Math.min(...localBoxCorners(body.meshBounds).map(p => rotatePoint(p, [0, 0, 0], eulerDegrees(body))[1]));
-    const flesh = body.fleshPoints, lean = (body.tilt || 0) * Math.PI / 180, up = Math.cos(lean), back = Math.sin(lean);
-    if (flesh) for (let i = 0; i < flesh.length; i += 3) floor = Math.min(floor, flesh[i + 1] * up - flesh[i + 2] * back);
+    if (!body.meshBounds || body.grounded === false) return;
+    const up = unturn(body, [0, 1, 0]), turn = eulerDegrees(body).join(), flesh = body.fleshPoints;
+    let floor = Infinity;
+    if (body.posedFloor && body.posedFloor.turn === turn) floor = body.posedFloor.y;
+    else if (body.pickMeshes && body.pickMeshes.length) {
+      for (const mesh of body.pickMeshes) for (const p of mesh.vertices) floor = Math.min(floor, p[0] * up[0] + p[1] * up[1] + p[2] * up[2]);
+    } else floor = Math.min(...localBoxCorners(body.meshBounds).map(p => p[0] * up[0] + p[1] * up[1] + p[2] * up[2]));
+    if (flesh) for (let i = 0; i < flesh.length; i += 3) floor = Math.min(floor, flesh[i] * up[0] + flesh[i + 1] * up[1] + flesh[i + 2] * up[2]);
     body.worldY = -floor;
   }
   function worldBounds(body) {
+    const size = scales(body);
     const points = localBoxCorners(body.meshBounds).map(p => {
-      const q = rotatePoint(p, [0, 0, 0], eulerDegrees(body));
+      const q = rotatePoint(p.map((n, i) => n * size[i]), ORIGIN, eulerDegrees(body));
       return [q[0] + body.worldX, q[1] + body.worldY, q[2] + body.worldZ];
     });
     const min = [0, 1, 2].map(i => Math.min(...points.map(p => p[i])));
@@ -56,8 +59,7 @@ const SkeletonFitRig = (() => {
   function createJointState() {
     return Object.fromEntries(JOINT_NAMES.map(name => [name, [0, 0, 0]]));
   }
-  function closestSurfaceMidpoint(verticesA, verticesB) {
-    const cellSize = 0.035;
+  function closestSurfaceMidpoint(verticesA, verticesB, cellSize = 0.035) {
     const key = (x, y, z) => `${x},${y},${z}`;
     const buckets = new Map();
     for (const p of verticesB) {
@@ -93,7 +95,7 @@ const SkeletonFitRig = (() => {
       const side = T.sideOf(id), spec = T.PARTS[T.partOf(id)];
       if (balls[id]) { pivots[id] = balls[id].point.slice(); continue; }
       const [a, b] = spec.between.map(what => vertices(what, side));
-      if (a.length && b.length) { const p = closestSurfaceMidpoint(a, b); pivots[id] = spec.midline ? [0, p[1], p[2]] : p; }
+      if (a.length && b.length) { const p = closestSurfaceMidpoint(a, b, 0.035 * Math.max(1, body.height / 2.5 || 1)); pivots[id] = spec.midline ? [0, p[1], p[2]] : p; }
       else if (spec.up && (spec.digit || spec.midline)) pivots[id] = pivots[T.STANDARD_PATH[id].slice(-2)[0]].slice();
       else throw new Error(side ? `Missing source bones needed to rig side ${side}.` : 'Missing source bones needed to rig the spine.');
     }
@@ -116,7 +118,7 @@ const SkeletonFitRig = (() => {
     const positions = new Float32Array(vertexCount * 3);
     const normals = new Float32Array(vertexCount * 3);
     const colors = new Float32Array(vertexCount * 3);
-    const memo = new Map(), tint = body.jointTint, lean = (body.tilt || 0) * Math.PI / 180, up = Math.cos(lean), back = Math.sin(lean);
+    const memo = new Map(), tint = body.jointTint, [ux, uy, uz] = unturn(body, [0, 1, 0]);
     let cursor = 0, floor = Infinity;
     body.pickMeshes = [];
     for (const obj of body.meshes) {
@@ -130,7 +132,7 @@ const SkeletonFitRig = (() => {
         const p = offset ? SkeletonFitBones.transformPoint(source[i], center, offset) : source[i];
         const x = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + t[0], y = m[3] * p[0] + m[4] * p[1] + m[5] * p[2] + t[1], z = m[6] * p[0] + m[7] * p[1] + m[8] * p[2] + t[2];
         vertices[i] = [x, y, z];
-        if (y * up - z * back < floor) floor = y * up - z * back;
+        if (x * ux + y * uy + z * uz < floor) floor = x * ux + y * uy + z * uz;
         if (x < min[0]) min[0] = x; if (x > max[0]) max[0] = x;
         if (y < min[1]) min[1] = y; if (y > max[1]) max[1] = y;
         if (z < min[2]) min[2] = z; if (z > max[2]) max[2] = z;
@@ -152,7 +154,7 @@ const SkeletonFitRig = (() => {
         }
       }
     }
-    body.posedFloor = { tilt: body.tilt, y: floor };
+    body.posedFloor = { turn: eulerDegrees(body).join(), y: floor };
     return { positions, normals, colors, vertexCount };
   }
   function jointMarkerPoints(body, activeJoint) {
@@ -195,7 +197,7 @@ const SkeletonFitRig = (() => {
     updateGroundHeight(body);
   }
   function transformLocalToWorld(body, p) {
-    const q = rotatePoint(p, [0, 0, 0], [body.tilt, body.yaw, 0]);
+    const q = rotatePoint(p, ORIGIN, eulerDegrees(body));
     return [q[0] + body.worldX, q[1] + body.worldY, q[2] + body.worldZ];
   }
   function boneCenter(body, predicate) {
@@ -293,7 +295,7 @@ const SkeletonFitRig = (() => {
         hip_scale: body.fit.hipScale, shoulder_scale: body.fit.shoulderScale, arm_scale: body.fit.armScale
       },
       joint_pivots_m: jointPoints, joint_angles_degrees: body.joints, bone_transforms: body.boneTransforms, bilateral_symmetry: body.symmetry,
-      world_transform: { x_m: body.worldX, y_m: body.worldY, z_m: body.worldZ, yaw_degrees: body.yaw, tilt_degrees: body.tilt }
+      world_transform: { x_m: body.worldX, y_m: body.worldY, z_m: body.worldZ, yaw_degrees: body.yaw, tilt_degrees: body.tilt, roll_degrees: body.roll || 0, rotation_order: 'tilt about X, then yaw about Y, then roll about Z' }
     };
     if (sourceEntry?.templateOffsets) {
       out.skeleton_template = {
@@ -308,9 +310,9 @@ const SkeletonFitRig = (() => {
   }
 
   function localRay(body, ray) {
-    const [rx, ry, rz] = eulerDegrees(body);
-    const undo = point => rotatePoint(rotatePoint(point, [0, 0, 0], [0, -ry, 0]), [0, 0, 0], [-rx, 0, 0]);
-    return { eye: undo(ray.eye.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i])), dir: undo(ray.dir) };
+    const size = scales(body), shift = body.key && body.center ? body.center : ORIGIN;
+    const eye = unturn(body, ray.eye.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i])), dir = unturn(body, ray.dir);
+    return { eye: eye.map((n, i) => n / size[i] + shift[i]), dir: dir.map((n, i) => n / size[i]) };
   }
   function rayBox(ray, box, maximum) {
     let near = 0, far = maximum;

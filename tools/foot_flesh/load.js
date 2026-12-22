@@ -24,7 +24,7 @@ function makeBody(ctx, source, sex, height) {
     id: 1, sex, height, meta: source.meta, sourceMesh: source.mesh,
     fit, meshes: G.transformToFit(source.mesh, G.makeBaseFit(source.meta), fit), joints: R.createJointState(), boneTransforms: {}, symmetry: source.templateSymmetry ?? true,
     selectedBone: 'Head', selectedBones: new Set(['Head']), pickMeshes: [],
-    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
+    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, roll: 0, grounded: true,
     buffers: null, markerBuffers: null, drawCount: 0, markerCount: 0,
     partBounds: null, pivots: null, meshBounds: null
   };

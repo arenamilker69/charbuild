@@ -4,6 +4,11 @@ const SkeletonFitStatues = (() => {
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   let statues = [], selectedId = null, index = [], loaded = false, nextId = 1;
   let deps = {};
+  const FIELDS = [
+    ['statueWorldX', 'worldX', 3], ['statueWorldY', 'worldY', 3], ['statueWorldZ', 'worldZ', 3],
+    ['statueRotX', 'rotX', 2], ['statueRotY', 'rotY', 2], ['statueRotZ', 'rotZ', 2],
+    ['statueScaleX', 'scaleX', 4], ['statueScaleY', 'scaleY', 4], ['statueScaleZ', 'scaleZ', 4]
+  ];
 
   function boundsOf(vertices) {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -137,27 +142,19 @@ const SkeletonFitStatues = (() => {
   }
   function syncControls() {
     const $ = deps.$, statue = selected(), disabled = !statue, uniform = statue && statue.uniformScale;
-    for (const id of ['statueWorldX', 'statueWorldY', 'statueWorldZ', 'statueRotX', 'statueRotY', 'statueRotZ', 'statueScaleX', 'statueScaleY', 'statueScaleZ', 'removeStatue']) $(id).disabled = disabled;
+    for (const id of ['removeStatue', ...FIELDS.map(field => field[0])]) $(id).disabled = disabled;
     $('statueUniformScale').disabled = disabled;
     $('statueUniformScale').checked = Boolean(uniform);
     if (!statue) return;
-    $('statueWorldX').value = statue.worldX.toFixed(2);
-    $('statueWorldY').value = statue.worldY.toFixed(2);
-    $('statueWorldZ').value = statue.worldZ.toFixed(2);
-    $('statueRotX').value = statue.rotX.toFixed(0);
-    $('statueRotY').value = statue.rotY.toFixed(0);
-    $('statueRotZ').value = statue.rotZ.toFixed(0);
-    $('statueScaleX').value = statue.scaleX.toFixed(2);
-    $('statueScaleY').value = (uniform ? statue.scaleX : statue.scaleY).toFixed(2);
-    $('statueScaleZ').value = (uniform ? statue.scaleX : statue.scaleZ).toFixed(2);
+    for (const [id, prop, digits] of FIELDS) $(id).value = String(Number((uniform && prop.startsWith('scale') ? statue.scaleX : statue[prop]).toFixed(digits)));
     $('statueScaleY').disabled = disabled || uniform;
     $('statueScaleZ').disabled = disabled || uniform;
     $('statueOpacity').value = statue.opacity.toFixed(2);
   }
-  function setField(field, prop, lo, hi) {
-    const statue = selected();
+  function setField(field, prop, sized) {
+    const statue = selected(), value = Number(deps.$(field).value);
     if (!statue) return;
-    statue[prop] = clamp(Number(deps.$(field).value) || 0, lo, hi);
+    if (deps.$(field).value.trim() !== '' && Number.isFinite(value) && (!sized || value > 0)) statue[prop] = value;
     if (statue.uniformScale && field === 'statueScaleX') statue.scaleY = statue.scaleZ = statue.scaleX;
     deps.upload(statue);
     syncControls();
@@ -269,7 +266,7 @@ const SkeletonFitStatues = (() => {
     const dx = to[0] - from[0], dy = to[1] - from[1];
     const metress = ((dx * sx + dy * sy) / len2) * arm;
     const prop = axisKey === 'x' ? 'worldX' : axisKey === 'y' ? 'worldY' : 'worldZ';
-    statue[prop] = clamp(statue[prop] + metress, -10, 10);
+    statue[prop] += metress;
     deps.upload(statue);
     syncControls();
     deps.draw();
@@ -403,11 +400,7 @@ const SkeletonFitStatues = (() => {
     $('spawnStatue').addEventListener('click', async () => {
       try { await loadIndex(); await add($('statuePick').value); } catch (error) { deps.message(error.message, true); }
     });
-    for (const [id, prop, lo, hi] of [
-      ['statueWorldX', 'worldX', -10, 10], ['statueWorldY', 'worldY', -10, 10], ['statueWorldZ', 'worldZ', -10, 10],
-      ['statueRotX', 'rotX', -180, 180], ['statueRotY', 'rotY', -180, 180], ['statueRotZ', 'rotZ', -180, 180],
-      ['statueScaleX', 'scaleX', 0.01, 20], ['statueScaleY', 'scaleY', 0.01, 20], ['statueScaleZ', 'scaleZ', 0.01, 20]
-    ]) $(id).addEventListener('change', () => setField(id, prop, lo, hi));
+    for (const [id, prop] of FIELDS) $(id).addEventListener('change', () => setField(id, prop, prop.startsWith('scale')));
     $('statueUniformScale').addEventListener('change', () => {
       const statue = selected();
       if (!statue) return;

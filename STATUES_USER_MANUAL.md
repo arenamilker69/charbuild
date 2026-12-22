@@ -110,6 +110,10 @@ Use the controls under **Statues in scene**:
 - Rotate X / Y / Z — spin it on each axis (degrees)
 - Scale X / Y / Z — stretch or squash it on each axis (×)
 
+Place and turn take any number; a scale takes any number above 0. A skeleton
+has the same World X / Y / Z and Rotate X / Y / Z fields under **Compare
+bodies**.
+
 Use **Fit all bodies** to reframe the camera so both skeleton and statue are in view.
 
 Use **Skeleton vs statue** → pick a skeleton and your statue → **Measure nearest surface gap** to see how close they are (metres). That's your skeleton-to-statue comparison.

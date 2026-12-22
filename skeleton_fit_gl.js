@@ -21,7 +21,7 @@ const SkeletonFitGL = (() => {
       gl.bufferData(gl.ARRAY_BUFFER, data.colors, gl.DYNAMIC_DRAW);
     }
     function clearOverlay() { overlay = null; }
-    const bodyModel = body => multiply(translate(body.worldX, body.worldY, body.worldZ), multiply(rotateY(body.yaw * Math.PI / 180), rotateX(body.tilt * Math.PI / 180)));
+    const bodyModel = body => multiply(translate(body.worldX, body.worldY, body.worldZ), multiply(rotateZ((body.roll || 0) * Math.PI / 180), multiply(rotateY(body.yaw * Math.PI / 180), rotateX(body.tilt * Math.PI / 180))));
     function drawJointLayer(body, projection, view, showJoints, ratio) {
       const markers = showJoints && body.markerCount, shapes = overlay && overlay.bodyId === body.id;
       if (!markers && !shapes) return;
@@ -277,7 +277,7 @@ const SkeletonFitGL = (() => {
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       gl.viewport(0, 0, width, height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const projection = projectionMatrix(width / height);
+      const projection = projectionMatrix(width / height, camera);
       const view = viewMatrix(camera);
       gl.useProgram(program);
       gl.uniformMatrix4fv(uniform.model, false, new Float32Array(identity()));

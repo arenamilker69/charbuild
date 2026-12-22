@@ -7,13 +7,18 @@ Open `skeleton_fit.html` through a local web server. The page reads the real
 JSON metadata from this folder. Run `python3 serve_skeleton_studio.py 8000` (or
 `python3 -m http.server 8000` for read-only hosting), then visit
 `http://localhost:8000/skeleton_fit.html`. The preview renders the
-original bone meshes—not a block model. Choose sex and height (0.50–2.50 m),
-and drag to rotate. Each body region follows its own formula fit, not one
-whole-body scale. The pelvis ring stays intact, so fitted torso and leg sizes
-can differ slightly from their targets.
+original bone meshes—not a block model. Choose sex and height, and drag to
+rotate. Each body region follows its own formula fit, not one whole-body
+scale. The formulas hold from 0.50 to 2.50 m; a shorter or taller body is the
+0.50 m or the 2.50 m body scaled evenly. The pelvis ring stays intact, so
+fitted torso and leg sizes can differ slightly from their targets.
 
-Spawn up to four bodies to compare them side by side. Adjust each selected
-body's height, sex, world position, and orientation independently. Posing,
+Spawn any number of bodies to compare them side by side. Each selected body
+has its own height, sex, place (**World X / Y / Z**) and turn (**Rotate X / Y /
+Z**), and every field takes any number. A body turns about the point on the
+floor between its feet, first about X, then Y, then Z. While **Stand on the
+floor** is ticked the page sets World Y so that the lowest point of the body
+touches the floor; type a World Y and the body stays at that height. Posing,
 joint types, joint limits and your own extra joints live in the **Joints (J)**
 popup, described in the next section. Right-drag or left-drag to orbit,
 Shift-drag to pan, and use the wheel or the visible zoom
@@ -134,8 +139,8 @@ JSON**: to make your own flesh the standard, save it and put the file there
 under that name. `tools/foot_flesh` and `tools/shin_flesh` hold the recipes
 and the scripts.
 
-A body stands on its flesh: the floor is under the lowest flesh point, or under
-the lowest bone where there is no flesh. While the Joints popup is open the
+With **Stand on the floor** ticked a body stands on its flesh: the floor is under
+the lowest flesh point, or the lowest bone without flesh. While the Joints popup is open the
 skin is see-through, so bones and joint points stay visible. Skin is shaded smoothly; an edge where
 two faces meet at more than 60° stays sharp.
 

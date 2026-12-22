@@ -9,7 +9,6 @@ const {
   reachHtml, parseScenePayload, createTemplateUI, createStorageUI
 } = SkeletonFitScene;
 
-const MAX_BODIES = 4;
 const canvas = $('view');
 const renderer = SkeletonFitGL.createRenderer(canvas);
 const camera = SkeletonFitCamera.createCamera();
@@ -26,6 +25,9 @@ const fleshSession = SkeletonFitFleshSession.create({
 const fleshUI = fleshSession.ui;
 const joints = SkeletonFitJoints;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const shown = (n, digits) => String(Number(n.toFixed(digits)));
+const sized = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
+const WORLD_FIELDS = [['worldX', 'worldX', 3], ['worldY', 'worldY', 3], ['worldZ', 'worldZ', 3], ['worldTilt', 'tilt', 2], ['worldYaw', 'yaw', 2], ['worldRoll', 'roll', 2]];
 
 function commitBody(body) {
   if (!body) return;
@@ -34,6 +36,7 @@ function commitBody(body) {
   body.jointTint = known ? new Set(SkeletonFitPose.movedBones(body, known)) : null;
   renderer.uploadBody(body, known);
   fleshSession.syncBody(body);
+  if (body.id === selectedId && document.activeElement !== $('worldY')) $('worldY').value = shown(body.worldY, 3);
 }
 function worldHit(x, y) {
   const ray = SkeletonFitCamera.screenRay(camera, x, y, canvas.getBoundingClientRect()), hit = hitRay(bodies, ray);
@@ -62,12 +65,11 @@ const jointsUI = SkeletonFitJointsUI.create({
 const disposeBody = body => renderer.disposeBody(body);
 
 async function addBody(sex, height, arranged = true) {
-  if (bodies.length >= MAX_BODIES) return;
   $('headerStatus').textContent = `Loading ${sex} source mesh…`;
   $('fitStatus').textContent = 'Loading and fitting the source bone geometry…';
   try {
     await loadSource(sex);
-    const body = createFitBody(sex, clamp(Number(height) || 1.72, 0.5, 2.5));
+    const body = createFitBody(sex, sized(Number(height), 1.72));
     bodies.push(body); selectedId = body.id;
     if (arranged) arrangeBodies();
     else { renderBodyList(); syncSelectedControls(); draw(); }
@@ -89,7 +91,7 @@ function updateCameraUI() {
   $('zoomIn').title = freecam ? 'Step forward (W)' : 'Zoom in';
   $('zoomIn').setAttribute('aria-label', freecam ? 'Move camera forward' : 'Zoom in');
   $('zoomRange').value = clamp(camera.distance, MIN_DISTANCE, MAX_DISTANCE);
-  $('zoomValue').textContent = `${camera.distance.toFixed(2)} m`;
+  $('zoomValue').textContent = `${shown(camera.distance, camera.distance < 0.1 ? 4 : 2)} m`;
 }
 function freecamFocusDistance(cam, forward) {
   const hit = hitRay(bodies, { eye: cam.position.slice(), dir: forward });
@@ -123,16 +125,17 @@ function fitAllBodies() {
 function resetCamera() { SkeletonFitCamera.reset(camera); updateCameraUI(); draw(); }
 function zoomBy(factor) {
   if (camera.freecam) { SkeletonFitCamera.stepForward(camera, factor < 1 ? 1 : -1, keyController.keys.shift); draw(); return; }
-  camera.distance = clamp(camera.distance * factor, MIN_DISTANCE, MAX_DISTANCE);
+  camera.distance = Math.max(SkeletonFitCamera.CLOSEST, camera.distance * factor);
   updateCameraUI(); draw();
 }
 function arrangeBodies() {
-  bodies.forEach((body, index) => { body.worldX = (index - (bodies.length - 1) * 0.5) * 2.25; });
+  const gap = Math.max(2.25, ...bodies.map(body => body.height * 1.3));
+  bodies.forEach((body, index) => { body.worldX = (index - (bodies.length - 1) * 0.5) * gap; });
   camera.target[0] = bodies.length ? bodies.reduce((sum, b) => sum + b.worldX, 0) / bodies.length : 0;
   renderBodyList(); syncSelectedControls(); draw();
 }
 function renderBodyList() {
-  $('bodyCount').textContent = `${bodies.length} / ${MAX_BODIES}`;
+  $('bodyCount').textContent = String(bodies.length);
   $('bodyList').innerHTML = '';
   for (const body of bodies) {
     const card = document.createElement('div');
@@ -149,7 +152,6 @@ function renderBodyList() {
   $('removeBody').disabled = !bodies.length;
   $('downloadObj').disabled = !bodies.length;
   $('downloadJson').disabled = !bodies.length;
-  $('spawnBody').disabled = bodies.length >= MAX_BODIES;
   $('reachTargetBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
   $('cmpBody').innerHTML = bodies.map((body, i) => `<option value="${body.id}">${body.sex} ${body.height.toFixed(2)} m · Body ${i + 1}</option>`).join('');
   if (bodies.length && !bodies.some(body => String(body.id) === $('reachTargetBody').value)) $('reachTargetBody').value = String(bodies[0].id);
@@ -173,7 +175,7 @@ async function changeBodySex(body, sex) {
     const replacement = createFitBody(sex, body.height);
     disposeBody(body);
     const old = {
-      id: body.id, worldX: body.worldX, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt,
+      id: body.id, worldX: body.worldX, worldY: body.worldY, worldZ: body.worldZ, yaw: body.yaw, tilt: body.tilt, roll: body.roll, grounded: body.grounded,
       joints: body.joints, boneTransforms: body.boneTransforms, symmetry: body.symmetry,
       selectedBone: body.selectedBone, selectedBones: body.selectedBones,
       jointMeta: body.jointMeta, customJoints: body.customJoints, jointSlide: body.jointSlide, boneHome: body.boneHome,
@@ -191,7 +193,7 @@ async function changeBodySex(body, sex) {
 }
 function syncSelectedControls() {
   const body = selectedBody(), disabled = !body;
-  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'worldX', 'worldZ', 'worldYaw', 'worldTilt', 'boneSelect', 'boneSymmetry', 'resetBone']) $(id).disabled = disabled;
+  for (const id of ['bodyHeight', 'bodyHeightRange', 'bodySex', 'bodyGrounded', 'boneSelect', 'boneSymmetry', 'resetBone', ...WORLD_FIELDS.map(field => field[0])]) $(id).disabled = disabled;
   templateUI.syncTemplateControls();
   if (!body) {
     $('activeBodyLabel').textContent = 'No body selected';
@@ -204,10 +206,9 @@ function syncSelectedControls() {
     return;
   }
   $('activeBodyLabel').textContent = `${body.sex} · ${body.height.toFixed(2)} m`;
-  $('bodyHeight').value = body.height.toFixed(2); $('bodyHeightRange').value = body.height;
+  $('bodyHeight').value = shown(body.height, 4); $('bodyHeightRange').value = body.height;
   $('bodySex').value = body.sex;
-  $('worldX').value = body.worldX.toFixed(2); $('worldZ').value = body.worldZ.toFixed(2);
-  $('worldYaw').value = body.yaw.toFixed(0); $('worldTilt').value = body.tilt.toFixed(0);
+  syncWorldFields(body);
   bodyControls.syncBones(body); jointsUI.sync();
   for (const other of bodies) if (other === body || other.jointTint) commitBody(other);
   updateSceneLabel();
@@ -261,11 +262,25 @@ const storageUI = createStorageUI({
   $, getBodies: () => bodies, getSelectedId: () => selectedId, sourceCache, loadSceneFn: loadScene,
   getFlesh: () => fleshSession.stores
 });
-function setWorld(field, prop, lo, hi) {
-  const body = selectedBody(); if (!body) return;
-  body[prop] = clamp(Number($(field).value) || 0, lo, hi);
+function setWorld(field, prop) {
+  const body = selectedBody(), value = Number($(field).value);
+  if (!body) return;
+  if ($(field).value.trim() !== '' && Number.isFinite(value)) {
+    body[prop] = value;
+    if (prop === 'worldY') body.grounded = false;
+  }
   updateGroundHeight(body);
-  renderBodyList(); updateSceneLabel(); draw();
+  syncWorldFields(body); renderBodyList(); updateSceneLabel(); draw();
+}
+function setGrounded(on) {
+  const body = selectedBody(); if (!body) return;
+  body.grounded = on;
+  updateGroundHeight(body);
+  syncWorldFields(body); draw();
+}
+function syncWorldFields(body) {
+  for (const [id, prop, digits] of WORLD_FIELDS) $(id).value = shown(body[prop], digits);
+  $('bodyGrounded').checked = body.grounded;
 }
 function createFitBody(sex, height) {
   const source = sourceCache[sex];
@@ -276,7 +291,7 @@ function createFitBody(sex, height) {
     id: idCounter++, sex, height, meta: source.meta, sourceMesh: source.mesh,
     fit, meshes, joints: createJointState(), boneTransforms: {}, symmetry: source.templateSymmetry ?? true,
     selectedBone: 'Head', selectedBones: new Set(['Head']), pickMeshes: [],
-    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0,
+    worldX: 0, worldY: 0, worldZ: 0, yaw: 0, tilt: 0, roll: 0, grounded: true,
     buffers: null, markerBuffers: null, drawCount: 0, markerCount: 0,
     partBounds: null, pivots: null, meshBounds: null
   };
@@ -365,7 +380,8 @@ function bindUI() {
   $('bodyHeight').addEventListener('change', () => changeHeight(Number($('bodyHeight').value)));
   $('bodyHeightRange').addEventListener('input', () => { $('bodyHeight').value = Number($('bodyHeightRange').value).toFixed(2); changeHeight(Number($('bodyHeightRange').value)); });
   $('bodySex').addEventListener('change', () => changeBodySex(selectedBody(), $('bodySex').value));
-  for (const [id, prop, lo, hi] of [['worldX', 'worldX', -10, 10], ['worldZ', 'worldZ', -10, 10], ['worldYaw', 'yaw', -180, 180], ['worldTilt', 'tilt', -90, 90]]) $(id).addEventListener('change', () => setWorld(id, prop, lo, hi));
+  for (const [id, prop] of WORLD_FIELDS) $(id).addEventListener('change', () => setWorld(id, prop));
+  $('bodyGrounded').addEventListener('change', () => setGrounded($('bodyGrounded').checked));
   $('fleshToggle').addEventListener('click', () => {
     if (!fleshUI.isOpen()) jointsUI.setOpen(false);
     fleshUI.setOpen(!fleshUI.isOpen());
@@ -441,12 +457,15 @@ function handleStatueKey(event) {
 }
 async function changeHeight(value) {
   const body = selectedBody(); if (!body) return;
-  const height = clamp(Number(value) || 0.5, 0.5, 2.5);
+  const before = body.height, height = sized(Number(value), before);
   body.height = height;
-  $('bodyHeight').value = height.toFixed(2); $('bodyHeightRange').value = height;
-  $('activeBodyLabel').textContent = `${body.sex} · ${height.toFixed(2)} m`;
-  refreshBodyGeometry(body);
-  renderBodyList(); jointsUI.sync(); updateTargets(); updateFitSummary(); draw();
+  try { refreshBodyGeometry(body); } catch (error) {
+    body.height = before; refreshBodyGeometry(body);
+    $('fitStatus').className = 'status error'; $('fitStatus').textContent = error.message;
+  }
+  $('bodyHeight').value = shown(body.height, 4); $('bodyHeightRange').value = body.height;
+  $('activeBodyLabel').textContent = `${body.sex} · ${body.height.toFixed(2)} m`;
+  renderBodyList(); jointsUI.sync(); updateTargets(); if (body.height === height) updateFitSummary(); draw();
 }
 async function start() {
   bindUI();

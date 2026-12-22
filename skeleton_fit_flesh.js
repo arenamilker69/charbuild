@@ -52,8 +52,7 @@ const SkeletonFitFlesh = (() => {
   }
   function worldToBoneLocal(world, body, name) {
     if (!body.pivots || !body.joints) return null;
-    const p = world.map((n, i) => n - [body.worldX, body.worldY, body.worldZ][i]);
-    const local = SkeletonFitCamera.rotatePoint(SkeletonFitCamera.rotatePoint(p, [0, 0, 0], [0, -body.yaw, 0]), [0, 0, 0], [-body.tilt, 0, 0]);
+    const local = SkeletonFitRig.worldToBodyLocal(body, world);
     const fitted = undoBoneOffset(SkeletonFitPose.unposePoint(body, name, local), body, name);
     const frame = boneFrame(body, name);
     return frame ? fitted.map((v, i) => (v - frame.center[i]) / frame.half[i]) : fitted;

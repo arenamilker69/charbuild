@@ -50,7 +50,7 @@ const SkeletonFitScene = (() => {
       flesh: flesh || undefined,
       bodies: bodies.map(body => ({
         sex: body.sex, height: body.height,
-        world: { x: body.worldX, z: body.worldZ, yaw: body.yaw, tilt: body.tilt },
+        world: { x: body.worldX, y: body.worldY, z: body.worldZ, yaw: body.yaw, tilt: body.tilt, roll: body.roll || 0, grounded: body.grounded !== false },
         joints: body.joints, bones: body.boneTransforms, symmetry: body.symmetry,
         jointConfig: SkeletonFitJoints.serialize(body)
       }))
@@ -95,7 +95,8 @@ const SkeletonFitScene = (() => {
       scene.bodies.forEach((item, index) => {
         const body = createFitBody(item.sex, item.height);
         incoming.push(body);
-        body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt;
+        body.worldX = item.world.x; body.worldZ = item.world.z; body.yaw = item.world.yaw; body.tilt = item.world.tilt; body.roll = item.world.roll;
+        body.grounded = item.world.grounded; if (!body.grounded) body.worldY = item.world.y;
         body.joints = item.joints; body.boneTransforms = item.bones; body.symmetry = item.symmetry;
         SkeletonFitJoints.apply(body, jointSetups[index], 'custom');
         uploadBody(body);

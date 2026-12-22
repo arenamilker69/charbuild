@@ -5,19 +5,22 @@ window.SkeletonFitGeometry = (() => {
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const lerp = (a, b, t) => a + (b - a) * t;
 
-function formulaTargets(sex, h) {
-  if (sex === 'male') return {
+const FORMULA_RANGE = [0.5, 2.5];
+function formulaTargets(sex, height) {
+  const h = clamp(height, FORMULA_RANGE[0], FORMULA_RANGE[1]), grow = height / h;
+  const at = sex === 'male' ? {
     head: .0561 * h + .12179, neck: .0193 * h + .074136,
     torso: .3536 * h + .044647, arm: .4515 * h + .014121,
     leg: .5553 * h - .065708, hip: .076737 * Math.exp(.75 * h),
     shoulder: .10719 * Math.exp(.77 * h)
-  };
-  return {
+  } : {
     head: .0568 * h + .11832, neck: .0213 * h + .071832,
     torso: .3446 * h + .045758, arm: .4734 * h - .013187,
     leg: .568 * h - .069588, hip: .067179 * Math.exp(.89 * h),
     shoulder: .1087 * Math.exp(.75 * h)
   };
+  if (grow !== 1) for (const name of Object.keys(at)) at[name] *= grow;
+  return at;
 }
 function boneCategory(name) {
   if (name === 'Head' || name === 'Jaw' || name === 'C1') return 'head';

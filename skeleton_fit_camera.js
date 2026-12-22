@@ -3,6 +3,7 @@
 const SkeletonFitCamera = (() => {
   const MIN_DISTANCE = 0.15;
   const MAX_DISTANCE = 25;
+  const CLOSEST = 0.0001;
   const FOV = 0.67;
   const NEAR = 0.1;
   const FAR = 100;
@@ -108,12 +109,13 @@ const SkeletonFitCamera = (() => {
   function viewMatrix(cam) {
     return lookAt(eye(cam), center(cam), [0, 1, 0]);
   }
-  function projectionMatrix(aspect) {
-    return perspective(FOV, aspect, NEAR, FAR);
+  function projectionMatrix(aspect, cam) {
+    const distance = cam ? cam.distance : 1, reach = Math.max(1, distance / MAX_DISTANCE);
+    return perspective(FOV, aspect, NEAR * reach * Math.min(1, distance / 0.5), FAR * reach);
   }
   function projectPoint(cam, point, rect) {
     const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
-    const matrix = multiply(projectionMatrix(width / height), viewMatrix(cam));
+    const matrix = multiply(projectionMatrix(width / height, cam), viewMatrix(cam));
     const [x, y, z] = point;
     const clipX = matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12];
     const clipY = matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13];
@@ -189,7 +191,7 @@ const SkeletonFitCamera = (() => {
       stepForward(cam, clamp(-pixels / 100, -2.5, 2.5), shiftKey);
       return;
     }
-    cam.distance = clamp(cam.distance * Math.exp(pixels * 0.0007), MIN_DISTANCE, MAX_DISTANCE);
+    cam.distance = Math.max(CLOSEST, cam.distance * Math.exp(pixels * 0.0007));
   }
   function dragRotate(cam, dx, dy) {
     const maxPitch = cam.freecam ? 1.54 : 1.45;
@@ -227,7 +229,8 @@ const SkeletonFitCamera = (() => {
     const projectedHeight = Math.abs(Math.cos(cam.pitch)) * spans[1] + Math.abs(Math.sin(cam.pitch)) * spans[2];
     const horizontal = projectedWidth / (2 * tan * Math.max(0.5, aspect));
     const vertical = projectedHeight / (2 * tan);
-    cam.distance = clamp(Math.max(2.4, horizontal, vertical) * 1.2, MIN_DISTANCE, MAX_DISTANCE);
+    const need = Math.max(horizontal, vertical);
+    cam.distance = (need < 0.7 ? need * 2.4 / 0.7 : Math.max(2.4, need)) * 1.2;
     cam.position = orbitEye(cam);
   }
   function reset(cam) {
@@ -319,7 +322,7 @@ const SkeletonFitCamera = (() => {
   }
 
   return {
-    MIN_DISTANCE, MAX_DISTANCE, FOV, NEAR, FAR, BASE_SPEED, FAST_MULT, SCROLL_STEP,
+    MIN_DISTANCE, MAX_DISTANCE, CLOSEST, FOV, NEAR, FAR, BASE_SPEED, FAST_MULT, SCROLL_STEP,
     identity, multiply, translate, rotateX, rotateY, rotateZ, perspective, lookAt, rotatePoint,
     basis, orbitEye, createCamera, eye, center, viewMatrix, projectionMatrix,
     projectPoint, screenRay, toggleFreecam, stepFreecam, stepForward, wheelMove,
