@@ -31,12 +31,12 @@ function need(sheet, pairs) {
 function outward(pts, faces, centre) {
   return faces.map(t => { const [a, b, c] = t.map(i => pts[i].c); return R.dot(R.cross(R.sub(b, a), R.sub(c, a)), R.sub(a, centre)) < 0 ? [t[0], t[2], t[1]] : t; });
 }
-function stage(env, centre, home, bones, poses) {
+function stage(env, centre, home, bones, poses, more) {
   const hard = bones.map(b => ({ name: b.name, bone: env.named(b.name), keep: env.bone(b.name).map(b.keep) }));
   const scenes = [null, ...poses].map(set => {
-    const at = env.pose(set), mid = at(centre, home);
-    const rays = hard.flatMap(b => env.bonePosed(b.name).filter((_, i) => b.keep[i]).map(v => { const size = A.far(v, mid); return { dir: R.mul(R.sub(v, mid), 1 / (size || 1)), size, bone: b.bone }; }));
-    return { set, mid, rays };
+    const at = env.pose(set), mid = at(centre, home), ray = (v, bone) => { const size = A.far(v, mid); return { dir: R.mul(R.sub(v, mid), 1 / (size || 1)), size, bone }; };
+    const rays = hard.flatMap(b => env.bonePosed(b.name).filter((_, i) => b.keep[i]).map(v => ray(v, b.bone)));
+    return { set, mid, rays: [...rays, ...(more || []).map(q => ray(at(q.c, q.bone), q.bone))] };
   });
   env.pose(null);
   return scenes;
@@ -124,6 +124,14 @@ function fan(loop, mark, axis, open) {
   const out = t => { const [a, b, c] = t.map(i => pts[i].c); return R.dot(R.cross(R.sub(b, a), R.sub(c, a)), up) < 0 ? [t[0], t[2], t[1]] : t; };
   return { pts, faces: loop.slice(open ? 1 : 0).map((_, i) => out([i, (i + 1) % n, n])) };
 }
+function ridge(loop, pair, axis) {
+  const pts = [...loop, ...pair], n = loop.length, up = R.unit(axis), mid = i => R.mul(R.add(loop[i].c, loop[(i + 1) % n].c), 0.5);
+  const side = loop.map((_, i) => (A.far(mid(i), pair[0].c) <= A.far(mid(i), pair[1].c) ? 0 : 1)), faces = loop.map((_, i) => [i, (i + 1) % n, n + side[i]]);
+  loop.forEach((_, i) => { if (side[(i + n - 1) % n] !== side[i]) faces.push([i, n, n + 1]); });
+  if (faces.length !== n + 2) throw new Error('The two inner marks do not share the rim.');
+  const out = t => { const [a, b, c] = t.map(i => pts[i].c); return R.dot(R.cross(R.sub(b, a), R.sub(c, a)), up) < 0 ? [t[0], t[2], t[1]] : t; };
+  return { pts, faces: faces.map(out) };
+}
 function layers(sheets) {
   const pts = [...new Set(sheets.flatMap(sheet => sheet.pts))], at = new Map(pts.map((q, i) => [q, i])), found = new Map();
   sheets.forEach((sheet, n) => sheet.faces.forEach(t => {
@@ -143,4 +151,4 @@ function cliques(edges) {
   for (const [a, b] of edges) { const lo = Math.min(a, b), hi = Math.max(a, b); for (const c of near.get(lo)) if (c > hi && near.get(hi).has(c)) out.push([lo, hi, c]); }
   return out;
 }
-module.exports = { flat, aim, sides, wrap, need, outward, stage, settle, bare, border, cap, fan, layers, folds, cliques };
+module.exports = { flat, aim, sides, wrap, need, outward, stage, settle, bare, border, cap, fan, ridge, layers, folds, cliques };

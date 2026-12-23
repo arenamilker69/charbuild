@@ -11,13 +11,13 @@ const P = require('./part');
 const mm = x => x / 1000;
 const pick = (v, sex) => (v && typeof v === 'object' && !Array.isArray(v) ? v[sex] : v);
 
-function kneeMarks(env, B, target, spec, floor) {
-  const cap = env.bone('Patella'), edge = k => [Math.min(...cap.map(v => v[k])), Math.max(...cap.map(v => v[k]))], box = [0, 1, 2].map(edge);
+function kneeMarks(env, B, target, spec, floor, sex) {
+  const cap = env.bone('Patella'), box = [0, 1, 2].map(k => [Math.min(...cap.map(v => v[k])), Math.max(...cap.map(v => v[k]))]);
   return spec.marks.map(m => {
-    const spot = m.box && m.box.map((s, k) => (box[k][0] + box[k][1]) / 2 + s * (box[k][1] - box[k][0]) / 2), dir = m.box ? R.unit(R.sub(spot, B.K)) : P.aim(m.at[0], m.at[1]);
-    const c = m.deep ? spot : m.far ? R.add(B.K, R.mul(dir, mm(m.far))) : T.reach(target, B.K, dir, m.out);
+    const spot = pick(m.spot, sex), dir = m.box ? R.unit(R.sub(m.box.map((s, k) => (box[k][0] + box[k][1]) / 2 + s * (box[k][1] - box[k][0]) / 2), B.K)) : spot ? null : P.aim(...pick(m.at, sex));
+    const c = spot ? R.add(B.K, spot.map(mm)) : T.reach(target, B.K, dir, pick(m.out, sex));
     if (!c) throw new Error(`The mark "${m.name}" misses the target form.`);
-    return m.box && !m.deep && c[1] < floor ? null : { name: m.name, bone: env.named(m.bone), c, loose: true, still: m.bone === 'Femur', deep: Boolean(m.far || m.deep) };
+    return m.box && c[1] < floor ? null : { name: m.name, bone: env.named(m.bone), c, loose: true, still: true, deep: Boolean(spot) };
   }).filter(Boolean);
 }
 function hipMarks(env, B, target, spec, sex) {
@@ -32,18 +32,17 @@ function hipMarks(env, B, target, spec, sex) {
     return mark(m, c, { lift: u === 1 ? R.unit([c[0], 0, c[2] - H0[2]]) : mid ? R.unit([0, c[1] - H0[1], c[2] - H0[2]]) : undefined, top: u === 1 });
   });
 }
-function knee(env, B, target, spec, low, ring, gap) {
-  const femur = env.named('Femur'), cup = env.named('Patella'), all = kneeMarks(env, B, target, spec, low[0].c[1] + mm(spec.above)), find = name => all.find(q => q.name === name);
-  const front = spec.cup.front.map(find), rear = spec.cup.back.map(find), bone = env.bone('Patella'), middle = [0, 1, 2].map(k => (Math.min(...bone.map(v => v[k])) + Math.max(...bone.map(v => v[k]))) / 2);
+function knee(env, B, target, spec, low, ring, gap, sex) {
+  const femur = env.named('Femur'), all = kneeMarks(env, B, target, spec, low[0].c[1] + mm(spec.above), sex), front = spec.cup.map(name => all.find(q => q.name === name));
   if (front.some(q => !q)) throw new Error('The kneecap reaches down to the top ring of the shin.');
   const outer = P.need(P.wrap(B.K, [low, ring], all.filter(q => !q.deep), 'knee'), front.map((q, i) => [q, front[(i + 1) % 4]]));
-  const end = P.cap(P.border(outer, q => q.bone === femur), all.filter(q => q.deep && q.bone === femur), [0, -1, 0], 'end of the thigh'), box = [...front, ...rear];
-  const walls = [0, 1, 2, 3].flatMap(i => { const j = (i + 1) % 4; return [[i, j, 4 + j], [i, 4 + j, 4 + i]]; }), back = { pts: box, faces: P.outward(box, [...walls, [4, 5, 6], [4, 6, 7]], middle) };
-  const skin = P.layers([outer, end, back]), solid = name => skin.faces.map((t, i) => (t.every(j => skin.pts[j].bone === name) ? i : -1)).filter(i => i >= 0), thigh = solid(femur), cap = solid(cup);
-  const held = [
-    P.settle(env, B.K, P.stage(env, B.K, femur, [{ name: 'Femur', keep: v => v[1] < ring[0].c[1] - 0.005 }], []), skin.pts, skin.faces, gap, mm(spec.lift), 'end of the thigh', () => [thigh]),
-    P.settle(env, middle, P.stage(env, middle, cup, [{ name: 'Patella', keep: () => true }], []), skin.pts, skin.faces, gap, mm(spec.lift), 'kneecap', () => [cap])
-  ];
+  const top = P.ridge(P.border(outer, q => q.bone !== femur), all.filter(q => q.deep && q.bone !== femur), [0, 1, 0]);
+  const lid = all.filter(q => q.deep && q.bone === femur), end = P.cap(ring, lid, [0, -1, 0], 'end of the thigh'), skin = P.layers([outer, top, end]);
+  const own = keep => skin.faces.map((t, i) => (t.every(j => keep(skin.pts[j])) ? i : -1)).filter(i => i >= 0), thigh = own(q => q.bone === femur), dome = own(q => q.bone !== femur);
+  const level = B.K[1] + mm(spec.from), heart = R.add(B.K, spec.centre.map(mm)), above = v => v[1] > low[0].c[1] + 0.005, held = [];
+  held.push(P.settle(env, heart, P.stage(env, heart, femur, [{ name: 'Femur', keep: v => v[1] > level - gap && v[1] < ring[0].c[1] - 0.005 }], []), skin.pts, skin.faces, gap, mm(spec.lift), 'end of the thigh', () => [thigh]));
+  const scenes = P.stage(env, B.K, env.named('Patella'), [{ name: 'Patella', keep: () => true }, { name: 'Tibia', keep: above }, { name: 'Fibula', keep: above }, { name: 'Femur', keep: v => v[1] < level + gap }], spec.poses.map(a => ({ kneeR: [a, 0, 0] })), lid);
+  held.push(P.settle(env, B.K, scenes, skin.pts, skin.faces, gap, mm(spec.lift), 'knee', () => [dome]));
   return { pts: skin.pts, faces: skin.faces, held };
 }
 function hip(env, B, target, spec, ring, sex, gap, high) {
@@ -64,10 +63,14 @@ function crown(env, B, spec, ring, gap) {
 function build(env, base, plan, table, sex) {
   const F = R.frame(env.bone('Tibia'), env.bone('Fibula'), env.bone('Femur')), B = T.body(env, F, plan.form), gap = mm(plan.clear);
   const target = T.form(env, B, plan.form, base.table, table, sex), femur = env.named('Femur');
-  const rings = plan.rings[sex].map((spec, j) => R.ring(B.leg, table.thigh, table.thigh[sex], spec, plan.clear).map(q => ({ c: q.p, bone: femur, ring: j })));
-  const cup = env.named(plan.shin.bone), top = new Set(base.rings[base.rings.length - 1].map(q => q.id)), low = base.rings[base.rings.length - 1].map(q => ({ id: q.id, c: q.p, bone: cup }));
-  const kept = base.points.map(p => (top.has(p.id) ? { id: p.id, bone: cup, local: env.local(cup, env.rest(p)) } : p));
-  const parts = { knee: knee(env, B, target, plan.knee, low, rings[0], gap), hip: hip(env, B, target, plan.hip, rings[1], sex, gap, B.H[1] - mm(plan.top.from)), top: crown(env, B, plan.top, rings[1], gap) };
+  const swell = (q, s) => { const p = B.leg.from([q.mid[0] + (q.c[0] - q.mid[0]) * s, q.c[1], q.mid[2] + (q.c[2] - q.mid[2]) * s]); return [Math.min(p[0], -mm(plan.apart)), p[1], p[2]]; };
+  const rings = plan.rings[sex].map((spec, j) => R.ring(B.leg, table.thigh, table.thigh[sex], spec, plan.clear).map(q => ({ c: swell(q, spec.swell || 1), bone: femur, ring: j })));
+  const cup = env.named(plan.shin.bone), load = new Map(), moved = new Set(), last = base.rings[base.rings.length - 1];
+  for (const p of base.points) load.set(p.bone, (load.get(p.bone) || 0) + 1);
+  for (const q of last.slice().reverse()) if (load.get(q.bone) > plan.most) { load.set(q.bone, load.get(q.bone) - 1); moved.add(q.id); }
+  const low = last.map(q => ({ id: q.id, c: q.p, bone: moved.has(q.id) ? cup : q.bone }));
+  const kept = base.points.map(p => (moved.has(p.id) ? { id: p.id, bone: cup, local: env.local(cup, env.rest(p)) } : p));
+  const parts = { knee: knee(env, B, target, plan.knee, low, rings[0], gap, sex), hip: hip(env, B, target, plan.hip, rings[1], sex, gap, B.H[1] - mm(plan.top.from)), top: crown(env, B, plan.top, rings[1], gap) };
   const shaft = [...rings[0], ...rings[1]], walls = hull(shaft.map(q => ({ p: q.c }))).tris.map(f => f.t).filter(t => t.some(i => shaft[i].ring !== shaft[t[0]].ring));
   let next = Math.max(0, ...base.points.map(p => p.id)) + 1;
   const fresh = [...new Set([...rings.flat(), ...Object.values(parts).flatMap(part => part.pts)])].filter(q => q.id === undefined);

@@ -12,6 +12,7 @@
     "ces": {"thigh": [], "hips": []}
   },
   "inner": {"ces": {"from": 0.17, "to": 1.0, "angles": [40, 100], "free": 0.15}},
+  "cleft": {"ces": {"at": 168, "from": 110, "full": 0.08, "none": 0.14}},
   "gap": 0.003,
   "rounded": 0.72
 }

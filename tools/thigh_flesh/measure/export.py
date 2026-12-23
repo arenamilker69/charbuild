@@ -57,6 +57,18 @@ def fill(tab, levels, angles, boxes):
             tab[i, cols] = line[cols] * (np.median(tab[i, ok] / line[ok]) if len(ok) else 1.0)
     return tab
 
+def centred(tab, levels, angles, spec):
+    out, a = tab.copy(), np.radians(angles)
+    ramp = np.clip((angles - spec['from']) / (spec['at'] - spec['from']), 0, 1)
+    k = int(np.argmin(np.abs(angles - spec['at'])))
+    for i, level in enumerate(levels):
+        w = np.clip((spec['none'] - level) / (spec['none'] - spec['full']), 0, 1)
+        x, z = tab[i] * np.sin(a) - tab[i, k] * np.sin(a[k]) * w * ramp, tab[i] * np.cos(a)
+        turn, far = np.degrees(np.arctan2(x, z)) % 360, np.hypot(x, z)
+        keep = np.concatenate([[True], np.diff(np.maximum.accumulate(turn)) > 1e-9])
+        out[i] = np.interp(angles, turn[keep], far[keep])
+    return out
+
 def soften(tab):
     pad = np.pad(tab, ((1, 1), (0, 0)), mode='edge')
     return 0.25 * pad[:-2] + 0.5 * pad[1:-1] + 0.25 * pad[2:]
@@ -84,7 +96,8 @@ if __name__ == '__main__':
             one = fill(d['thigh'], TB.LEVELS, ring, PLAN['bridged'][key]['thigh'])
             if key in PLAN['inner']: one = inner(one, TB.LEVELS, ring, PLAN['inner'][key], reach)
             thigh.append(cap(one, ring, reach))
-            hips.append(fill(d['hips'], TB.HEIGHTS, half, PLAN['bridged'][key]['hips']))
+            back = fill(d['hips'], TB.HEIGHTS, half, PLAN['bridged'][key]['hips'])
+            hips.append(centred(mend(back), TB.HEIGHTS, half, PLAN['cleft'][key]) if key in PLAN['cleft'] else back)
         thigh, hips = around(soften(mend(np.nanmean(thigh, 0))), True), around(soften(mend(np.nanmean(hips, 0))), False)
         thigh = cap(rounded(thigh, TB.LEVELS, ring, PLAN['rounded']), ring, reach)
         out['thigh'][sex] = (thigh * 1000).round(1).tolist()
