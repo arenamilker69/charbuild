@@ -28,15 +28,12 @@ function need(sheet, pairs) {
   }
   return sheet;
 }
-function outward(pts, faces, centre) {
-  return faces.map(t => { const [a, b, c] = t.map(i => pts[i].c); return R.dot(R.cross(R.sub(b, a), R.sub(c, a)), R.sub(a, centre)) < 0 ? [t[0], t[2], t[1]] : t; });
-}
-function stage(env, centre, home, bones, poses, more) {
+function stage(env, centre, home, bones, poses) {
   const hard = bones.map(b => ({ name: b.name, bone: env.named(b.name), keep: env.bone(b.name).map(b.keep) }));
   const scenes = [null, ...poses].map(set => {
     const at = env.pose(set), mid = at(centre, home), ray = (v, bone) => { const size = A.far(v, mid); return { dir: R.mul(R.sub(v, mid), 1 / (size || 1)), size, bone }; };
     const rays = hard.flatMap(b => env.bonePosed(b.name).filter((_, i) => b.keep[i]).map(v => ray(v, b.bone)));
-    return { set, mid, rays: [...rays, ...(more || []).map(q => ray(at(q.c, q.bone), q.bone))] };
+    return { set, mid, rays };
   });
   env.pose(null);
   return scenes;
@@ -86,15 +83,6 @@ function settle(env, centre, scenes, pts, faces, gap, most, name, seen) {
   }
   throw new Error(`The ${name} does not clear the bones.`);
 }
-function bare(env, scenes, pts, faces, gap, seen) {
-  const all = pts.map(() => true), look = K.probe(faces, all, gap), where = K.place(env, flat, scenes, pts, [null]);
-  return scenes.map((scene, s) => {
-    const data = K.pack(faces, i => where[s][0][i]);
-    let worst = 0, count = 0, face = null;
-    for (const ray of scene.rays) { const { hit, short } = best(data, faces, look, scene, ray, all, gap, seen); if (short > 1e-6) { count++; if (short > worst) { worst = short; face = faces[hit.face]; } } }
-    return { count, worst, face };
-  });
-}
 function border(sheet, home) {
   const edges = new Map(), mine = sheet.pts.map(home);
   for (const t of sheet.faces) {
@@ -141,9 +129,6 @@ function layers(sheets) {
   const all = [...found.values()], faces = all.map(f => f.face);
   return { pts, faces, only: sheets.map((_, n) => all.map((f, i) => (f.on.includes(n) ? i : -1)).filter(i => i >= 0)) };
 }
-function folds(env, scenes, pts, faces) {
-  return K.folds(K.place(env, flat, scenes, pts, [null]).map(scene => scene[0]), faces);
-}
 function cliques(edges) {
   const near = new Map(), out = [];
   const tie = (a, b) => { if (!near.has(a)) near.set(a, new Set()); near.get(a).add(b); };
@@ -151,4 +136,4 @@ function cliques(edges) {
   for (const [a, b] of edges) { const lo = Math.min(a, b), hi = Math.max(a, b); for (const c of near.get(lo)) if (c > hi && near.get(hi).has(c)) out.push([lo, hi, c]); }
   return out;
 }
-module.exports = { flat, aim, sides, wrap, need, outward, stage, settle, bare, border, cap, fan, ridge, layers, folds, cliques };
+module.exports = { aim, sides, wrap, need, stage, settle, border, cap, fan, ridge, layers, cliques };

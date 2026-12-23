@@ -29,8 +29,8 @@
       {"name": "kneecap top outer", "bone": "Patella", "box": [-1.1, 1.1, 1]},
       {"name": "kneecap low inner", "bone": "Patella", "box": [1.1, -1.1, 1]},
       {"name": "kneecap low outer", "bone": "Patella", "box": [-1.1, -1.1, 1]},
-      {"name": "inner knee", "bone": "Patella", "at": [90, 0]},
-      {"name": "outer knee", "bone": "Patella", "at": [-90, 0]},
+      {"name": "inner knee", "bone": "Patella", "at": [90, 0], "pivot": true},
+      {"name": "outer knee", "bone": "Patella", "at": [-90, 0], "pivot": true},
       {"name": "knee front inner", "bone": "Patella", "at": [48, -5]},
       {"name": "knee front outer", "bone": "Patella", "at": [-48, -5]},
       {"name": "knee back inner", "bone": "Patella", "at": [135, -8]},
@@ -39,8 +39,8 @@
       {"name": "hollow outer", "bone": "Patella", "at": [-165, -10]},
       {"name": "knee top inner", "bone": "Patella", "spot": {"male": [36, 52, -22], "female": [33, 46, -19]}},
       {"name": "knee top outer", "bone": "Patella", "spot": {"male": [-36, 52, -22], "female": [-33, 46, -19]}},
-      {"name": "thigh end front inner", "bone": "Femur", "spot": {"male": [32, 14, 34], "female": [30, 12, 30]}},
-      {"name": "thigh end front outer", "bone": "Femur", "spot": {"male": [-32, 14, 34], "female": [-28, 12, 30]}},
+      {"name": "thigh end front inner", "bone": "Femur", "spot": {"male": [30, 12, 46], "female": [28, 10, 40]}},
+      {"name": "thigh end front outer", "bone": "Femur", "spot": {"male": [-30, 12, 46], "female": [-26, 10, 40]}},
       {"name": "thigh end back inner", "bone": "Femur", "spot": {"male": [36, 5, -34], "female": [36, 5, -30]}},
       {"name": "thigh end back outer", "bone": "Femur", "spot": {"male": [-36, 5, -34], "female": [-32, 5, -30]}}
     ],
@@ -121,5 +121,32 @@
       {"name": "thigh top back", "at": [-118, -52], "far": 89}
     ]
   },
-  "apart": 1
+  "apart": 1,
+  "bones": ["Femur", "Patella", "Pelvis", "Sacrum"],
+  "poses": [
+    {},
+    {"kneeR": [45, 0, 0]},
+    {"kneeR": [90, 0, 0]},
+    {"kneeR": [135, 0, 0]},
+    {"hipR": [-45, 0, 0]},
+    {"hipR": [-90, 0, 0]},
+    {"hipR": [-120, 0, 0]},
+    {"hipR": [20, 0, 0]},
+    {"hipR": [0, 0, -40]},
+    {"hipR": [0, 0, 20]},
+    {"hipR": [0, 45, 0]},
+    {"hipR": [0, -45, 0]},
+    {"hipR": [-90, 0, -40]},
+    {"hipR": [-90, 45, 0]},
+    {"hipR": [-90, -45, 0]},
+    {"hipR": [20, 0, -40]},
+    {"hipR": [-85, 0, 0], "kneeR": [90, 0, 0]},
+    {"hipR": [-100, 0, 12], "kneeR": [120, 0, 0], "ankleR": [-20, 0, 0]},
+    {"kneeR": [110, 0, 0], "ankleR": [-20, 0, 0]},
+    {"hipR": [-65, 0, 0], "kneeR": [90, 0, 0], "ankleR": [40, 0, 0]},
+    {"hipR": [-102, 0, 0], "kneeR": [90, 0, 0], "ankleR": [40, 0, 0]},
+    {"hipR": [-20, 0, 0], "kneeR": [40, 0, 0]},
+    {"hipR": [-120, 0, 0], "kneeR": [135, 0, 0]},
+    {"hipR": [-60, 0, -40], "kneeR": [90, 0, 0]}
+  ]
 }

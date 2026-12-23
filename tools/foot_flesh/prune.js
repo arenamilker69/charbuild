@@ -1,5 +1,5 @@
 'use strict';
-const VIEWS = 80;
+const VIEWS = 80, GRID = 32, EDGE = 1e-9, NONE = [];
 const key = (a, b) => Math.min(a, b) + ',' + Math.max(a, b);
 const sides = t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]];
 const SPOTS = (() => {
@@ -48,13 +48,34 @@ function reach(data, j, o, d) {
   const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
   return t > 1e-7 ? t : 0;
 }
-function blocker(data, o, d, skip, first) {
+function bins(data, d) {
+  const n = data.length / 9, up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], box = new Float64Array(n * 4), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  let u = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]];
+  const size = Math.hypot(...u);
+  u = u.map(x => x / size);
+  const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], axes = [u, w];
+  for (let i = 0, j = 0; i < n; i++, j += 9) for (let k = 0; k < 2; k++) {
+    const x = axes[k], a = data[j] * x[0] + data[j + 1] * x[1] + data[j + 2] * x[2], b = a + data[j + 3] * x[0] + data[j + 4] * x[1] + data[j + 5] * x[2], c = a + data[j + 6] * x[0] + data[j + 7] * x[1] + data[j + 8] * x[2];
+    box[i * 4 + k] = Math.min(a, b, c) - EDGE;
+    box[i * 4 + 2 + k] = Math.max(a, b, c) + EDGE;
+    lo[k] = Math.min(lo[k], box[i * 4 + k]);
+    hi[k] = Math.max(hi[k], box[i * 4 + 2 + k]);
+  }
+  const cells = Array.from({ length: GRID * GRID }, () => []), scale = [0, 1].map(k => GRID / (hi[k] - lo[k] || 1));
+  const cell = (x, k) => Math.min(GRID - 1, Math.max(0, Math.floor((x - lo[k]) * scale[k])));
+  for (let i = 0; i < n; i++) for (let x = cell(box[i * 4], 0); x <= cell(box[i * 4 + 2], 0); x++) for (let y = cell(box[i * 4 + 1], 1); y <= cell(box[i * 4 + 3], 1); y++) cells[x * GRID + y].push(i);
+  return o => {
+    const x = o[0] * u[0] + o[1] * u[1] + o[2] * u[2], y = o[0] * w[0] + o[1] * w[1] + o[2] * w[2];
+    return x < lo[0] || y < lo[1] || x > hi[0] || y > hi[1] ? NONE : cells[cell(x, 0) * GRID + cell(y, 1)];
+  };
+}
+function blocker(data, o, d, skip, first, list) {
   if (first >= 0 && first !== skip && reach(data, first * 9, o, d)) return first;
-  for (let j = 0, i = 0; j < data.length; j += 9, i++) if (i !== skip && i !== first && reach(data, j, o, d)) return i;
+  for (const i of list) if (i !== skip && i !== first && reach(data, i * 9, o, d)) return i;
   return -1;
 }
 function look(tris, pos, views, seen) {
-  const data = pack(tris, pos), last = new Int32Array(views.length);
+  const data = pack(tris, pos), last = new Int32Array(views.length), near = views.map(d => bins(data, d));
   for (let i = 0; i < tris.length; i++) {
     if (seen[i]) continue;
     const a = pos.get(tris[i][0]), e1 = data.subarray(i * 9 + 3, i * 9 + 6), e2 = data.subarray(i * 9 + 6, i * 9 + 9);
@@ -67,20 +88,20 @@ function look(tris, pos, views, seen) {
       for (let v = 0; v < views.length; v++) {
         const d = views[v], side = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
         if (side > -0.05 && side < 0.05) continue;
-        const lift = side > 0 ? 2e-6 : -2e-6;
-        last[v] = blocker(data, [spot[0] + n[0] * lift, spot[1] + n[1] * lift, spot[2] + n[2] * lift], d, i, last[v]);
+        const lift = side > 0 ? 2e-6 : -2e-6, o = [spot[0] + n[0] * lift, spot[1] + n[1] * lift, spot[2] + n[2] * lift];
+        last[v] = blocker(data, o, d, i, last[v], near[v](o));
         if (last[v] < 0) { seen[i] = true; break search; }
       }
     }
   }
 }
 function guard(tris, pos, verts, views, seen) {
-  const data = pack(tris, pos), last = new Int32Array(views.length).fill(-1);
+  const data = pack(tris, pos), last = new Int32Array(views.length).fill(-1), near = views.map(d => bins(data, d));
   for (const o of verts) for (let v = 0; v < views.length; v++) {
     const d = views[v];
     if (last[v] >= 0 && reach(data, last[v] * 9, o, d)) continue;
     let held = -1, far = -1, at = 0;
-    for (let i = 0; i < tris.length; i++) {
+    for (const i of near[v](o)) {
       const t = reach(data, i * 9, o, d);
       if (!t) continue;
       if (seen[i]) { held = i; break; }

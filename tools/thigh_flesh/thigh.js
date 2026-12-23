@@ -17,7 +17,8 @@ function kneeMarks(env, B, target, spec, floor, sex) {
     const spot = pick(m.spot, sex), dir = m.box ? R.unit(R.sub(m.box.map((s, k) => (box[k][0] + box[k][1]) / 2 + s * (box[k][1] - box[k][0]) / 2), B.K)) : spot ? null : P.aim(...pick(m.at, sex));
     const c = spot ? R.add(B.K, spot.map(mm)) : T.reach(target, B.K, dir, pick(m.out, sex));
     if (!c) throw new Error(`The mark "${m.name}" misses the target form.`);
-    return m.box && c[1] < floor ? null : { name: m.name, bone: env.named(m.bone), c, loose: true, still: true, deep: Boolean(spot) };
+    const more = m.pivot ? { pivot: true, lift: [Math.sign(c[0] - B.K[0]), 0, 0] } : {};
+    return m.box && c[1] < floor ? null : Object.assign({ name: m.name, bone: env.named(m.bone), c, loose: true, still: true, deep: Boolean(spot) }, more);
   }).filter(Boolean);
 }
 function hipMarks(env, B, target, spec, sex) {
@@ -37,11 +38,12 @@ function knee(env, B, target, spec, low, ring, gap, sex) {
   if (front.some(q => !q)) throw new Error('The kneecap reaches down to the top ring of the shin.');
   const outer = P.need(P.wrap(B.K, [low, ring], all.filter(q => !q.deep), 'knee'), front.map((q, i) => [q, front[(i + 1) % 4]]));
   const top = P.ridge(P.border(outer, q => q.bone !== femur), all.filter(q => q.deep && q.bone !== femur), [0, 1, 0]);
-  const lid = all.filter(q => q.deep && q.bone === femur), end = P.cap(ring, lid, [0, -1, 0], 'end of the thigh'), skin = P.layers([outer, top, end]);
-  const own = keep => skin.faces.map((t, i) => (t.every(j => keep(skin.pts[j])) ? i : -1)).filter(i => i >= 0), thigh = own(q => q.bone === femur), dome = own(q => q.bone !== femur);
+  const mine = q => q.bone === femur || q.pivot, lid = all.filter(q => q.deep && q.bone === femur);
+  const end = P.cap(P.border(outer, mine), lid, [0, -1, 0], 'end of the thigh'), skin = P.layers([outer, top, end]);
+  const own = keep => skin.faces.map((t, i) => (t.every(j => keep(skin.pts[j])) ? i : -1)).filter(i => i >= 0), thigh = own(mine), dome = own(q => q.bone !== femur);
   const level = B.K[1] + mm(spec.from), heart = R.add(B.K, spec.centre.map(mm)), above = v => v[1] > low[0].c[1] + 0.005, held = [];
   held.push(P.settle(env, heart, P.stage(env, heart, femur, [{ name: 'Femur', keep: v => v[1] > level - gap && v[1] < ring[0].c[1] - 0.005 }], []), skin.pts, skin.faces, gap, mm(spec.lift), 'end of the thigh', () => [thigh]));
-  const scenes = P.stage(env, B.K, env.named('Patella'), [{ name: 'Patella', keep: () => true }, { name: 'Tibia', keep: above }, { name: 'Fibula', keep: above }, { name: 'Femur', keep: v => v[1] < level + gap }], spec.poses.map(a => ({ kneeR: [a, 0, 0] })), lid);
+  const scenes = P.stage(env, B.K, env.named('Patella'), [{ name: 'Patella', keep: () => true }, { name: 'Tibia', keep: above }, { name: 'Fibula', keep: above }, { name: 'Femur', keep: v => v[1] < level + gap }], spec.poses.map(a => ({ kneeR: [a, 0, 0] })));
   held.push(P.settle(env, B.K, scenes, skin.pts, skin.faces, gap, mm(spec.lift), 'knee', () => [dome]));
   return { pts: skin.pts, faces: skin.faces, held };
 }
@@ -100,11 +102,11 @@ if (require.main === module) {
   const shapes = read('../foot_flesh/shapes.json'), below = read('../shin_flesh/plan.json'), outline = read('../shin_flesh/outline.json'), foot = read('../foot_flesh/plan.json');
   const plan = read('plan.json'), table = read('outline.json'), stores = {};
   const lower = Object.assign({}, below, { cap: plan.shin.cap, rings: [...below.rings.slice(0, -1), plan.shin.top] });
-  const bends = below.poses.map(([ankle, tilt]) => ({ ankleR: [ankle, 0, 0], subtalarR: [tilt, 0, 0] })), poses = [...foot.poses.map(poseOf), ...bends];
+  const bends = below.poses.map(([ankle, tilt]) => ({ ankleR: [ankle, 0, 0], subtalarR: [tilt, 0, 0] })), poses = [...foot.poses.map(poseOf), ...bends, ...plan.poses];
   for (const sex of SEXES) {
     const env = makeEnv(sex), leg = shin.build(env, shapes[sex], foot, lower, outline, outline[sex], bends, sex);
     const made = build(env, { points: leg.points, edges: leg.edges, rings: leg.rings, table: { table: outline, rows: outline[sex] } }, plan, table, sex);
-    const kept = process.env.KEEP ? made : prune(env, made.points, made.edges, poses, [...foot.shapes.map(shape => shape[0]), ...below.bones]);
+    const kept = process.env.KEEP ? made : prune(env, made.points, made.edges, poses, [...foot.shapes.map(shape => shape[0]), ...below.bones, ...plan.bones]);
     const load = new Map();
     for (const p of kept.points) load.set(p.bone, (load.get(p.bone) || 0) + 1);
     const heavy = [...load].filter(([, n]) => n > plan.most).map(([bone, n]) => `${bone} ${n}`);

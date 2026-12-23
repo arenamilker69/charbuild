@@ -39,4 +39,4 @@ function reach(target, from, dir, out) {
   const r = S.reach(target.at, from, dir, FAR, target.cell / 2);
   return r > 0 && r < FAR ? [0, 1, 2].map(k => from[k] + dir[k] * (r + mm(out || 0))) : null;
 }
-module.exports = { body, form, reach, FAR };
+module.exports = { body, form, reach };

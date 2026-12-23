@@ -13,8 +13,10 @@ at. Run
 node tools/shin_flesh/shin.js
 ```
 
-It makes the whole leg of both bodies, the foot included, and writes
+It makes the leg of both bodies up to the knee, the foot included, and writes
 `standard_flesh.json` in the repository root, or the file given as argument.
+The file in the repository is written by `tools/thigh_flesh/thigh.js`, which
+builds foot and shin with this tool and adds knee, thigh and hips.
 It reads no flesh file: the foot comes from `shapes.json` and `plan.json` in
 `tools/foot_flesh`. A run takes about eight minutes: more than one tuning the
 ankle skin, the rest pruning.
@@ -266,9 +268,9 @@ Above 0.7 of the shin the male shin is wider than the statues, by 12 and
 In front and behind the top ring leaves the outline on purpose, by up to
 22 mm at the back. What makes the statues deep there is the knee: the
 kneecap and its tendon in front, the tendons of the thigh and the hollow of
-the knee behind. These belong to the flesh of the knee and the thigh, which
-does not exist yet; when it does, ring 4 and the lid are the place to join
-it.
+the knee behind. These belong to the flesh of the knee and the thigh.
+`tools/thigh_flesh` joins it here: it puts a ring of 10 points at 0.95 in the
+place of ring 4 and leaves the lid out.
 
 Weak places of the skin:
 
