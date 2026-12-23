@@ -1,0 +1,114 @@
+{
+  "shin": {"cap": false, "bone": "Patella", "top": {"at": 0.95, "hold": 12, "points": 10, "knee": true}},
+  "clear": 2,
+  "most": 20,
+  "form": {
+    "cell": 2,
+    "blend": [1.006, 0.15],
+    "top": 0.85,
+    "wide": 235,
+    "over": 12,
+    "below": 80,
+    "above": 30,
+    "back": 175,
+    "front": 160,
+    "crotch": 15,
+    "waist": 4,
+    "pads": {"Femur": 3, "Patella": 3, "Tibia": 2.5, "Fibula": 2.5, "Pelvis": 3, "Sacrum": 3},
+    "blur": 2.4
+  },
+  "rings": {
+    "male": [{"at": 0.42, "hold": 10, "points": 6}, {"at": 0.68, "hold": 10, "points": 6}],
+    "female": [{"at": 0.42, "hold": 10, "points": 6}, {"at": 0.72, "hold": 10, "points": 6}]
+  },
+  "knee": {
+    "lift": 20,
+    "marks": [
+      {"name": "kneecap", "bone": "Patella", "box": [0, 0, 1]},
+      {"name": "kneecap top inner", "bone": "Patella", "box": [1.1, 1.1, 1]},
+      {"name": "kneecap top outer", "bone": "Patella", "box": [-1.1, 1.1, 1]},
+      {"name": "kneecap low inner", "bone": "Patella", "box": [1.1, -1.1, 1]},
+      {"name": "kneecap low outer", "bone": "Patella", "box": [-1.1, -1.1, 1]},
+      {"name": "inner knee", "bone": "Femur", "at": [90, 10]},
+      {"name": "outer knee", "bone": "Femur", "at": [-90, 10]},
+      {"name": "knee end front inner", "bone": "Femur", "at": [31.0, 33.6], "far": 56.0},
+      {"name": "knee end front outer", "bone": "Femur", "at": [-31.0, 33.6], "far": 56.0},
+      {"name": "knee end back inner", "bone": "Femur", "at": [146.3, 35.6], "far": 53.2},
+      {"name": "knee end back outer", "bone": "Femur", "at": [-146.3, 35.6], "far": 53.2},
+      {"name": "behind kneecap top inner", "bone": "Patella", "box": [1.15, 1.15, -1.3], "deep": true},
+      {"name": "behind kneecap top outer", "bone": "Patella", "box": [-1.15, 1.15, -1.3], "deep": true},
+      {"name": "behind kneecap low inner", "bone": "Patella", "box": [1.15, -1.15, -1.3], "deep": true},
+      {"name": "behind kneecap low outer", "bone": "Patella", "box": [-1.15, -1.15, -1.3], "deep": true}
+    ],
+    "above": 8,
+    "cup": {
+      "front": ["kneecap top inner", "kneecap top outer", "kneecap low outer", "kneecap low inner"],
+      "back": ["behind kneecap top inner", "behind kneecap top outer", "behind kneecap low outer", "behind kneecap low inner"]
+    }
+  },
+  "hip": {
+    "lift": 25,
+    "poses": [
+      [-45, 0, 0],
+      [-90, 0, 0],
+      [-120, 0, 0],
+      [20, 0, 0],
+      [0, 0, -40],
+      [0, 0, 20],
+      [0, 45, 0],
+      [0, -45, 0],
+      [-90, 0, -40],
+      [-90, 45, 0],
+      [-90, -45, 0],
+      [-100, 0, 12],
+      [-60, 0, -40],
+      [20, 0, -40]
+    ],
+    "marks": [
+      {"name": "waist front", "bone": "Pelvis", "row": [1, 0]},
+      {"name": "belly", "bone": "Pelvis", "row": [0.72, 0]},
+      {"name": "low belly", "bone": "Pelvis", "row": [0.4, 0]},
+      {"name": "pubis", "bone": "Pelvis", "row": [0.21, 0]},
+      {"name": "crotch", "bone": "Sacrum", "under": -5},
+      {"name": "cleft low", "bone": "Sacrum", "row": [0.13, 180]},
+      {"name": "cleft", "bone": "Sacrum", "row": [0.4, 180]},
+      {"name": "sacrum", "bone": "Sacrum", "row": [0.72, 180]},
+      {"name": "waist back", "bone": "Sacrum", "row": [1, 180]},
+      {"name": "waist 1", "bone": "Pelvis", "row": [1, 30]},
+      {"name": "waist 2", "bone": "Pelvis", "row": [1, 60]},
+      {"name": "waist 3", "bone": "Pelvis", "row": [1, 90]},
+      {"name": "waist 4", "bone": "Sacrum", "row": [1, 120]},
+      {"name": "waist 5", "bone": "Sacrum", "row": [1, 150]},
+      {"name": "flank 1", "bone": "Pelvis", "row": [0.72, 30]},
+      {"name": "flank 2", "bone": "Pelvis", "row": [0.72, 74]},
+      {"name": "flank 3", "bone": "Pelvis", "row": [0.72, 100]},
+      {"name": "flank 4", "bone": "Sacrum", "row": [0.72, 128]},
+      {"name": "flank 5", "bone": "Sacrum", "row": [0.72, 156]},
+      {"name": "hip 1", "bone": "Pelvis", "row": [0.4, 28]},
+      {"name": "hip 2", "bone": "Pelvis", "row": [0.4, 60]},
+      {"name": "hip 3", "bone": "Pelvis", "row": [0.4, 92]},
+      {"name": "buttock outer", "bone": "Sacrum", "row": [0.4, 122]},
+      {"name": "buttock", "bone": "Sacrum", "row": [0.4, 150]},
+      {"name": "groin inner", "bone": "Pelvis", "row": [0.05, 20]},
+      {"name": "groin", "bone": "Pelvis", "row": [0.1, 48]},
+      {"name": "groin outer", "bone": "Pelvis", "row": [0.17, 74]},
+      {"name": "hip outer", "bone": "Pelvis", "row": [0.19, 98]},
+      {"name": "buttock low outer", "bone": "Sacrum", "row": [0.05, 125]},
+      {"name": "buttock low", "bone": "Sacrum", "row": [-0.01, 150]},
+      {"name": "buttock low inner", "bone": "Sacrum", "row": [0.01, 170]},
+      {"name": "waist middle", "bone": "Sacrum", "over": -10},
+      {"name": "hip under", "bone": "Pelvis", "inside": [0, -88, -5]}
+    ],
+    "rim": ["waist front", "waist 1", "waist 2", "waist 3", "waist 4", "waist 5", "waist back", "sacrum", "cleft", "cleft low", "crotch", "pubis", "low belly", "belly"],
+    "lid": "waist middle"
+  },
+  "top": {
+    "below": 70,
+    "from": 40,
+    "lift": 25,
+    "marks": [
+      {"name": "thigh top front", "at": [-62, -52], "far": 89},
+      {"name": "thigh top back", "at": [-118, -52], "far": 89}
+    ]
+  }
+}

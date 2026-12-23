@@ -1,0 +1,17 @@
+{
+  "legs": {
+    "cesL": {"statue": "Cesarini", "sex": "female", "side": "L", "ankle": 17.5, "ankle_near": [20.5, -21.7], "knee": 42.5, "knee_near": [24.4, -24.5], "front": [1, 0, 0]}
+  },
+  "stands": {
+    "dory": {"leg": "doryR", "wide": [0.95, 0.88]},
+    "ces": {"leg": "cesL", "yaw": 78, "wide": [1.03, 1.0]}
+  },
+  "source": {"male": ["dory"], "female": ["ces"]},
+  "bridged": {
+    "dory": {"thigh": [[0.0, 0.42, 175, 265]], "hips": [[-0.16, -0.02, 0, 22]]},
+    "ces": {"thigh": [], "hips": []}
+  },
+  "inner": {"ces": {"from": 0.17, "to": 1.0, "angles": [40, 100], "free": 0.15}},
+  "gap": 0.003,
+  "rounded": 0.72
+}

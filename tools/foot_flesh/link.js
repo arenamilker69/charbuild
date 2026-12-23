@@ -7,7 +7,7 @@ const SEXES = ['male', 'female'], HEIGHT = 1.722;
 
 function makeEnv(sex) {
   const ctx = H.makeContext(), body = H.makeBody(ctx, H.loadSource(ctx, sex), sex, HEIGHT);
-  const J = H.get(ctx, 'SkeletonFitJoints'), R = H.get(ctx, 'SkeletonFitRig');
+  const J = H.get(ctx, 'SkeletonFitJoints'), R = H.get(ctx, 'SkeletonFitRig'), P = H.get(ctx, 'SkeletonFitPose');
   J.sync(body);
   const half = (box, i) => Math.max(1e-4, (box.max[i] - box.min[i]) * 0.5);
   const rest = point => {
@@ -27,11 +27,13 @@ function makeEnv(sex) {
     const at = pose(set);
     return new Map(points.map(p => [p.id, at(rest(p), p.bone)]));
   };
-  const mesh = bone => body.meshes.find(m => m.name === bone + '_R');
+  const mesh = bone => body.meshes.find(m => m.name === bone + '_R') || body.meshes.find(m => m.name === bone);
   const bone = name => mesh(name).vertices;
-  const bonePosed = name => mesh(name).vertices.map(v => R.posedBonePoint(v, body, name + '_R'));
+  const bonePosed = name => mesh(name).vertices.map(v => R.posedBonePoint(v, body, mesh(name).name));
   const faces = name => mesh(name).faces;
-  return { rest, local, pose, posed, bone, bonePosed, faces };
+  const named = name => mesh(name).name;
+  const joint = id => { J.resetValues(body); return P.jointPoint(body, id); };
+  return { rest, local, pose, posed, bone, bonePosed, faces, named, joint };
 }
 function poseOf([base, middle, end, tilt, side]) {
   const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };

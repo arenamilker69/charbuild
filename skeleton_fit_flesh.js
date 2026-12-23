@@ -189,8 +189,8 @@ const SkeletonFitFlesh = (() => {
       if (m) mirrored.set(point.id, m);
     }
     const active = new Set(activeIds || []);
-    const tris = SkeletonFitFleshShade.oriented(trianglesFor(store).filter(tri => tri.every(id => posed.has(id))));
-    const sides = [[posed, tris], [mirrored, tris.map(tri => [tri[0], tri[2], tri[1]])]].map(([side, list]) => [side, list, SkeletonFitFleshShade.corners(list, side)]);
+    const tris = SkeletonFitFleshShade.oriented(trianglesFor(store).filter(tri => tri.every(id => posed.has(id))), posed);
+    const sides = [[posed, tris], [mirrored, tris.map(tri => [tri[0], tri[2], tri[1]])]].map(([side, list], n, all) => [side, list, SkeletonFitFleshShade.corners(list, side, all[1 - n][0])]);
     const triPositions = new Float32Array(tris.length * 18);
     const triNormals = new Float32Array(tris.length * 18);
     const triColors = new Float32Array(tris.length * 18);
