@@ -88,6 +88,12 @@ parts of the thigh: 0 at the knee joint, 1 at the hip joint.
    (`under`) and `waist middle` (`over`) lie in the middle too, mm in front of
    the hip joint. The waist is closed by a lid (`lid`), the underside by a
    lid on the hidden mark `hip under` (`inside`: mm from the hip joint).
+   A `row` or a `spot` may be given for each body under `male` and `female`.
+   On the female body most marks stand 4 to 7 mm outside the form and the
+   two low marks of the buttock higher: flat skin lies inside its corners,
+   so with the corners on the form it was up to 33 mm inside it. On the male
+   body the same move put the groin 16 mm outside the form; its marks stand
+   on the form.
 
 7. **Clear of the bones.** Each solid is tested with rays from a point
    inside it to every point of its bones: at rest and, for the knee, bent
@@ -107,7 +113,7 @@ parts of the thigh: 0 at the knee joint, 1 at the hip joint.
 | Points and links before pruning | 259, 874 | 258, 840 |
 | Points and links in the file | 253, 825 | 257, 817 |
 | Marks of the knee, the hips, the top of the thigh | 19, 39, 2 | 19, 39, 2 |
-| Mark moved furthest off the bones, mm | 12.9 | 8.4 |
+| Mark moved furthest off the bones, mm | 12.9 | 8.7 |
 | Hidden marks under the skin at rest, least, mm | 3.8 | 3.6 |
 
 The pruning takes points from the toes only. Points on each bone in the
@@ -130,9 +136,10 @@ Checked on the file, both bodies:
 
 - The skin is flat faces between few points: 20 on a bone at most. The
   thigh has 14 points one sees; links are up to 200 mm long.
-- At the hips the flat skin lies inside the form between the marks: 5 mm in
-  the mean, up to 14 mm on the male body, and on the female one up to 18 mm
-  at the waist and 33 mm under the buttock.
+- At the hips the flat skin is 4 mm off the form in the mean on both
+  bodies: up to 14 mm inside it on the male and 13 mm on the female body,
+  up to 12 and 14 mm outside it. Under the female buttock the skin runs
+  straight to the thigh and fills the fold by up to 24 mm.
 - The kneecap bone turns with the shin in this skeleton. At a knee bent more
   than 90 degrees it stands under the end of the thigh and the knee is a
   pointed wedge. The knee is angular in every bent pose, and at 90 degrees
@@ -143,8 +150,9 @@ Checked on the file, both bodies:
 - From below, thin slivers show where the two halves meet under the crotch.
 - No tuning against folds, as was done for the ankle: marks stand where the
   plan puts them. The sharpest fold at rest, the rim of the waist aside, is
-  62 degrees on both bodies, beside the buttock cleft and under the
-  buttock; in bent poses folds are sharper and were not measured.
+  62 degrees on the male body, beside the buttock cleft, and 76 on the
+  female one, where the cleft ends between the thighs; in bent poses folds
+  are sharper and were not measured.
 
 ## The outline
 

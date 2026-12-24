@@ -68,9 +68,8 @@ outward, by up to 13 mm, until every bone has 2 mm of its own solid over it
 at rest, with the knee bent up to 135 degrees and in 14 poses of the hip. No
 bone carries more than 20 points. These marks are not tuned against folds as
 the ankle's are: the knee is angular when bent, a pointed wedge beyond 90
-degrees. Between the marks of the hips the flat skin lies inside the measured
-shape, 5 mm in the mean, up to 14 mm on the male body and up to 33 mm under
-the female buttock.
+degrees. The flat skin of the hips is 4 mm off the measured shape in the mean
+and up to 14 mm; under the female buttock it fills the fold by up to 24 mm.
 
 Then every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot, the ankle, the knee and the hip is removed, with the links and
