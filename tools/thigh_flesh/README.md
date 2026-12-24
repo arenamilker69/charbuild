@@ -129,9 +129,10 @@ Checked on the file, both bodies:
 ### What is not good
 
 - The skin is flat faces between few points: 20 on a bone at most. The
-  thigh has 14 points of its own; its faces are up to 190 mm long.
-- At the hips the flat skin lies inside the form between the marks, 5 mm in
-  the mean and up to 14 mm on the male body.
+  thigh has 14 points one sees; links are up to 200 mm long.
+- At the hips the flat skin lies inside the form between the marks: 5 mm in
+  the mean, up to 14 mm on the male body, and on the female one up to 18 mm
+  at the waist and 33 mm under the buttock.
 - The kneecap bone turns with the shin in this skeleton. At a knee bent more
   than 90 degrees it stands under the end of the thigh and the knee is a
   pointed wedge. The knee is angular in every bent pose, and at 90 degrees
@@ -141,8 +142,9 @@ Checked on the file, both bodies:
   above it yet.
 - From below, thin slivers show where the two halves meet under the crotch.
 - No tuning against folds, as was done for the ankle: marks stand where the
-  plan puts them. The sharpest fold at rest away from the waist is 62
-  degrees, in a pose more.
+  plan puts them. The sharpest fold at rest, the rim of the waist aside, is
+  62 degrees on both bodies, beside the buttock cleft and under the
+  buttock; in bent poses folds are sharper and were not measured.
 
 ## The outline
 

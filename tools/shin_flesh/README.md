@@ -18,8 +18,8 @@ It makes the leg of both bodies up to the knee, the foot included, and writes
 The file in the repository is written by `tools/thigh_flesh/thigh.js`, which
 builds foot and shin with this tool and adds knee, thigh and hips.
 It reads no flesh file: the foot comes from `shapes.json` and `plan.json` in
-`tools/foot_flesh`. A run takes about eight minutes: more than one tuning the
-ankle skin, the rest pruning.
+`tools/foot_flesh`. A run takes about two and a half minutes: more than one
+tuning the ankle skin, the rest pruning.
 `KEEP=1 node tools/shin_flesh/shin.js trial.json` leaves the pruning out;
 `SHOW=1` also lists the marks of the ankle skin before and after tuning, its
 sharpest folds in every pose and its faces. With an unchanged plan the same

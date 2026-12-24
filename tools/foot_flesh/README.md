@@ -25,7 +25,7 @@ ankle of its own, as the standard flesh was before it had shins.
    node tools/foot_flesh/link.js tools/foot_flesh/shapes.json feet.json
    ```
 
-   It writes the feet alone to the second file and takes about two minutes.
+   It writes the feet alone to the second file and takes about half a minute.
    `join.js` makes the links from the points alone:
 
    - `parts`, in order. A part is one tight wrap of links around the points
