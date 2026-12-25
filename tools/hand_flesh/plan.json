@@ -18,7 +18,8 @@
       { "at": 0, "out": -1, "from": 0, "to": 0.3, "bones": ["HandScaphoid", "HandTriquetrum"], "faces": [[90, 3], [45, 5], [0, 4], [-45, 3], [-90, 2], [-135, 2.5], [180, 5], [135, 5]] },
       { "at": 0.3, "out": 0, "from": 0.1, "to": 0.5, "bones": ["HandTrapezium", "HandHamata"], "faces": [[90, 4], [45, 6], [0, 4], [-45, 3], [-90, 2], [-135, 2.5], [180, 7], [135, 7]] },
       { "at": 0.65, "out": 0, "from": 0.4, "to": 0.85, "bones": ["HandMeta2", "HandMeta5"], "faces": [[90, 6], [45, 6], [0, 3.5], [-45, 2.5], [-90, 2], [-135, 2.5], [180, 7], [135, 8]] },
-      { "at": 1, "out": 2, "from": 0.75, "to": 1, "bones": ["HandMeta2", "HandMeta5"], "faces": [[90, 6], [45, 5], [0, 3], [-45, 2], [-90, 2], [-135, 2], [180, 4], [135, 6]] }
+      { "at": 0.83, "out": 0, "from": 0.6, "to": 0.86, "bones": ["HandMeta2", "HandMeta5"], "faces": [[90, 6], [45, 6], [0, 3.5], [-45, 2.5], [-90, 2], [-135, 2.5], [180, 6], [135, 7]] },
+      { "at": 1, "out": 2, "from": 0.75, "to": 1, "of": ["HandMeta2", "HandMeta3", "HandMeta4"], "bones": ["HandMeta2", "HandMeta4"], "faces": [[90, 5], [45, 5], [0, 3], [-45, 2.5], [-90, 3], [-135, 2.5], [180, 3], [135, 5]] }
     ] },
     "HandMeta1": { "rings": [
       { "at": 0, "out": -1, "from": 0, "to": 0.6, "faces": [[90, 10], [45, 13], [0, 13], [-45, 6], [-90, 2], [-135, 2], [180, 2], [135, 5]] },
@@ -34,7 +35,7 @@
       { "at": 1, "out": 4, "from": 0.3, "to": 1, "shrink": [0.55, 0.55], "faces": [[90, 5], [25, 3.5], [-25, 3.5], [-90, 1.5], [205, 3.5], [155, 3.5]] }
     ] },
     "HandProxP": { "web": true, "rings": [
-      { "at": 0, "out": -1, "from": 0, "to": 0.6, "faces": [[90, 6.5], [25, 4], [-25, 4], [-90, 2], [205, 4], [155, 4]] },
+      { "at": 0, "out": -1, "from": 0, "to": 0.6, "faces": [[90, 7.5], [25, 4], [-25, 4], [-90, 2], [205, 4], [155, 4]] },
       { "at": 1, "out": 1, "from": 0.4, "to": 1, "faces": [[90, 5], [25, 2], [-25, 2], [-90, 2], [205, 2], [155, 2]] }
     ] },
     "HandMidP": { "rings": [
@@ -54,7 +55,7 @@
   "spread": 0.5,
   "poses": {
     "joints": ["thumbCmc", "thumbMcp", "thumbIp", "indexMcp", "indexPip", "indexDip", "middleMcp", "middlePip", "middleDip", "ringMcp", "ringPip", "ringDip", "littleMcp", "littlePip", "littleDip"],
-    "count": 60,
+    "count": 150,
     "seed": 1
   }
 }

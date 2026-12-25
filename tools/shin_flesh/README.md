@@ -14,9 +14,11 @@ node tools/shin_flesh/shin.js
 ```
 
 It makes the leg of both bodies up to the knee, the foot included, and writes
-`standard_flesh.json` in the repository root, or the file given as argument.
-The file in the repository is written by `tools/thigh_flesh/thigh.js`, which
-builds foot and shin with this tool and adds knee, thigh and hips.
+`standard_flesh.json` in the repository root, or the file given as argument,
+with nothing else in it. The file in the repository is written by
+`tools/thigh_flesh/thigh.js`, which builds foot and shin with this tool and
+adds knee, thigh and hips, and by `tools/hand_flesh/hand.js`, which adds the
+hands.
 It reads no flesh file: the foot comes from `shapes.json` and `plan.json` in
 `tools/foot_flesh`. A run takes about two and a half minutes: more than one
 tuning the ankle skin, the rest pruning.

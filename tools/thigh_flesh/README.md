@@ -14,8 +14,10 @@ node tools/thigh_flesh/thigh.js
 
 It makes the legs and the hips of both bodies, feet and shins included, and
 writes `standard_flesh.json` in the repository root, or the file given as
-argument. It reads no flesh file: the feet come from `tools/foot_flesh`, the
-shins from `tools/shin_flesh`. A run takes about four minutes.
+argument. The feet come from `tools/foot_flesh`, the shins from
+`tools/shin_flesh`. Flesh that the file already holds on other bones, the
+hands of `tools/hand_flesh`, stays in it, after the legs. A run takes about
+four minutes.
 `KEEP=1 node tools/thigh_flesh/thigh.js trial.json` leaves the pruning out;
 `SHOW=1` also lists how far each mark was moved off the bones and how deep
 the hidden marks lie. With an unchanged plan the same file comes out again.

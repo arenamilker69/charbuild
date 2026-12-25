@@ -49,9 +49,10 @@ function apart(A, B) {
   for (const e of edges(ha)) for (const g of edges(hb)) { const n = cross(e, g), l = Math.hypot(...n); if (l > 1e-12) axes.push(mul(n, 1 / l), mul(n, -1 / l)); }
   return Math.max(...axes.map(n => Math.min(...B.map(p => dot(p, n))) - Math.max(...A.map(p => dot(p, n)))));
 }
-function solid(verts, frame, spec, opt, cut) {
-  const ts = verts.map(v => dot(sub(v, frame.o), frame.a)), t0 = Math.min(...ts), length = Math.max(...ts) - t0;
-  const slab = r => verts.filter((v, i) => ts[i] >= t0 + r.from * length - 1e-9 && ts[i] <= t0 + r.to * length + 1e-9);
+function solid(bones, frame, spec, opt, cut) {
+  const all = Object.entries(bones).flatMap(([bone, list]) => list.map(v => ({ bone, v, t: dot(sub(v, frame.o), frame.a) }))), verts = all.map(q => q.v);
+  const t0 = Math.min(...all.map(q => q.t)), length = Math.max(...all.map(q => q.t)) - t0;
+  const slab = r => all.filter(q => (!r.of || r.of.includes(q.bone)) && q.t >= t0 + r.from * length - 1e-9 && q.t <= t0 + r.to * length + 1e-9).map(q => q.v);
   const build = grow => spec.rings.map((r, k) => {
     let flat = ring(frame, slab(r), r.faces, opt, grow, spec.web && !k ? null : cut);
     if (r.shrink) {
@@ -74,11 +75,11 @@ function solid(verts, frame, spec, opt, cut) {
 function design(env, plan, sex) {
   const F = frames(env, plan), opt = { cover: plan.cover, scale: (plan.scale || {})[sex] || 1 }, points = [], notes = [];
   const push = (bone, p) => points.push({ id: points.length + 1, bone: env.named(bone), local: env.local(env.named(bone), p) });
-  const palm = solid(plan.palm.flatMap(bone => env.bone(bone)), F.palm, plan.solids.palm, opt);
+  const palm = solid(Object.fromEntries(plan.palm.map(bone => [bone, env.bone(bone)])), F.palm, plan.solids.palm, opt);
   palm.rings.forEach((points3, k) => points3.forEach((p, i) => push(plan.solids.palm.rings[k].bones[i < points3.length / 2 ? 0 : 1], p)));
   if (palm.grow) notes.push(`palm grown ${palm.grow.toFixed(1)}`);
   const specOf = bone => plan.solids[bone] || plan.solids[bone.replace(/\d$/, '')], cuts = {}, made = {};
-  const make = bone => { made[bone] = solid(env.bone(bone), F[bone], specOf(bone), opt, cuts[bone]); };
+  const make = bone => { made[bone] = solid({ [bone]: env.bone(bone) }, F[bone], specOf(bone), opt, cuts[bone]); };
   for (const digit of plan.digits) for (const bone of digit.bones) { cuts[bone] = [0, 0]; make(bone); }
   const fingers = plan.digits.filter(digit => !digit.thumb), pairs = [];
   for (let i = 0; i + 1 < fingers.length; i++) for (const a of fingers[i].bones) for (const b of fingers[i + 1].bones) pairs.push([a, b]);
@@ -96,11 +97,14 @@ function design(env, plan, sex) {
     if (!changed) break;
   }
   for (const [a, b] of pairs) { const free = room(a, b); if (free < plan.gap - 0.05) notes.push(`${a.slice(4)} and ${b.slice(4)} ${free.toFixed(1)} mm apart`); }
+  const flanks = [];
   for (const digit of plan.digits) for (const bone of digit.bones) {
-    for (const p of made[bone].rings.flat()) push(bone, p);
+    const first = points.length + 1, all = made[bone].rings.flat(), ringOf = made[bone].rings.flatMap((list, k) => list.map(() => k));
+    for (const p of all) push(bone, p);
+    for (const f of hull(all.map(p => ({ p }))).tris) if (new Set(f.t.map(i => ringOf[i])).size > 1) flanks.push(f.t.map(i => first + i));
     if (made[bone].grow) notes.push(`${bone.slice(4)} grown ${made[bone].grow.toFixed(1)}`);
     if (cuts[bone][0] || cuts[bone][1]) notes.push(`${bone.slice(4)} sides cut ${cuts[bone].map(x => x.toFixed(1)).join(' and ')}`);
   }
-  return { store: { nextId: points.length + 1, points, edges: [] }, notes };
+  return { store: { nextId: points.length + 1, points, edges: [] }, flanks, notes };
 }
 module.exports = { design, frames };
