@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const H = require('../foot_flesh/load');
-const { makeEnv, poseOf, tidy, SEXES } = require('../foot_flesh/link');
+const { makeEnv, poseOf, tidy, others, both, SEXES } = require('../foot_flesh/link');
 const { hull } = require('../foot_flesh/join');
 const { prune } = require('../foot_flesh/prune');
 const R = require('../shin_flesh/rings');
@@ -100,20 +100,21 @@ if (require.main === module) {
   const output = process.argv[2] || path.join(H.ROOT, 'standard_flesh.json');
   const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   const shapes = read('../foot_flesh/shapes.json'), below = read('../shin_flesh/plan.json'), outline = read('../shin_flesh/outline.json'), foot = read('../foot_flesh/plan.json');
-  const plan = read('plan.json'), table = read('outline.json'), stores = {};
+  const plan = read('plan.json'), table = read('outline.json'), stores = {}, bones = [...foot.shapes.map(shape => shape[0]), ...below.bones, ...plan.bones];
+  const old = fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : {};
   const lower = Object.assign({}, below, { cap: plan.shin.cap, rings: [...below.rings.slice(0, -1), plan.shin.top] });
   const bends = below.poses.map(([ankle, tilt]) => ({ ankleR: [ankle, 0, 0], subtalarR: [tilt, 0, 0] })), poses = [...foot.poses.map(poseOf), ...bends, ...plan.poses];
   for (const sex of SEXES) {
     const env = makeEnv(sex), leg = shin.build(env, shapes[sex], foot, lower, outline, outline[sex], bends, sex);
     const made = build(env, { points: leg.points, edges: leg.edges, rings: leg.rings, table: { table: outline, rows: outline[sex] } }, plan, table, sex);
-    const kept = process.env.KEEP ? made : prune(env, made.points, made.edges, poses, [...foot.shapes.map(shape => shape[0]), ...below.bones, ...plan.bones]);
+    const kept = process.env.KEEP ? made : prune(env, made.points, made.edges, poses, bones);
     const load = new Map();
     for (const p of kept.points) load.set(p.bone, (load.get(p.bone) || 0) + 1);
     const heavy = [...load].filter(([, n]) => n > plan.most).map(([bone, n]) => `${bone} ${n}`);
     console.log(`${sex}: ${made.points.length} points, ${made.edges.length} links; kept ${kept.points.length} points, ${kept.edges.length} links`);
     if (process.env.SHOW) for (const line of report(made)) console.log(line);
     if (heavy.length) throw new Error(`More than ${plan.most} points on ${heavy.join(', ')}.`);
-    stores[sex] = tidy(kept);
+    stores[sex] = both(tidy(kept), others(old[sex], bones));
   }
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);

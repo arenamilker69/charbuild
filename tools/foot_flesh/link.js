@@ -33,7 +33,8 @@ function makeEnv(sex) {
   const faces = name => mesh(name).faces;
   const named = name => mesh(name).name;
   const joint = id => { J.resetValues(body); return P.jointPoint(body, id); };
-  return { rest, local, pose, posed, bone, bonePosed, faces, named, joint };
+  const range = id => J.meta(body, id).limits;
+  return { rest, local, pose, posed, bone, bonePosed, faces, named, joint, range };
 }
 function poseOf([base, middle, end, tilt, side]) {
   const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };
@@ -44,6 +45,14 @@ function tidy({ points, edges }) {
   const id = new Map(points.map((p, i) => [p.id, i + 1]));
   const links = edges.map(([a, b]) => [id.get(a), id.get(b)].sort((x, y) => x - y)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   return { nextId: points.length + 1, points: points.map(p => ({ id: id.get(p.id), bone: p.bone, local: p.local })), edges: links };
+}
+function others(store, bones) {
+  const points = (store ? store.points : []).filter(p => !bones.includes(p.bone.replace(/_R$/, ''))), ids = new Set(points.map(p => p.id));
+  return { points, edges: (store ? store.edges : []).filter(([a, b]) => ids.has(a) && ids.has(b)) };
+}
+function both(first, second) {
+  const shift = Math.max(0, ...first.points.map(p => p.id));
+  return tidy({ points: [...first.points, ...second.points.map(p => Object.assign({}, p, { id: p.id + shift }))], edges: [...first.edges, ...second.edges.map(([a, b]) => [a + shift, b + shift])] });
 }
 function link(store, sex, plan) {
   const env = makeEnv(sex), joined = join(env, store, plan);
@@ -63,4 +72,4 @@ if (require.main === module) {
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);
 }
-module.exports = { link, makeEnv, poseOf, tidy, SEXES, HEIGHT };
+module.exports = { link, makeEnv, poseOf, tidy, others, both, SEXES, HEIGHT };
