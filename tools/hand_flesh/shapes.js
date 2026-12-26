@@ -15,8 +15,8 @@ if (require.main === module) {
   const output = process.argv[2] || path.join(__dirname, 'shapes.json');
   const plan = JSON.parse(fs.readFileSync(path.join(__dirname, 'plan.json'), 'utf8')), stores = {};
   for (const sex of SEXES) {
-    stores[sex] = shapes(sex, plan.shapes);
-    console.log(`${sex}: ${plan.shapes.length} shapes, ${stores[sex].points.length} points, ${stores[sex].edges.length} links`);
+    stores[sex] = shapes(sex, plan.shapes[sex]);
+    console.log(`${sex}: ${plan.shapes[sex].length} shapes, ${stores[sex].points.length} points, ${stores[sex].edges.length} links`);
   }
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);

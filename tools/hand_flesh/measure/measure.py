@@ -6,8 +6,8 @@ PLAN = json.load(open(os.path.join(HERE, 'hands.json')))
 BONES = json.load(open(paths.work('hand_bones.json')))
 FINGERS = ['index', 'middle', 'ring', 'little']
 F = [0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
-U = [round(-0.1 + 0.1 * i, 1) for i in range(13)]
-V = [0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0]
+U = [round(0.1 * i, 1) for i in range(11)]
+EDGE = 0.06
 
 def trace(h, tip, base):
     tip, base = np.array(tip, float), np.array(base, float)
@@ -29,7 +29,7 @@ def trace(h, tip, base):
     while h.at(*(tip + d * s)) is None: s -= h.res * 0.5
     return tip + d * s, d
 
-def march(h, tip, d, thumb):
+def march(h, tip, d):
     def centre(s):
         p = tip - d * s
         t = h.at(*p)
@@ -38,11 +38,9 @@ def march(h, tip, d, thumb):
         flat, e1, e2 = h.section(p, way)
         if flat is None: return None
         lo, hi = flat.min(0), flat.max(0)
-        size = hi - lo
-        if thumb:
-            turned = (flat - flat.mean(0)) @ np.linalg.svd(flat - flat.mean(0))[2].T
-            size = np.ptp(turned, axis=0)
-        return p + e1 * (lo[0] + hi[0]) / 2 + e2 * (lo[1] + hi[1]) / 2, size
+        mid = (lo + hi) / 2
+        size = np.sort(np.ptp((flat - mid) @ np.linalg.svd(flat - mid)[2].T, axis=0))[::-1]
+        return p + e1 * mid[0] + e2 * mid[1], size
     a = centre(0.5)
     way = unit(centre(1.1) - a)
     end, rows = a - way * 0.5, []
@@ -71,7 +69,7 @@ def measure(key):
     flat = lambda p: ((p - h.c) @ h.B.T)[:2]
     def look():
         lines = {name: trace(h, flat(tip), flat(base)) for name, (tip, base) in guess.items()}
-        return lines, {name: march(h, tip, d, name == 'thumb') for name, (tip, d) in lines.items()}
+        return lines, {name: march(h, tip, d) for name, (tip, d) in lines.items()}
     lines, got = look()
     pts = np.concatenate([np.array(got[name][3]) for name in FINGERS])
     normal = np.linalg.svd(pts - pts.mean(0))[2][2]
@@ -85,43 +83,51 @@ def measure(key):
     h.f = h.f[~near[h.f].any(1)]
     h.frame(h.B[0], h.B[2])
     aw = flat(wrist)[0]
-    scale = e['scale'] if isinstance(e['scale'], (int, float)) else (lines['middle'][0][0] - aw) / (BONES[e['sex']]['hand'] / 1000)
+    web = {name: lines[name][0] - lines[name][1] * got[name][0] for name in got}
+    span = np.linalg.norm(web['index'] - web['little'])
+    scale = e['scale'] if isinstance(e['scale'], (int, float)) else span / (BONES[e['sex']]['span'] / 1000)
     mm = 1000 / scale
-    digits, knuckles = {}, {}
+    digits = {}
     for name, (free, rows, end, mids) in got.items():
         s = np.array([r[0] for r in rows])
         size = np.array([r[1] for r in rows])
-        if name == 'thumb': size = np.sort(size, axis=1)[:, ::-1]
         digits[name] = {'free': round(float(free * mm), 1), 'f': F, 'width': [round(float(np.interp(f * free, s, size[:, 0]) * mm), 1) for f in F], 'depth': [round(float(np.interp(f * free, s, size[:, 1]) * mm), 1) for f in F]}
-        knuckles[name] = lines[name][0] - lines[name][1] * free
     radial = np.sign(lines['thumb'][0][1] - lines['middle'][0][1])
     col = int((aw + h.half) / h.res)
     rows_in = np.where(h.mask[:, col])[0]
     b = sorted([rows_in.min() * h.res - h.half, (rows_in.max() + 1) * h.res - h.half], reverse=bool(radial > 0))
     side = np.array([0, radial])
-    K = [knuckles['index'] + side * digits['index']['width'][-1] / mm / 2] + [knuckles[n] for n in FINGERS] + [knuckles['little'] - side * digits['little']['width'][-1] / mm / 2]
-    K = np.array(K)
+    K = np.array([web['index'] + side * digits['index']['width'][-1] / mm / 2] + [web[n] for n in FINGERS] + [web['little'] - side * digits['little']['width'][-1] / mm / 2])
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(K, axis=0), axis=1))])
     run /= run[-1]
-    place = lambda u, v: (lambda w, k: w + (k - w) * u)(np.array([aw, b[0] + (b[1] - b[0]) * v]), np.array([np.interp(v, run, K[:, 0]), np.interp(v, run, K[:, 1])]))
+    place = lambda u, v: (lambda w, k: w + (k - w) * u)(np.array([aw, b[0] + (b[1] - b[0]) * v]), np.array([np.interp(v, run, K[:, 0]), np.interp(v, run, K[:, 1])]) if 0 <= v <= 1 else K[0 if v < 0 else 5] + (K[5] - K[0]) * (v if v < 0 else v - 1))
     def sample(p):
-        box = [h.at(p[0] + i * h.res, p[1] + j * h.res) for i in (-4, 0, 4) for j in (-4, 0, 4)]
-        box = [t for t in box if t is not None and t[0] - t[1] > 0.1]
-        return (max(t[0] for t in box), max(t[0] - t[1] for t in box)) if box else None
-    thick, drop = [], []
+        box = [h.at(p[0] + i * h.res, p[1] + j * h.res) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        box = [t for t in box if t is not None]
+        return (float(np.median([t[0] for t in box])), float(np.median([t[0] - t[1] for t in box]))) if len(box) > 4 else None
+    def edge(u, way):
+        v = float(run[1] if way < 0 else run[4])
+        while abs(v - 0.5) < 1.0 and sample(place(u, v + way * 0.005)) is not None: v += way * 0.005
+        return v
+    top, thick, out = [], [], []
     for u in U:
-        row = [sample(place(u, v)) for v in V]
-        ok = [i for i, t in enumerate(row) if t]
-        high = max(row[i][0] for i in ok)
-        deep = [float(np.interp(i, ok, [row[k][1] for k in ok])) for i in range(len(V))]
-        if e.get('under'): deep = [min(t, deep[V.index(0.5)]) if v < 0.5 else t for t, v in zip(deep, V)]
-        thick.append([round(float(t * mm), 1) for t in deep])
-        drop.append([round(float(np.interp(i, ok, [high - row[k][0] for k in ok]) * mm), 1) for i in range(len(V))])
-    for name in digits: digits[name]['knuckle'] = digits[name]['depth'][-1]
-    wide = [t[0] - t[1] for t in (h.at(aw, y) for y in np.arange(min(b), max(b), h.res)) if t]
-    out = {'statue': e['statue'], 'units per metre': round(float(scale), 2), 'hand': round((lines['middle'][0][0] - aw) * mm, 1), 'wrist': {'width': round(float(abs(b[1] - b[0]) * mm), 1), 'thick': round(float(max(wide) * mm), 1)}, 'webs': {name: round(float(run[i + 1]), 3) for i, name in enumerate(FINGERS)}, 'digits': digits, 'palm': {'u': U, 'v': V, 'thick': thick, 'drop': drop}}
+        lo, hi = edge(u, -1), edge(u, 1)
+        at = [lo + (hi - lo) * EDGE] + [float(run[i + 1]) for i in range(4)] + [hi - (hi - lo) * EDGE]
+        row = [sample(place(u, v)) for v in at]
+        high = max(t[0] for t in (sample(place(u, v)) for v in np.linspace(lo, hi, 40)) if t)
+        wide = np.linalg.norm(place(u, 1) - place(u, 0))
+        top.append([(high - t[0]) * mm if t else None for t in row])
+        thick.append([t[1] * mm if t and t[1] > 0.1 else None for t in row])
+        out.append([round(float(-lo * wide * mm), 1), round(float((hi - 1) * wide * mm), 1)])
+    for grid in (top, thick):
+        for c in range(6):
+            ok = [i for i in range(len(U)) if grid[i][c] is not None]
+            for i in range(len(U)): grid[i][c] = round(float(np.interp(i, ok, [grid[k][c] for k in ok])), 1)
+    for row in thick: row[:3] = [min(t, row[3]) for t in row[:3]]
+    across = [t[0] - t[1] for t in (h.at(aw, y) for y in np.arange(min(b), max(b), h.res)) if t]
+    out_ = {'statue': e['statue'], 'units per metre': round(float(scale), 2), 'hand': round(float((lines['middle'][0][0] - aw) * mm), 1), 'span': round(float(span * mm), 1), 'wrist': {'width': round(float(abs(b[1] - b[0]) * mm), 1), 'thick': round(float(max(across) * mm), 1)}, 'webs': {name: round(float(run[i + 1]), 3) for i, name in enumerate(FINGERS)}, 'digits': digits, 'palm': {'u': U, 'edge': EDGE, 'top': top, 'thick': thick, 'out': out}}
     picture(h, key, lines, got, K, place)
-    return out
+    return out_
 
 def picture(h, key, lines, got, K, place):
     shade = np.nan_to_num((h.top - np.nanmin(np.where(h.mask, h.top, np.nan))) / 6, nan=1.0, neginf=1.0)
@@ -140,7 +146,7 @@ if __name__ == '__main__':
     for key in sys.argv[1:] or list(PLAN):
         table[PLAN[key]['sex']] = measure(key)
         t = table[PLAN[key]['sex']]
-        print(key, 'units per metre', t['units per metre'], 'hand', t['hand'], 'wrist', t['wrist'])
-        for name, d in t['digits'].items(): print('  %-6s free %5.1f knuckle %4.1f width %s depth %s' % (name, d['free'], d['knuckle'], d['width'], d['depth']))
-        for u, row, low in zip(U, t['palm']['thick'], t['palm']['drop']): print('  u %4.1f thick %s drop %s' % (u, row, low))
+        print(key, 'units per metre', t['units per metre'], 'hand', t['hand'], 'span', t['span'], 'wrist', t['wrist'])
+        for name, d in t['digits'].items(): print('  %-6s free %5.1f width %s depth %s' % (name, d['free'], d['width'], d['depth']))
+        for u, a, b, c in zip(U, t['palm']['top'], t['palm']['thick'], t['palm']['out']): print('  u %4.1f top %s thick %s out %s' % (u, a, b, c))
     if len(table) == 2: json.dump(table, open(os.path.join(HERE, '..', 'outline.json'), 'w'), indent=1)

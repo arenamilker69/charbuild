@@ -1,165 +1,82 @@
 {
- "shapes": [
-  [
-   "HandScaphoid",
-   8,
-   0
+ "shapes": {
+  "male": [
+   ["HandScaphoid", 8, 0],
+   ["HandLuna", 8, 0],
+   ["HandTriquetrum", 8, 0],
+   ["HandPisiform", 8, 40],
+   ["HandTrapezium", 8, 120],
+   ["HandTrapezoideum", 8, 0],
+   ["HandCapitatum", 8, 0],
+   ["HandHamata", 8, 0],
+   ["HandMeta1", 16, 14],
+   ["HandMeta2", 10, 0],
+   ["HandMeta3", 10, 0],
+   ["HandMeta4", 10, 0],
+   ["HandMeta5", 10, 5],
+   ["HandProxP1", 16, 52],
+   ["HandProxP2", 16, 20],
+   ["HandProxP3", 16, 35],
+   ["HandProxP4", 16, 30],
+   ["HandProxP5", 16, 3],
+   ["HandMidP2", 16, 32],
+   ["HandMidP3", 16, 31],
+   ["HandMidP4", 16, 30],
+   ["HandMidP5", 16, 17],
+   ["HandDistP1", 16, 40],
+   ["HandDistP2", 16, 51],
+   ["HandDistP3", 16, 41],
+   ["HandDistP4", 16, 39],
+   ["HandDistP5", 16, 25]
   ],
-  [
-   "HandLuna",
-   8,
-   0
-  ],
-  [
-   "HandTriquetrum",
-   8,
-   0
-  ],
-  [
-   "HandPisiform",
-   8,
-   0
-  ],
-  [
-   "HandTrapezium",
-   8,
-   0
-  ],
-  [
-   "HandTrapezoideum",
-   8,
-   0
-  ],
-  [
-   "HandCapitatum",
-   8,
-   0
-  ],
-  [
-   "HandHamata",
-   8,
-   0
-  ],
-  [
-   "HandMeta1",
-   12,
-   0
-  ],
-  [
-   "HandMeta2",
-   10,
-   0
-  ],
-  [
-   "HandMeta3",
-   10,
-   0
-  ],
-  [
-   "HandMeta4",
-   10,
-   0
-  ],
-  [
-   "HandMeta5",
-   10,
-   0
-  ],
-  [
-   "HandProxP1",
-   12,
-   0
-  ],
-  [
-   "HandProxP2",
-   12,
-   0
-  ],
-  [
-   "HandProxP3",
-   12,
-   0
-  ],
-  [
-   "HandProxP4",
-   12,
-   0
-  ],
-  [
-   "HandProxP5",
-   12,
-   0
-  ],
-  [
-   "HandMidP2",
-   12,
-   0
-  ],
-  [
-   "HandMidP3",
-   12,
-   0
-  ],
-  [
-   "HandMidP4",
-   12,
-   0
-  ],
-  [
-   "HandMidP5",
-   12,
-   0
-  ],
-  [
-   "HandDistP1",
-   12,
-   0
-  ],
-  [
-   "HandDistP2",
-   12,
-   0
-  ],
-  [
-   "HandDistP3",
-   12,
-   0
-  ],
-  [
-   "HandDistP4",
-   12,
-   0
-  ],
-  [
-   "HandDistP5",
-   12,
-   0
+  "female": [
+   ["HandScaphoid", 8, 50],
+   ["HandLuna", 8, 0],
+   ["HandTriquetrum", 8, 0],
+   ["HandPisiform", 8, 0],
+   ["HandTrapezium", 8, 0],
+   ["HandTrapezoideum", 8, 0],
+   ["HandCapitatum", 8, 0],
+   ["HandHamata", 8, 0],
+   ["HandMeta1", 16, 0],
+   ["HandMeta2", 10, 0],
+   ["HandMeta3", 10, 0],
+   ["HandMeta4", 10, 0],
+   ["HandMeta5", 10, 0],
+   ["HandProxP1", 16, 0],
+   ["HandProxP2", 16, 0],
+   ["HandProxP3", 16, 14],
+   ["HandProxP4", 16, 36],
+   ["HandProxP5", 16, 26],
+   ["HandMidP2", 16, 24],
+   ["HandMidP3", 16, 22],
+   ["HandMidP4", 16, 32],
+   ["HandMidP5", 16, 86],
+   ["HandDistP1", 16, 0],
+   ["HandDistP2", 16, 47],
+   ["HandDistP3", 16, 27],
+   ["HandDistP4", 16, 64],
+   ["HandDistP5", 16, 69]
   ]
- ],
+ },
+ "fit": {
+  "skin": 3,
+  "tip": 6,
+  "rows": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+  "band": 12,
+  "miss": 20,
+  "weight": 0.01,
+  "steps": [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200]
+ },
  "parts": [
   {
    "name": "palm",
-   "bones": [
-    "HandScaphoid",
-    "HandLuna",
-    "HandTriquetrum",
-    "HandPisiform",
-    "HandTrapezium",
-    "HandTrapezoideum",
-    "HandCapitatum",
-    "HandHamata",
-    "HandMeta2",
-    "HandMeta3",
-    "HandMeta4",
-    "HandMeta5"
-   ],
+   "bones": ["HandScaphoid", "HandLuna", "HandTriquetrum", "HandPisiform", "HandTrapezium", "HandTrapezoideum", "HandCapitatum", "HandHamata", "HandMeta2", "HandMeta3", "HandMeta4", "HandMeta5"],
    "fingers": true
   },
   {
    "name": "thumb base",
-   "bones": [
-    "HandMeta1"
-   ],
+   "bones": ["HandMeta1"],
    "tent": [
     {
      "part": "palm"
@@ -168,58 +85,11 @@
   }
  ],
  "fingers": [
-  [
-   "HandMeta1",
-   "HandProxP1",
-   "HandDistP1"
-  ],
-  [
-   "HandProxP2",
-   "HandMidP2",
-   "HandDistP2"
-  ],
-  [
-   "HandProxP3",
-   "HandMidP3",
-   "HandDistP3"
-  ],
-  [
-   "HandProxP4",
-   "HandMidP4",
-   "HandDistP4"
-  ],
-  [
-   "HandProxP5",
-   "HandMidP5",
-   "HandDistP5"
-  ]
+  ["HandMeta1", "HandProxP1", "HandDistP1"],
+  ["HandProxP2", "HandMidP2", "HandDistP2"],
+  ["HandProxP3", "HandMidP3", "HandDistP3"],
+  ["HandProxP4", "HandMidP4", "HandDistP4"],
+  ["HandProxP5", "HandMidP5", "HandDistP5"]
  ],
- "spread": 0.5,
- "poses": {
-  "joints": [
-   "thumbCmc",
-   "thumbMcp",
-   "thumbIp",
-   "indexMcp",
-   "indexPip",
-   "indexDip",
-   "middleMcp",
-   "middlePip",
-   "middleDip",
-   "ringMcp",
-   "ringPip",
-   "ringDip",
-   "littleMcp",
-   "littlePip",
-   "littleDip"
-  ],
-  "count": 60,
-  "seed": 1
- },
- "statue": {
-  "skin": 3,
-  "back": 2,
-  "hand": 3,
-  "cover": 1.5
- }
+ "spread": 0.5
 }
