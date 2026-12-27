@@ -1,20 +1,27 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-253 points and 825 links on the male body, 257 and 817 on the female one,
-from the feet to the waist, each stored once and drawn on both sides.
-`tools/foot_flesh`, `tools/shin_flesh` and `tools/thigh_flesh` hold the
-recipes, the scripts and the details. `node tools/thigh_flesh/thigh.js`
-writes the legs. The hands have no flesh: it was removed and is being made
-again in `tools/hand_flesh`.
+635 points and 2127 links on the male body, 636 and 2169 on the female one,
+from the feet to the waist and on the hands, each stored once and drawn on
+both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh` and
+`tools/hand_flesh` hold the recipes, the scripts and the details.
+`node tools/thigh_flesh/thigh.js` writes the legs and
+`node tools/hand_flesh/hand.js` the hands. Each keeps the other's flesh in
+the file, the legs first.
 
-The toes and the front of the foot are made with **Auto-shape** at **Flesh %**
-0: 8 points around every bone. The shapes are then joined by links. The front
-of the foot is one tight wrap of links around the points of the midfoot bones,
-the metatarsals and the sesamoids, with every point taken out that the wrap
-does not need to hold those bones; a second wrap around it and the base of
-each toe joins the toes. Every toe bone keeps its own shape and shares one
-more wrap with the next bone of its toe.
+Toes and hands are made the same way. Every bone gets one **Auto-shape** and
+keeps it whole: all its points and all the links of the shape. Links are only
+added, and only between neighbouring shapes: around each joint a short band
+of links goes from the end of one shape to the end of the next. No link joins
+two toes or two fingers, and none runs past a joint to the far end of a bone.
+So when a joint bends, only the short band around it is stretched.
+
+On the foot these bones are the 14 toe bones and the 5 metatarsals, each with
+8 points at **Flesh %** 0. Each toe's first bone has its band to its own
+metatarsal. Behind the toes the front of the foot is one tight wrap of links
+around points of the midfoot bones, the metatarsals and the sesamoids. The
+midfoot bones and the sesamoids do not keep their whole shapes: of their
+Auto-shape points only those the wrap needs are in it.
 
 The shins are five rings of points around the tibia and the fibula: a ring of
 6 above the ankle, at 0.15 of the shin's height, a ring of 6 where the calf
@@ -72,7 +79,24 @@ the ankle's are: the knee is angular when bent, a pointed wedge beyond 90
 degrees. The flat skin of the hips is 4 mm off the measured shape in the mean
 and up to 14 mm; under the female buttock it fills the fold by up to 24 mm.
 
-Then every piece of skin that cannot be seen from outside in any pose of the
-toes, the foot, the ankle, the knee and the hip is removed, with the links and
-points only it used. Of the 112 points on the toe bones 106 are left on the
-male foot and 111 on the female one; all other points stay.
+Nothing is taken out afterwards: every point and link the tools make is in
+the file.
+
+On the hand all 27 bones have their Auto-shape: 8 points on a wrist bone, 10
+on metacarpals 2 to 5 and 16 on every bone of a finger or of the thumb. The
+**Flesh %** of each shape comes from a statue's hand, the open hand of the
+Artemision Zeus (or Poseidon) for the male body and the lower hand of the
+Venus Cesarini for the female one. A finger bone's shape grows until its cut
+across is as large as the statue's finger at that place; an end bone stops
+when its shape reaches 6 mm past the bone. The shapes of the wrist bones and
+metacarpals 2 to 5 grow until the wrap around them is as thick as the
+statue's palm, as nearly as they can. Bands join the bones of each finger and
+of the thumb, each finger to its own metacarpal, the thumb's metacarpal to
+the trapezium and, as the web of the thumb, to the index finger's metacarpal.
+The wrist bones and metacarpals 2 to 5 do not move against each other: one
+wrap of links around all their shapes closes the hollows between them.
+
+Fingers and toes are angular: every bone is a block of its own, and at each
+joint a step shows where two shapes differ in thickness. The toes are thin:
+at 0 % a shape is as thin as its bone. The palm is one block with flat faces,
+without hollow or knuckles, and the flesh ends flat at the wrist.

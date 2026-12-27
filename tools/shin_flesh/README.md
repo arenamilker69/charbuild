@@ -20,9 +20,8 @@ with nothing else in it. The file in the repository is written by
 adds knee, thigh and hips, and by `tools/hand_flesh/hand.js`, which adds the
 hands.
 It reads no flesh file: the foot comes from `shapes.json` and `plan.json` in
-`tools/foot_flesh`. A run takes about two and a half minutes: more than one
-tuning the ankle skin, the rest pruning.
-`KEEP=1 node tools/shin_flesh/shin.js trial.json` leaves the pruning out;
+`tools/foot_flesh`. A run takes about two minutes, most of them tuning the
+ankle skin.
 `SHOW=1` also lists the marks of the ankle skin before and after tuning, its
 sharpest folds in every pose and its faces. With an unchanged plan the same
 file comes out again.
@@ -204,13 +203,14 @@ shin: 0 at the ankle and 1 at the top of the tibia.
    neighbouring rings along the edges of the wrap around both, and the top
    ring is closed by a lid (`cap`).
 
-9. **Pruning.** `tools/foot_flesh/prune.js`, as for the feet, over the poses
-   of the foot's plan and the twelve of this one. The run stops if a bone
-   then carries more than `most` points.
+9. **Toes.** `tools/foot_flesh/whole.js` adds the toes: the whole
+   Auto-shapes of the toe bones and the metatarsals and the bands between
+   them, as `links` in the foot's plan says. Nothing is taken out. The run
+   stops if a bone then carries more than `most` points.
 
 | | Male | Female |
 |---|---|---|
-| Points of the toes and the front of the foot | 123 | 121 |
+| Points of the toes and the front of the foot | 155 | 155 |
 | Points of the five rings | 32 | 32 |
 | Points on the rim, the instep among them | 7 | 8 |
 | Marks between ring 0 and the rim | 19 | 19 |
@@ -220,16 +220,14 @@ shin: 0 at the ankle and 1 at the top of the tibia.
 | Sharpest fold in a pose, degrees | 57 | 53 |
 | Flat skin off the form, root mean square in mm | 4.4 | 2.8 |
 | Points moved outward, the furthest in mm | 11, 1.1 | 11, 1.2 |
-| All points and links | 181, 624 | 180, 591 |
-| Points and links after pruning | 175, 577 | 179, 570 |
+| All points and links | 213, 696 | 214, 694 |
 
-The pruning takes points from the toes only, 6 on the male foot and one on
-the female one. Points on each bone in the file:
+Points on each bone in the file:
 
 | Bones | Male | Female |
 |---|---|---|
-| Toe bones | 106 | 111 |
-| Metatarsals | 12 | 11 |
+| Toe bones | 112 | 112 |
+| Metatarsals | 44 | 45 |
 | Sesamoids | 2 | 3 |
 | Cuneiforms | 4 | 3 |
 | Navicular | 2 | 2 |

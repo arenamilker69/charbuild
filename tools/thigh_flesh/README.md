@@ -17,8 +17,7 @@ writes `standard_flesh.json` in the repository root, or the file given as
 argument. The feet come from `tools/foot_flesh`, the shins from
 `tools/shin_flesh`. Flesh that the file already holds on other bones, the
 hands of `tools/hand_flesh`, stays in it, after the legs. A run takes about
-four minutes.
-`KEEP=1 node tools/thigh_flesh/thigh.js trial.json` leaves the pruning out;
+three minutes.
 `SHOW=1` also lists how far each mark was moved off the bones and how deep
 the hidden marks lie. With an unchanged plan the same file comes out again.
 
@@ -106,21 +105,19 @@ parts of the thigh: 0 at the knee joint, 1 at the hip joint.
    points are linked without being a planned face: the page would draw them
    as one.
 
-8. **Pruning.** `tools/foot_flesh/prune.js` over the poses of the foot's and
-   the shin's plan and the 24 under `poses`, with the bones under `bones`
-   added. The run stops if a bone then carries more than `most` points.
+8. **Toes.** `tools/foot_flesh/whole.js` adds the toes, as in the shin tool.
+   Nothing is taken out. The run stops if a bone then carries more than
+   `most` points.
 
 | | Male | Female |
 |---|---|---|
-| Points and links before pruning | 259, 874 | 258, 840 |
-| Points and links in the file | 253, 825 | 257, 817 |
+| Points and links of the legs in the file | 291, 946 | 292, 943 |
 | Marks of the knee, the hips, the top of the thigh | 19, 39, 2 | 19, 39, 2 |
 | Mark moved furthest off the bones, mm | 12.9 | 8.7 |
 | Hidden marks under the skin at rest, least, mm | 3.8 | 3.6 |
 
-The pruning takes points from the toes only. Points on each bone in the
-file, the same on both bodies: thigh bone 20, kneecap 17, tibia 20, fibula
-19, pelvis 20, sacrum 19.
+Points on each bone in the file, the same on both bodies: thigh bone 20,
+kneecap 17, tibia 20, fibula 19, pelvis 20, sacrum 19.
 
 Checked on the file, both bodies:
 
@@ -128,8 +125,6 @@ Checked on the file, both bodies:
   be seen from outside: every third point of these bones, from 60
   directions, in 32 poses: rest, the page's whole-body poses, the ends of
   knee and hip, and 10 random ones.
-- No pruned face is the first thing a ray hits, with 2.9 million rays a body
-  in 30 poses.
 - No face on a hidden mark shows at rest.
 - Feet and shins are the points and links of the shin tool, except the
   shin's top ring and lid.
