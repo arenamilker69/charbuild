@@ -1,13 +1,12 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-524 points and 1815 links on the male body, 531 and 1817 on the female one,
-from the feet to the waist and on the hands, each stored once and drawn on
-both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh` and
-`tools/hand_flesh` hold the recipes, the scripts and the details.
-`node tools/thigh_flesh/thigh.js` writes the legs and
-`node tools/hand_flesh/hand.js` the hands. Each keeps the other's flesh in
-the file, the legs first.
+253 points and 825 links on the male body, 257 and 817 on the female one,
+from the feet to the waist, each stored once and drawn on both sides.
+`tools/foot_flesh`, `tools/shin_flesh` and `tools/thigh_flesh` hold the
+recipes, the scripts and the details. `node tools/thigh_flesh/thigh.js`
+writes the legs. The hands have no flesh: it was removed and is being made
+again in `tools/hand_flesh`.
 
 The toes and the front of the foot are made with **Auto-shape** at **Flesh %**
 0: 8 points around every bone. The shapes are then joined by links. The front
@@ -77,19 +76,3 @@ Then every piece of skin that cannot be seen from outside in any pose of the
 toes, the foot, the ankle, the knee and the hip is removed, with the links and
 points only it used. Of the 112 points on the toe bones 106 are left on the
 male foot and 111 on the female one; all other points stay.
-
-The hands are made as the toes are: every bone gets one **Auto-shape** and
-nothing else places a point, 8 points on a wrist bone, 10 on metacarpals 2 to
-5 and 16 on every bone of a finger or of the thumb. The **Flesh %** of each
-shape comes from a statue's hand, the open hand of the Artemision Zeus (or
-Poseidon) for the male body and the lower hand of the Venus Cesarini for the
-female one. A finger bone's shape grows until its cut across is as large as
-the statue's finger at that place; an end bone stops when its shape reaches
-6 mm past the bone. The shapes of the wrist bones and metacarpals 2 to 5
-grow until the wrap around them is as thick as the statue's palm, as nearly
-as they can. Then links join the shapes, as in the toes: the palm is one
-wrap, a second wrap joins it to the base of every finger, a tent of skin ties
-the thumb's metacarpal to it, and each two neighbouring bones of a finger
-share a wrap. Every bone keeps its whole shape; nothing is pruned. The hand
-is angular: a finger is three tapering blocks, the palm is one block with
-flat faces, without hollow or knuckles, and the flesh ends flat at the wrist.
