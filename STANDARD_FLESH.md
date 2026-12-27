@@ -1,7 +1,7 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-498 points and 1688 links on the male body, 507 and 1695 on the female one,
+524 points and 1815 links on the male body, 531 and 1817 on the female one,
 from the feet to the waist and on the hands, each stored once and drawn on
 both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh` and
 `tools/hand_flesh` hold the recipes, the scripts and the details.
@@ -78,17 +78,18 @@ toes, the foot, the ankle, the knee and the hip is removed, with the links and
 points only it used. Of the 112 points on the toe bones 106 are left on the
 male foot and 111 on the female one; all other points stay.
 
-The hands are rings of points as well, but not on a measured outline: every
-side of a ring lies a set number of mm outside the bones, about 2 mm on the
-back of the hand, 3 to 8 mm on the palm side and up to 13 mm on the ball of
-the thumb, 0.85 of that on the female hand. Every finger bone has a solid of
-its own, a ring of six at each end, and the end bone a third, small ring at
-the fingertip. The wrist bones and metacarpals 2 to 5 move together and share
-one solid, the palm: five rings of eight. The thumb's metacarpal has two rings
-of eight. The palm is one wrap of links; a second wrap joins it to the base of
-every finger, a tent of skin ties the thumb's metacarpal to it, and each two
-neighbouring bones of a finger share a wrap, as in the toes. Where two fingers
-would touch, the sides that face each other lose flesh down to 0.5 mm over the
-bone. Skin never seen from outside at rest and in 150 random poses of the
-finger joints is removed. The palm is a block with flat faces, without hollow
-or knuckles, the fingers are six-sided, and the flesh ends flat at the wrist.
+The hands are made as the toes are: every bone gets one **Auto-shape** and
+nothing else places a point, 8 points on a wrist bone, 10 on metacarpals 2 to
+5 and 16 on every bone of a finger or of the thumb. The **Flesh %** of each
+shape comes from a statue's hand, the open hand of the Artemision Zeus (or
+Poseidon) for the male body and the lower hand of the Venus Cesarini for the
+female one. A finger bone's shape grows until its cut across is as large as
+the statue's finger at that place; an end bone stops when its shape reaches
+6 mm past the bone. The shapes of the wrist bones and metacarpals 2 to 5
+grow until the wrap around them is as thick as the statue's palm, as nearly
+as they can. Then links join the shapes, as in the toes: the palm is one
+wrap, a second wrap joins it to the base of every finger, a tent of skin ties
+the thumb's metacarpal to it, and each two neighbouring bones of a finger
+share a wrap. Every bone keeps its whole shape; nothing is pruned. The hand
+is angular: a finger is three tapering blocks, the palm is one block with
+flat faces, without hollow or knuckles, and the flesh ends flat at the wrist.

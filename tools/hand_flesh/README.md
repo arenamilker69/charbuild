@@ -18,7 +18,7 @@ flesh each shape gets. `plan.json` is the whole recipe. Four steps:
    node tools/hand_flesh/percent.js
    ```
 
-   It takes about five minutes. For every bone under `shapes` in `plan.json`
+   It takes four to five minutes. For every bone under `shapes` in `plan.json`
    it makes the Auto-shape with the listed **Points** at **Flesh %** 0, finds
    the Flesh % at which the shape is as big as the statue says, and writes
    that number into `plan.json`. `shapes` is a list for each body:
@@ -26,30 +26,33 @@ flesh each shape gets. `plan.json` is the whole recipe. Four steps:
    to 5 and 16 on every bone of a finger or of the thumb: 344 points a body.
    - **Fingers and thumb**, 15 bones. The shape at 0 % is cut across at the
      middle of its bone. The statue's finger is cut at the same share of
-     its free length, from the fingertip to the web. Flesh % is the growth
-     that gives the shape's cut the area of the statue's cut, never less
-     than 0. The thumb's metacarpal lies inside the hand; it is compared
-     with the statue's thumb at its web. An end bone gets no more Flesh %
-     than lets its shape reach `tip` mm past the tip of the bone. That
-     holds back the thumb and the index finger of the male hand (40 for 59,
-     51 for 94) and the index and the little finger of the female hand (47
-     for 56, 69 for 76).
+     its free length, from the fingertip to the web; on the model that
+     length counts `skin` mm of flesh over the tip of the bone and ends
+     halfway along the first finger bone. Flesh % is the growth that gives
+     the shape's cut the area of the statue's cut, never less than 0. The
+     thumb's metacarpal lies inside the hand; it is compared with the
+     statue's thumb at its web. An end bone gets no more Flesh % than lets
+     its shape reach `tip` mm past the tip of the bone. That holds back the
+     thumb and the index finger of the male hand (40 for 59, 51 for 94) and
+     the index and the little finger of the female hand (47 for 56, 69 for
+     76).
    - **Palm**, the eight wrist bones and metacarpals 2 to 5. They move
      together. One tight wrap around their twelve shapes is measured as the
      statue's palm was: on eight rows (`rows`) from the wrist line, at the
      end of the radius, to 0.7 of the way to the webs, and on five lines,
      one through each finger web and one near the edge on the little
      finger's side. Wanted on each spot: the back of the hand as far below
-     the highest bone point of that row as the statue's back lies below its
-     own highest point, and the palm side below it by the statue's
-     thickness. Wanted on each row: the little finger's edge as far outside
-     as on the statue. Bone after bone tries every Flesh % under `steps`,
-     and the one with the smallest sum of squared errors in mm stays, until
-     no bone changes. `weight` times the square of each Flesh % is added to
-     the sum, so a bone that changes nothing stays at 0. A row the wrap does
-     not reach counts as `miss` mm off in every number. The line near the
-     thumb's edge is left out: on the statue the ball of the thumb lies
-     there, on the model that is the shape of the thumb's metacarpal.
+     the highest bone point of that row, `band` mm to either side of it
+     along the hand, as the statue's back lies below its own highest point,
+     and the palm side below it by the statue's thickness. Wanted on each
+     row: the little finger's edge as far outside as on the statue. Bone
+     after bone tries every Flesh % under `steps`, and the one with the
+     smallest sum of squared errors in mm stays, until no bone changes.
+     `weight` times the square of each Flesh % is added to the sum, so a
+     bone that changes nothing stays at 0. A row the wrap does not reach
+     counts as `miss` mm off in every number. The line near the thumb's
+     edge is left out: on the statue the ball of the thumb lies there, on
+     the model that is the shape of the thumb's metacarpal.
 
    The numbers it found:
 
@@ -72,8 +75,8 @@ flesh each shape gets. `plan.json` is the whole recipe. Four steps:
    Points and Flesh %, for both bodies, and writes `shapes.json`. It runs the
    page's own code, so the file holds what the page gives: select the bone,
    open the Flesh popup (`B`), set **Points** and **Flesh %**, press **Add
-   shape**, and at the end **Save flesh JSON**. It takes about five minutes.
-   Nothing else places points and no point is moved afterwards.
+   shape**, and at the end **Save flesh JSON**. It takes four to five
+   minutes. Nothing else places points and no point is moved afterwards.
 4. **Links.** Run
 
    ```
@@ -108,9 +111,9 @@ flesh each shape gets. `plan.json` is the whole recipe. Four steps:
    uses is dropped: 271 of the 344 points and 990 links are left on the male
    hand, 274 points and 1000 links on the female one.
 
-Checked on both bodies, at rest and in 31 random poses of the wrist, the
-thumb and the fingers, from 60 directions: no point of a hand bone can be
-seen from outside.
+Checked on both bodies in 42 poses of the thumb and the fingers, 12 set ones
+such as rest, fist and spread and 30 random ones, from 60 directions: no
+point of a hand bone can be seen from outside.
 
 What is still wrong:
 
@@ -122,6 +125,9 @@ What is still wrong:
   much more flesh on the nail side as on the pad, and it gets longer: the
   shape of an end bone reaches up to 6 mm past the bone, and where its
   Flesh % was held back the fingertip is thinner than the statue's.
+- The palm meets the statue's thickness only roughly. On the male hand it
+  is within 6 mm on most spots, 12 mm too thin at the wrist line under the
+  little finger and 9 mm too thick before its knuckle.
 - The statues' hands have other proportions than the skeletons'. The female
   skeleton has a long, narrow hand, and the wrist bones alone are deeper
   than the statue's palm is thick: there the palm is up to 11 mm thicker
@@ -135,6 +141,7 @@ What is still wrong:
 
 `outline.json` holds for each body, in mm:
 
+- `units per metre`: the scale of the scan.
 - `hand`, `span`, `wrist`: the length from the wrist line to the tip of the
   middle finger, the distance from the web of the index finger to the web of
   the little finger, and the width and thickness at the wrist line.
@@ -150,12 +157,12 @@ What is still wrong:
   thickness there, and `out` how far the two edges lie outside the outer
   lines.
 
-The male hand is the flat, open hand of the stretched arm of the Zeus or
-Poseidon of Artemision, the female one the lower hand of the Venus Cesarini,
-open, with straight fingers. The other statues have no open hand with
-straight fingers that a scan shows whole: the Doryphoros, the Ares Borghese
-and the Borghese Gladiator have closed or half-closed hands, the Boxer at
-Rest wears thongs.
+The male hand is the flat, open hand of the stretched arm of the Artemision
+Zeus (or Poseidon), the female one the lower hand of the Venus Cesarini,
+open, with straight fingers. Other statues were looked at and not used: the
+hands of the Doryphoros, the Ares Borghese and the Borghese Gladiator are
+closed or half closed, the Boxer at Rest wears thongs. The raised hand of
+the Sabine woman is open, but its fingers are bent.
 
 `measure/` holds the scripts. They use the scans, the work folder and some
 scripts of `tools/shin_flesh/measure`; run its `scans.py` first as its README
