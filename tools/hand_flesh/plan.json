@@ -67,5 +67,28 @@
   "miss": 20,
   "weight": 0.01,
   "steps": [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200]
+ },
+ "links": {
+  "around": [
+   ["HandScaphoid", "HandLuna", "HandTriquetrum", "HandPisiform", "HandTrapezium", "HandTrapezoideum", "HandCapitatum", "HandHamata", "HandMeta2", "HandMeta3", "HandMeta4", "HandMeta5"]
+  ],
+  "between": [
+   ["HandMeta2", "HandProxP2"],
+   ["HandProxP2", "HandMidP2"],
+   ["HandMidP2", "HandDistP2"],
+   ["HandMeta3", "HandProxP3"],
+   ["HandProxP3", "HandMidP3"],
+   ["HandMidP3", "HandDistP3"],
+   ["HandMeta4", "HandProxP4"],
+   ["HandProxP4", "HandMidP4"],
+   ["HandMidP4", "HandDistP4"],
+   ["HandMeta5", "HandProxP5"],
+   ["HandProxP5", "HandMidP5"],
+   ["HandMidP5", "HandDistP5"],
+   ["HandTrapezium", "HandMeta1"],
+   ["HandMeta1", "HandProxP1"],
+   ["HandProxP1", "HandDistP1"],
+   ["HandMeta1", "HandMeta2"]
+  ]
  }
 }
