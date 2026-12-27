@@ -55,22 +55,6 @@ function thin(points, fixed, must) {
   h = hull(keep);
   return keep.filter((q, i) => h.used.has(i) || fixed.has(q.id));
 }
-function loopOf(tris) {
-  const next = new Map(), used = new Set();
-  for (const { t } of tris) for (const [a, b] of sides(t)) used.add(a + ',' + b);
-  for (const { t } of tris) for (const [a, b] of sides(t)) if (!used.has(b + ',' + a)) { if (next.has(a)) return null; next.set(a, b); }
-  if (!next.size) return null;
-  const start = next.keys().next().value, out = [start];
-  for (let v = next.get(start); v !== start; v = next.get(v)) { if (v === undefined || out.length > next.size) return null; out.push(v); }
-  return out.length === next.size ? out : null;
-}
-function ringOf(shape, d, spread) {
-  const facing = f => dot(f.n, d), best = Math.max(...shape.tris.map(facing));
-  let loop = loopOf(shape.tris.filter(f => facing(f) >= Math.min(spread, best - 1e-3)));
-  if (!loop) { const top = shape.tris.reduce((a, b) => (facing(a) > facing(b) ? a : b)); loop = loopOf(shape.tris.filter(f => dot(f.n, top.n) > 0.999)); }
-  if (!loop) throw new Error('No facing ring found.');
-  return loop.map(i => shape.pts[i]);
-}
 function wrap(pts, add, has) {
   const h = hull(pts), by = new Map();
   h.tris.forEach((f, i) => { for (const [a, b] of sides(f.t)) { const k = key(a, b); if (!by.has(k)) by.set(k, []); by.get(k).push(i); } });
@@ -98,26 +82,17 @@ function join(env, store, plan, trim) {
   const centreOf = bone => { if (!centres.has(bone)) centres.set(bone, mean(pointsOf([bone]))); return centres.get(bone); };
   const kept = {}, wraps = {};
   const pick = (rule, towards) => kept[rule.part].filter(q => (!rule.bones || rule.bones.includes(q.bone)) && (!towards || dot(sub(q.p, centreOf(q.bone)), sub(towards, centreOf(q.bone))) > 0));
-  const bases = plan.toes.flatMap(chain => {
-    const first = hull(pointsOf([chain[0]]));
-    return ringOf(first, unit(sub(first.c, centreOf(chain[1]))), plan.spread);
-  });
   for (const part of plan.parts) {
     const own = pointsOf(part.bones), held = (part.hold || []).flatMap(rule => pick(rule, mean(own))), fixed = new Set(held.map(q => q.id));
     const tight = thin([...own, ...held], fixed, corners(part.bones.flatMap(bone => env.bone(bone)))), skin = trim ? trim(part, tight) : tight;
     wrap(skin, add, has);
     kept[part.name] = skin.filter(q => !fixed.has(q.id));
     wraps[part.name] = skin.map(q => q.id);
-    if (part.toes) wrap([...skin, ...bases], add, has);
     if (part.tent) {
       const pts = [...kept[part.name], ...part.tent.flatMap(rule => pick(rule))], mine = new Set(kept[part.name].map(q => q.id));
       for (const f of hull(pts).tris) if (f.t.some(i => mine.has(pts[i].id))) for (const [a, b] of sides(f.t)) add(pts[a].id, pts[b].id);
     }
   }
-  for (const chain of plan.toes) chain.forEach((bone, i) => {
-    wrap(pointsOf([bone]), add, has);
-    if (i + 1 < chain.length) wrap([...pointsOf([bone]), ...pointsOf([chain[i + 1]])], add, has);
-  });
   const used = new Set(edges.flat());
   return { points: store.points.filter(p => used.has(p.id)), edges, wraps };
 }

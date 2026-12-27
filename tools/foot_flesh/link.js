@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const H = require('./load');
 const { join } = require('./join');
-const { prune } = require('./prune');
+const { whole, merge } = require('./whole');
 const SEXES = ['male', 'female'], HEIGHT = 1.722;
 
 function makeEnv(sex) {
@@ -36,11 +36,6 @@ function makeEnv(sex) {
   const range = id => J.meta(body, id).limits;
   return { rest, local, pose, posed, bone, bonePosed, faces, named, joint, range };
 }
-function poseOf([base, middle, end, tilt, side]) {
-  const pose = { subtalarR: [tilt, 0, 0], toe1MtpR: [base, side, 0], toe1IpR: [middle + end, 0, 0] };
-  for (let k = 2; k <= 5; k++) { pose[`toe${k}MtpR`] = [base, k % 2 ? side : -side, 0]; pose[`toe${k}PipR`] = [middle, 0, 0]; pose[`toe${k}DipR`] = [end, 0, 0]; }
-  return pose;
-}
 function tidy({ points, edges }) {
   const id = new Map(points.map((p, i) => [p.id, i + 1]));
   const links = edges.map(([a, b]) => [id.get(a), id.get(b)].sort((x, y) => x - y)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
@@ -55,8 +50,8 @@ function both(first, second) {
   return tidy({ points: [...first.points, ...second.points.map(p => Object.assign({}, p, { id: p.id + shift }))], edges: [...first.edges, ...second.edges.map(([a, b]) => [a + shift, b + shift])] });
 }
 function link(store, sex, plan) {
-  const env = makeEnv(sex), joined = join(env, store, plan);
-  return { joined, pruned: prune(env, joined.points, joined.edges, plan.poses.map(poseOf), plan.shapes.map(shape => shape[0])) };
+  const env = makeEnv(sex);
+  return merge(join(env, store, plan), whole(env, store, plan.links));
 }
 if (require.main === module) {
   const input = process.argv[2], output = process.argv[3];
@@ -65,11 +60,11 @@ if (require.main === module) {
   for (const sex of SEXES) {
     const store = stores[sex];
     if (!store || !store.points.length) continue;
-    const { joined, pruned } = link(store, sex, plan);
-    console.log(`${sex}: shapes ${store.points.length} points; joined ${joined.points.length} points, ${joined.edges.length} links; kept ${pruned.points.length} points, ${pruned.edges.length} links`);
-    stores[sex] = tidy(pruned);
+    const joined = link(store, sex, plan);
+    console.log(`${sex}: shapes ${store.points.length} points; joined ${joined.points.length} points, ${joined.edges.length} links`);
+    stores[sex] = tidy(joined);
   }
   fs.writeFileSync(output, JSON.stringify(stores));
   console.log('wrote ' + output);
 }
-module.exports = { link, makeEnv, poseOf, tidy, others, both, SEXES, HEIGHT };
+module.exports = { link, makeEnv, tidy, others, both, SEXES, HEIGHT };
