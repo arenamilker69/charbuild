@@ -74,21 +74,19 @@
   ],
   "between": [
    ["HandMeta2", "HandProxP2"],
-   ["HandProxP2", "HandMidP2"],
-   ["HandMidP2", "HandDistP2"],
    ["HandMeta3", "HandProxP3"],
-   ["HandProxP3", "HandMidP3"],
-   ["HandMidP3", "HandDistP3"],
    ["HandMeta4", "HandProxP4"],
-   ["HandProxP4", "HandMidP4"],
-   ["HandMidP4", "HandDistP4"],
    ["HandMeta5", "HandProxP5"],
-   ["HandProxP5", "HandMidP5"],
-   ["HandMidP5", "HandDistP5"],
    ["HandTrapezium", "HandMeta1"],
    ["HandMeta1", "HandProxP1"],
-   ["HandProxP1", "HandDistP1"],
    ["HandMeta1", "HandMeta2"]
+  ],
+  "joined": [
+   ["HandProxP1", "HandDistP1"],
+   ["HandProxP2", "HandMidP2", "HandDistP2"],
+   ["HandProxP3", "HandMidP3", "HandDistP3"],
+   ["HandProxP4", "HandMidP4", "HandDistP4"],
+   ["HandProxP5", "HandMidP5", "HandDistP5"]
   ]
  }
 }

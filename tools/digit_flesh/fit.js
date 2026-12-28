@@ -43,7 +43,6 @@ function band(joint, T, hullA, hullB) {
   });
 }
 function fit(env, model, margin, report) {
-  const DBG = +(process.env.FITDBG || 0);
   const c = model.chain, n = c.segments.length, poses = [], pushes = new Map(), moved = new Map(), ringJoint = new Map(), ahead = new Map();
   for (let j = 1; j < n; j++) {
     const t = c.turns[j], list = [], step = (t.flex + t.stretch) / Math.max(1, Math.ceil((t.flex + t.stretch) / 12.5));
@@ -77,13 +76,13 @@ function fit(env, model, margin, report) {
       let best = null;
       for (const f of s.faces) { const x = dot(f.n, sub(p, f.o)); if (!best || x > best.x) best = { x, f }; }
       left++;
-      if (DBG && rounds < DBG) console.log(`   r${rounds} ${s.name} point ${i} inside by ${(-best.x / MM).toFixed(2)}`);
+     
       push([s.refs[i]], best.f.n, 0.3 * MM - best.x, null);
     }));
     for (let i = 0; i < n; i++) for (const v of c.segments[i].verts) {
       const own = excess(hulls[i], v, margin);
       if (own.cap <= 0) {
-        if (own.skin > 0) { left++; if (DBG && rounds < DBG) console.log(`   r${rounds} bone ${i} v ${v.map(x => (x / MM).toFixed(1))} own skin ${(own.skin / MM).toFixed(2)} n ${own.face.n.map(x => x.toFixed(2))} pts ${own.face.refs.map(r => model.bones[i].rings.indexOf(r.ring) + '.' + r.k)}`); push(own.face.refs, own.face.n, own.skin, null); }
+        if (own.skin > 0) { left++; push(own.face.refs, own.face.n, own.skin, null); }
         continue;
       }
       const j = ringJoint.get(own.ring);
@@ -95,7 +94,7 @@ function fit(env, model, margin, report) {
         const between = excess(band(model.joints[j], T, hulls[j - 1], hulls[j]), vA, margin);
         if (between.cap <= 1e-9 && between.skin <= 0) continue;
         left++;
-        if (DBG && rounds < DBG) console.log(`   r${rounds} bone ${i} v ${v.map(x => (x / MM).toFixed(1))} joint ${j} at ${T.angle.toFixed(0)}: far cap ${(far.cap / MM).toFixed(2)} skin ${(far.skin / MM).toFixed(2)}; band cap ${(between.cap / MM).toFixed(2)} skin ${(between.skin / MM).toFixed(2)} n ${between.face ? between.face.n.map(x => x.toFixed(2)) : ''} pts ${between.face ? between.face.refs.map(r => r.side + r.k) : ''}`);
+       
         if (far.cap <= 0 && (between.cap > 1e-9 || far.skin < between.skin)) push(far.face.refs, far.face.n, far.skin, null);
         else if (between.cap <= 1e-9) push(between.face.refs, between.face.n, between.skin, T);
         else stuck++;
@@ -110,8 +109,6 @@ function fit(env, model, margin, report) {
       sum.set(k, (sum.get(k) || 0) + p.size);
     }
   }
-  if (process.env.FITDBG) model.bones.forEach(b => b.rings.forEach((ring, r) => { const m = moved.get(ring.poly || ring.pts); if (m) console.log(`      ${b.name} ring ${r}${ring.poly ? ' lean' : ' free'}: ${[...m].map(([k, x]) => k + ':' + (x / MM).toFixed(1)).join(' ')}`); }));
-  if (DBG) model.joints.forEach(j => { if (j && j.moved) console.log(`      joint ${j.j}: top points ${(j.moved / MM).toFixed(1)} mm further on`); });
   const most = Math.max(0, ...[...moved.values()].flatMap(m => [...m.values()]));
   if (report) report(`  ${model.name}: ${rounds} rounds, ${[...moved.values()].reduce((s, m) => s + m.size, 0)} points moved out, at most ${(most / MM).toFixed(1)} mm${left ? `, ${left} bone points still not covered (${stuck} without a face to move)` : ''}`);
   return left;

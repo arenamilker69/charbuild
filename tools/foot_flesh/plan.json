@@ -14,11 +14,14 @@
   ],
   "links": {
     "between": [
-      ["FootMeta1", "FootProxP1"], ["FootProxP1", "FootDistP1"],
-      ["FootMeta2", "FootProxP2"], ["FootProxP2", "FootMidP2"], ["FootMidP2", "FootDistP2"],
-      ["FootMeta3", "FootProxP3"], ["FootProxP3", "FootMidP3"], ["FootMidP3", "FootDistP3"],
-      ["FootMeta4", "FootProxP4"], ["FootProxP4", "FootMidP4"], ["FootMidP4", "FootDistP4"],
-      ["FootMeta5", "FootProxP5"], ["FootProxP5", "FootMidP5"], ["FootMidP5", "FootDistP5"]
+      ["FootMeta1", "FootProxP1"], ["FootMeta2", "FootProxP2"], ["FootMeta3", "FootProxP3"], ["FootMeta4", "FootProxP4"], ["FootMeta5", "FootProxP5"]
+    ],
+    "joined": [
+      ["FootProxP1", "FootDistP1"],
+      ["FootProxP2", "FootMidP2", "FootDistP2"],
+      ["FootProxP3", "FootMidP3", "FootDistP3"],
+      ["FootProxP4", "FootMidP4", "FootDistP4"],
+      ["FootProxP5", "FootMidP5", "FootDistP5"]
     ]
   }
 }
