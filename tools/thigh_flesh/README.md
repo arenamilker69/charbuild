@@ -111,7 +111,7 @@ parts of the thigh: 0 at the knee joint, 1 at the hip joint.
 
 | | Male | Female |
 |---|---|---|
-| Points and links of the legs in the file | 291, 950 | 292, 946 |
+| Points and links of the legs in the file | 357, 1100 | 358, 1098 |
 | Marks of the knee, the hips, the top of the thigh | 19, 39, 2 | 19, 39, 2 |
 | Mark moved furthest off the bones, mm | 12.9 | 8.7 |
 | Hidden marks under the skin at rest, least, mm | 3.8 | 3.6 |

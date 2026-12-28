@@ -37,6 +37,10 @@ second run on its own result moves nothing.
 Only the moved bones change in the `.obj` files, and only their entries in
 the `.json` files. Left and right stay mirrored.
 
+The standard flesh lies on the bones. After a run that moved bones, make it
+again: `node tools/digit_flesh/digits.js`, then
+`node tools/thigh_flesh/thigh.js` and `node tools/hand_flesh/hand.js`.
+
 ## What it prints
 
 For every joint the gap between its two bones in mm: at rest, the smallest

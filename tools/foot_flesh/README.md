@@ -10,16 +10,28 @@ ankle of its own, as the standard flesh was before it had shins.
 
 ## The flesh
 
-`plan.json` is the whole recipe. Two steps:
+`plan.json` is the recipe. Three steps:
 
 1. **Shapes.** In the page, for the male and for the female body, every bone
    in `plan.json` under `shapes` gets one Auto-shape: select the bone, open
    the Flesh popup (`B`), set **Points** and **Flesh %** to the two numbers in
    the list, press **Add shape**. That is 8 points at 0 % on every bone, 14 on
-   the heel bone and 12 on the ankle bone: 234 points per sex. Nothing else
-   places points and no point is moved afterwards. Saved with **Save flesh
-   JSON**, that flesh is `shapes.json` in this folder.
-2. **Links.** Run
+   the heel bone and 12 on the ankle bone: 234 points per sex. Saved with
+   **Save flesh JSON**, that flesh is `shapes.json` in this folder as it was
+   before step 2.
+2. **Toes.** Run
+
+   ```
+   node tools/digit_flesh/digits.js
+   ```
+
+   In `shapes.json` it replaces the shapes of the 14 toe bones, the
+   metatarsals not among them, by its own: rings of six points around the
+   toe at the joints and a tip, 12 points on a bone and 14 on an end bone,
+   and the links at the joints between the bones of a toe. That makes 300
+   points per sex. `tools/digit_flesh/README.md` tells how. The other bones
+   keep their Auto-shapes.
+3. **Links.** Run
 
    ```
    node tools/foot_flesh/link.js tools/foot_flesh/shapes.json feet.json
@@ -28,14 +40,16 @@ ankle of its own, as the standard flesh was before it had shins.
    It writes the feet alone to the second file and takes a few seconds.
 
    - `links`, the toes, made by `whole.js`. Each of the 14 toe bones and the
-     5 metatarsals keeps its whole Auto-shape: all 8 points and all the
-     links of the shape. Links are only added, one band for every pair of
+     5 metatarsals keeps its whole shape: all its points and all the links it
+     has in `shapes.json`. Links are only added, one band for every pair of
      neighbouring bones under `between`: of each of the two shapes the
      points on the side that faces the other shape are taken, and one tight
-     wrap of links goes around those points. The pairs are the joints of
-     every toe and each toe's first bone with its own metatarsal. No link
-     joins two toes, and none runs past a joint to the far end of a bone:
-     when a toe bends, only the short band around its joint is stretched.
+     wrap of links goes around those points. The pairs are each toe's first
+     bone with its own metatarsal. The bones of each toe stand under
+     `joined`: their joints are linked in `shapes.json` already, by step 2,
+     and nothing is added there. No link joins two toes, and none runs past
+     a joint to the far end of a bone: when a toe bends, only the links
+     around its joint are stretched.
      `tools/hand_flesh` makes the hands with the same script. There
      `around` lists bones that do not move against each other; they get one
      wrap around all their shapes.
@@ -71,16 +85,17 @@ removing.
 
 | Per sex | Points | Links |
 |---|---|---|
-| Shapes from Auto-shape | 234 | 534 |
-| Male foot alone after joining | 183 | 630 |
-| Female foot alone after joining | 186 | 643 |
+| Shapes, male | 300 | 786 |
+| Shapes, female | 300 | 787 |
+| Male foot alone after joining | 249 | 784 |
+| Female foot alone after joining | 252 | 798 |
 
-All 152 points on the toe bones and the metatarsals are in the foot. Of the
+All 218 points on the toe bones and the metatarsals are in the foot. Of the
 82 points on the heel bone, the ankle bone, the midfoot bones and the
 sesamoids, 31 stay on the male foot alone and 34 on the female one; the
 thinning takes the others out.
 
-In `standard_flesh.json` the toes and the metatarsals are the same 152
+In `standard_flesh.json` the toes and the metatarsals are the same 218
 points. Of the others, 3 are left on each foot, those of the `front` wrap
 ahead of the cut, 55 and 58 mm in front of the ankle: 2 (female 3) on the
 sesamoids and, on the male foot, one on a cuneiform. The heel, the ankle
@@ -89,11 +104,9 @@ instead (see `tools/shin_flesh`).
 
 What is not good:
 
-- Every toe bone is a block of its own. At each joint a step or a notch
-  shows where two shapes differ; at rest the toes look rougher than with the
-  wraps they had before.
-- The toes are thin: at 0 % a shape is as thin as its bone. No statue was
-  measured for them.
+- A toe is a tube with six flat sides, without nail or creases. No statue
+  was measured for the toes: they are as thick as their bones and a few mm
+  of flesh. `tools/digit_flesh/README.md` lists what else is not good.
 - The shapes of the metatarsals stand up to 5 mm out of the front of the
   foot: narrow ridges on the instep.
 - The heel, the ankle and the midfoot are not Auto-shapes joined this way:
@@ -101,7 +114,8 @@ What is not good:
 
 To change the foot, change `plan.json` and run the steps again: more points
 on a bone give a rounder shape there, a Flesh % above 0 gives a thicker one,
-and other bones under `parts` move the seams.
+and other bones under `parts` move the seams. The toes are changed in
+`tools/digit_flesh/plan.json`.
 
 ## The toes
 

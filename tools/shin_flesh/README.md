@@ -203,14 +203,15 @@ shin: 0 at the ankle and 1 at the top of the tibia.
    neighbouring rings along the edges of the wrap around both, and the top
    ring is closed by a lid (`cap`).
 
-9. **Toes.** `tools/foot_flesh/whole.js` adds the toes: the whole
-   Auto-shapes of the toe bones and the metatarsals and the bands between
-   them, as `links` in the foot's plan says. Nothing is taken out. The run
+9. **Toes.** `tools/foot_flesh/whole.js` adds the toes: the whole shapes
+   of the toe bones and the metatarsals with the links they have in
+   `shapes.json`, and the bands between each toe and its metatarsal, as
+   `links` in the foot's plan says. Nothing is taken out. The run
    stops if a bone then carries more than `most` points.
 
 | | Male | Female |
 |---|---|---|
-| Points of the toes and the front of the foot | 155 | 155 |
+| Points of the toes and the front of the foot | 221 | 221 |
 | Points of the five rings | 32 | 32 |
 | Points on the rim, the instep among them | 7 | 8 |
 | Marks between ring 0 and the rim | 19 | 19 |
@@ -220,13 +221,13 @@ shin: 0 at the ankle and 1 at the top of the tibia.
 | Sharpest fold in a pose, degrees | 57 | 53 |
 | Flat skin off the form, root mean square in mm | 4.4 | 2.8 |
 | Points moved outward, the furthest in mm | 11, 1.1 | 11, 1.2 |
-| All points and links | 213, 696 | 214, 694 |
+| All points and links | 279, 850 | 280, 849 |
 
 Points on each bone in the file:
 
 | Bones | Male | Female |
 |---|---|---|
-| Toe bones | 112 | 112 |
+| Toe bones | 178 | 178 |
 | Metatarsals | 44 | 45 |
 | Sesamoids | 2 | 3 |
 | Cuneiforms | 4 | 3 |

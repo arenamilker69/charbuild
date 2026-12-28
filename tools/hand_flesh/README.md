@@ -5,9 +5,11 @@ need this folder to run.
 
 ## The flesh
 
-Every bone of the hand gets one **Auto-shape** and keeps it whole. Links are
-only added, between neighbouring shapes. Statues tell how much flesh each
-shape gets. `plan.json` is the whole recipe. Four steps:
+The wrist bones and the metacarpals get one **Auto-shape** each and keep it
+whole. The bones of the fingers and of the thumb get their points from
+`tools/digit_flesh`: rings around the finger at the joints and a tip. Links
+are only added, between neighbouring shapes. Statues tell how much flesh
+there is. `plan.json` is the recipe. Five steps:
 
 1. **Statues.** `measure/` measures an open hand on a statue for each body
    and writes `outline.json`: how wide and deep each finger is along its
@@ -65,6 +67,9 @@ shape gets. `plan.json` is the whole recipe. Four steps:
    | Little finger | 3, 17, 25 | 26, 86, 69 |
    | Palm | pisiform 40, trapezium 120, metacarpal 5 5, the other nine 0 | scaphoid 50, the other eleven 0 |
 
+   Of the thumb and the fingers only the thumb's metacarpal shows its Flesh %
+   in the standard flesh: step 4 replaces the shapes of the other 14 bones.
+
 3. **Shapes.** Run
 
    ```
@@ -76,8 +81,20 @@ shape gets. `plan.json` is the whole recipe. Four steps:
    page's own code, so the file holds what the page gives: select the bone,
    open the Flesh popup (`B`), set **Points** and **Flesh %**, press **Add
    shape**, and at the end **Save flesh JSON**. It takes four to five
-   minutes. Nothing else places points and no point is moved afterwards.
-4. **Links.** Run
+   minutes.
+4. **Fingers.** Run
+
+   ```
+   node tools/digit_flesh/digits.js
+   ```
+
+   In `shapes.json` it replaces the shapes of the 14 bones of the fingers and
+   the thumb, the metacarpals not among them, by its own: 16 points a bone as
+   before, in two rings at the joints, with a tip on the end bone, sized by
+   the same statues. It also writes the links at the joints between those
+   bones. `tools/digit_flesh/README.md` tells how. It takes ten seconds and
+   does the same for the toes in `tools/foot_flesh/shapes.json`.
+5. **Links.** Run
 
    ```
    node tools/hand_flesh/hand.js
@@ -90,18 +107,20 @@ shape gets. `plan.json` is the whole recipe. Four steps:
    takes a few seconds. With unchanged `shapes.json` the same file comes out
    again.
 
-   Every bone keeps its whole Auto-shape: all its points and all the links
-   of the shape, as **Add shape** made them. The run stops if a shape is not
-   named under `links`. `whole.js` of `tools/foot_flesh` only adds links, as
-   `links` in `plan.json` says:
+   Every bone keeps all the points and all the links it has in
+   `shapes.json`. The run stops if a shape is not named under `links`.
+   `whole.js` of `tools/foot_flesh` only adds links, as `links` in
+   `plan.json` says:
 
    - `between`: pairs of neighbouring bones. Of each of the two shapes the
      points on the side that faces the other shape are taken, and one tight
      wrap of links goes around those points: a short band around the joint,
      from the end of one shape to the end of the next. The pairs are the
-     joints of every finger and of the thumb, each finger's first bone with
-     its own metacarpal, the thumb's metacarpal with the trapezium, and the
-     thumb's metacarpal with the index finger's: the web of the thumb.
+     first bone of each finger and of the thumb with its own metacarpal, the
+     thumb's metacarpal with the trapezium, and the thumb's metacarpal with
+     the index finger's: the web of the thumb.
+   - `joined`: the bones of each finger and of the thumb. Their joints are
+     linked in `shapes.json` already, by step 4; nothing is added there.
    - `around`: the eight wrist bones and metacarpals 2 to 5. They do not
      move against each other. One tight wrap of links goes around all their
      points and closes the hollows between their shapes. A point inside the
@@ -109,9 +128,9 @@ shape gets. `plan.json` is the whole recipe. Four steps:
 
    No link joins two fingers, and none runs past a joint to the far end of a
    bone. When a joint bends, only the short band around it is stretched.
-   Nothing is taken out: each hand has the 344 points and the 870 links of
-   its 27 shapes, and 343 added links on the male hand, 373 on the female
-   one.
+   Nothing is taken out: each hand has the 344 points of its 27 shapes and
+   the links of `shapes.json`, 924 on the male hand and 926 on the female
+   one, and 181 added links on the male hand, 190 on the female one.
 
 The hands this folder made before were removed. Their links were wraps
 around whole groups of bones: one around the palm and the bases of all
@@ -121,39 +140,35 @@ finger pulled a web of skin behind it. On the male hand their longest link
 between two bones that move against each other was 105 mm at rest and 115 mm
 in a pose. Now, the thumb's web aside, it is 35 mm at rest and 39 mm with
 one joint, or all joints, at the ends of their range; on the female hand 27
-and 28 mm. The thumb's web has links of up to 64 mm, 75 mm with the thumb
+and 33 mm. The thumb's web has links of up to 64 mm, 75 mm with the thumb
 spread.
 
 Looked at on the page, both bodies: the middle joint of every finger at 100
 degrees, the base joint of every finger at 90, end joints at 90, curled
-fingers, a fist, spread fingers, fingers bent back, the thumb's base joint
-at both ends of its three turns, and the wrist at both ends. No background
-shows through the flesh at a joint. The picture with the hole that led to
-this redo was not reproduced on the old hands, so there is no before and
-after of that very view.
+fingers, a fist, spread fingers and fingers bent back. Counted for 123 poses
+of each hand: no bone point can be seen from outside through the faces the
+page draws, and no link of a finger has fewer than two faces.
+`tools/digit_flesh/README.md` lists the poses.
 
 What is still wrong:
 
-- Every finger bone is a block of its own. At each joint a step shows where
-  two shapes differ in thickness; the band does not hide it. At rest the
-  fingers look rougher than the removed ones did.
-- With a finger bent far, the end of its first bone's shape stands out of
-  the palm as a stub, and the knuckle is a sharp corner.
+- A finger is a tube with eight flat sides, without nail, creases or a bulge
+  between the joints, and the knuckle of a joint bent far is one sharp
+  corner.
+- At rest the skins of neighbouring fingers run into each other by up to 2.6
+  mm.
 - The thumb's web is flat skin between two metacarpals. It stretches when
   the thumb spreads and folds into the hand when the thumb closes.
 - The palm is one block with flat faces: no hollow, no knuckles, no folds.
   The flesh ends flat at the wrist; the forearm has none.
-- Flesh % makes a shape grow the same way to all sides. So a finger gets as
-  much more flesh on the nail side as on the pad, and it gets longer: the
-  shape of an end bone reaches up to 6 mm past the bone, and where its
-  Flesh % was held back the fingertip is thinner than the statue's.
 - The palm meets the statue's thickness only roughly. On the male hand it
   is within 6 mm on most spots, 12 mm too thin at the wrist line under the
-  little finger and 9 mm too thick before its knuckle.
+  little finger and 9 mm too thick before its knuckle. Under the knuckles it
+  is as thin as the bones.
 - The statues' hands have other proportions than the skeletons'. The female
   skeleton has a long, narrow hand, and the wrist bones alone are deeper
   than the statue's palm is thick: there the palm is up to 11 mm thicker
-  than measured, and the thumb is thicker than the statue's at 0 %.
+  than measured.
 - On the male hand the ring finger and the little finger of the statue are
   short and partly lost in scan noise; their numbers are less sure.
 

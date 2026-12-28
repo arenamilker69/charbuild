@@ -86,15 +86,15 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh from the feet to the waist and on the
-hands** of the male and of the female body: 635 points and 2163 links on the
-male body, 636 and 2189 on the female one, each stored once and drawn on both
+hands** of the male and of the female body: 701 points and 2205 links on the
+male body, 702 and 2214 on the female one, each stored once and drawn on both
 sides. `STANDARD_FLESH.md` tells how it is built.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It
 is read from `standard_flesh.json`, which has the format of **Save flesh
 JSON**: to make your own flesh the standard, save it and put the file there
-under that name. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh`
-and `tools/hand_flesh` hold the recipes and the scripts.
+under that name. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh`,
+`tools/hand_flesh` and `tools/digit_flesh` hold the recipes and the scripts.
 
 With **Stand on the floor** ticked a body stands on its flesh: the floor is under
 the lowest flesh point, or the lowest bone without flesh. While the Joints popup is open the

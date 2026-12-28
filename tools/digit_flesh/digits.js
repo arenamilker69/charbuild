@@ -15,8 +15,8 @@ function make(env, sex, store, report) {
   const out = {}, floor = store ? ground(env, store) : null;
   for (const [name, part] of Object.entries(plan)) {
     const chains = part.digits.map(d => F.chain(env, d, part.tip * F.MM)), models = chains.map(c => S.design(env, part, part.statue ? statues[sex] : null, chains, c));
-    if (report) report(`${sex} ${name}: fit`);
-    for (const model of models) fit(env, model, part.cover * F.MM, report);
+    if (report) report(`${sex} ${name}, points moved outward until every bone is covered:`);
+    for (const model of models) if (fit(env, model, part.cover * F.MM, report)) throw new Error(`${sex} ${name}: bone points of ${model.name} are not covered.`);
     const points = [], edges = [];
     let loose = 0;
     for (const model of models) {

@@ -76,7 +76,6 @@ function fit(env, model, margin, report) {
       let best = null;
       for (const f of s.faces) { const x = dot(f.n, sub(p, f.o)); if (!best || x > best.x) best = { x, f }; }
       left++;
-     
       push([s.refs[i]], best.f.n, 0.3 * MM - best.x, null);
     }));
     for (let i = 0; i < n; i++) for (const v of c.segments[i].verts) {
@@ -94,14 +93,13 @@ function fit(env, model, margin, report) {
         const between = excess(band(model.joints[j], T, hulls[j - 1], hulls[j]), vA, margin);
         if (between.cap <= 1e-9 && between.skin <= 0) continue;
         left++;
-       
         if (far.cap <= 0 && (between.cap > 1e-9 || far.skin < between.skin)) push(far.face.refs, far.face.n, far.skin, null);
         else if (between.cap <= 1e-9) push(between.face.refs, between.face.n, between.skin, T);
         else stuck++;
       }
     }
     if (!left) break;
-    for (const [joint, more] of ahead) { joint.front += more; joint.moved = (joint.moved || 0) + more; }
+    for (const [joint, more] of ahead) joint.front += more;
     for (const [target, slot] of pushes) for (const [k, p] of slot) {
       if (p.poly) { target[k][0] += p.delta[1]; target[k][1] += p.delta[2]; } else for (let i = 0; i < 3; i++) target[k][i] += p.delta[i];
       const sum = moved.get(target) || new Map();
@@ -110,7 +108,7 @@ function fit(env, model, margin, report) {
     }
   }
   const most = Math.max(0, ...[...moved.values()].flatMap(m => [...m.values()]));
-  if (report) report(`  ${model.name}: ${rounds} rounds, ${[...moved.values()].reduce((s, m) => s + m.size, 0)} points moved out, at most ${(most / MM).toFixed(1)} mm${left ? `, ${left} bone points still not covered (${stuck} without a face to move)` : ''}`);
+  if (report) report(`  ${model.name}: ${[...moved.values()].reduce((s, m) => s + m.size, 0)} points in ${rounds} rounds, the furthest ${(most / MM).toFixed(1)} mm${left ? `; ${left} bone points still not covered (${stuck} without a face to move)` : ''}`);
   return left;
 }
 module.exports = { fit };
