@@ -47,6 +47,13 @@ together: opening one closes the other. This is the short version;
 - **Limits follow biology.** Types, axes and limits come from published ranges
   of motion; `JOINT_RANGES.md` lists every joint with its sources. Joint
   points and hinge lines are measured from the bone meshes of each body.
+- **Finger and toe bones ride on each other.** The point of a finger or toe
+  joint is the centre of the round head of the bone before it, measured in
+  the plane the joint bends in, so the base of the next bone goes round that
+  head when the joint bends. In the standard skeletons every finger and toe
+  bone is seated on the head before it: at rest and over the whole range of
+  the joint the two bones do not run into each other and stay within about
+  2 mm of each other (`tools/joint_seat`).
 - **The spine** bends, turns and tilts joint by joint, or a whole region at
   once with the **Whole neck**, **Whole chest** and **Whole lower back**
   sliders. The limits of a whole region can be typed there as well: every
@@ -79,8 +86,8 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh from the feet to the waist and on the
-hands** of the male and of the female body: 635 points and 2127 links on the
-male body, 636 and 2169 on the female one, each stored once and drawn on both
+hands** of the male and of the female body: 635 points and 2163 links on the
+male body, 636 and 2189 on the female one, each stored once and drawn on both
 sides. `STANDARD_FLESH.md` tells how it is built.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It

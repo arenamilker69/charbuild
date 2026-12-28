@@ -33,7 +33,13 @@ elbow or a finger bends the right way however the limb is held.
 centre of the rounded bone end in it: the heads of the humerus and femur, the
 lower ends of the humerus (elbow) and femur (knee), the carpal bones facing the
 radius, the talus, the two knobs of the jaw in front of the ears (the jaw turns
-about the line through both), and the knuckle under every finger and toe bone.
+about the line through both), and the round head of the bone before every
+finger and toe bone. That head is measured in the plane the joint bends in:
+the point is the centre of the circle the head makes there, so the base of
+the next bone goes round the head as the joint bends. In the standard
+skeletons the finger and toe bones are seated on these heads, so two bones of
+a joint neither run into each other nor stand apart anywhere in its range
+(`tools/joint_seat`).
 These centres, and the hinge axes of jaw, elbow, forearm, foot tilt, fingers
 and toes, are measured from the bone meshes of each body
 (`skeleton_fit_balls.js`). A spine joint has no ball; its point is the place

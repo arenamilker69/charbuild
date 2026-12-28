@@ -1,7 +1,7 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-635 points and 2127 links on the male body, 636 and 2169 on the female one,
+635 points and 2163 links on the male body, 636 and 2189 on the female one,
 from the feet to the waist and on the hands, each stored once and drawn on
 both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh` and
 `tools/hand_flesh` hold the recipes, the scripts and the details.

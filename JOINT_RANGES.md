@@ -85,8 +85,11 @@ commit `1d619fe`.
    its range is 35 back and 15 further. The thumb base is a saddle joint; the
    model uses a ball with X −15 to 35, Y −50 to 25 and Z −30 to 30 (left
    hand), which covers about 60° away from the palm and 60° in the palm plane.
-6. **Fingers and toes** have joints of their own, with their points in the
-   knuckles and their hinge lines across the finger or toe, measured per body.
+6. **Fingers and toes** have joints of their own. The point of each is the
+   centre of the round head of the bone before it, measured per body in the
+   plane the joint bends in; the hinge lines run across the finger or toe.
+   The bones of the standard skeletons are seated on those heads
+   (`tools/joint_seat`), so a bent bone rides round the head before it.
    The base joint of every toe is a ball joint like a finger knuckle. It bends
    and moves sideways and does not twist: the joint in the head of the first
    metatarsal lets the big toe turn up and down and sideways, and keeps it from

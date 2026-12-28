@@ -110,7 +110,7 @@ shape gets. `plan.json` is the whole recipe. Four steps:
    No link joins two fingers, and none runs past a joint to the far end of a
    bone. When a joint bends, only the short band around it is stretched.
    Nothing is taken out: each hand has the 344 points and the 870 links of
-   its 27 shapes, and 311 added links on the male hand, 356 on the female
+   its 27 shapes, and 343 added links on the male hand, 373 on the female
    one.
 
 The hands this folder made before were removed. Their links were wraps

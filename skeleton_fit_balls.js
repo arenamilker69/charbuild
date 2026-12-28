@@ -3,6 +3,7 @@
 const SkeletonFitBalls = (() => {
   const { PARTS } = SkeletonFitJointTable;
   const MARGIN = 0.0035, CAP = -0.34, BAND = 0.12, STEPS = 6, SAMPLES = 120, END = 0.25, WIDE = 0.12, REACH = 0.01, KNOB = 2.5;
+  const HEAD = 1.6, SWEEP = 35, ARC = 120, FAN = 5;
   const DIGIT = ['Meta', 'ProxP', 'MidP', 'DistP'];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -188,6 +189,30 @@ const SkeletonFitBalls = (() => {
     const centre = [0, 1, 2].map(i => end.from[i] + middle[i] + end.along[i] * (end.lo + radius));
     return radius > 0 && centre.every(Number.isFinite) ? { centre, radius } : null;
   }
+  function round(ball, cup, axis, range, rough) {
+    const to = unit(across(sub(mean(cup.vertices), rough.centre), axis));
+    if (!to) return null;
+    const side = cross(axis, to), V = ball.vertices, reach = rough.radius * HEAD, A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], rhs = [0, 0, 0];
+    let far = -Infinity, rows = 0, lo = Infinity, hi = -Infinity;
+    for (const p of V) far = Math.max(far, dot(p, to));
+    const head = V.filter(p => far - dot(p, to) <= reach), more = V.filter(p => far - dot(p, to) <= reach * 1.5);
+    if (head.length < 6) return null;
+    for (let deg = Math.max(-ARC, range[0] - SWEEP); deg <= Math.min(ARC, range[1] + SWEEP); deg += FAN) {
+      const m = SkeletonFitPose.axisMatrix(axis, deg), d = [m[0] * to[0] + m[1] * to[1] + m[2] * to[2], m[3] * to[0] + m[4] * to[1] + m[5] * to[2], m[6] * to[0] + m[7] * to[1] + m[8] * to[2]];
+      let top = -Infinity, beyond = -Infinity;
+      for (const p of head) top = Math.max(top, dot(p, d));
+      for (const p of more) beyond = Math.max(beyond, dot(p, d));
+      if (beyond > top + rough.radius * 0.02) continue;
+      const row = [dot(d, to), dot(d, side), 1];
+      for (let i = 0; i < 3; i++) { rhs[i] += row[i] * top; for (let j = 0; j < 3; j++) A[i][j] += row[i] * row[j]; }
+      rows++;
+    }
+    const fit = rows >= 6 ? solve(A, rhs) : null;
+    if (!fit || !(fit[2] > 0) || fit[2] > rough.radius * 2) return null;
+    for (const p of head) { const s = dot(p, axis); if (s < lo) lo = s; if (s > hi) hi = s; }
+    const centre = [0, 1, 2].map(i => to[i] * fit[0] + side[i] * fit[1] + axis[i] * (lo + hi) / 2);
+    return Math.hypot(...sub(centre, rough.centre)) <= rough.radius ? { centre, radius: fit[2] } : null;
+  }
   function wide(ball, cup, margin) {
     const end = ends(ball, cup, margin, WIDE);
     if (!end) return null;
@@ -240,7 +265,10 @@ const SkeletonFitBalls = (() => {
       if (!here) continue;
       const next = digits.find(([, other]) => other.up === part), along = unit(sub(next && at[next[0]] ? at[next[0]].centre : far(get(cup), here.centre), here.centre));
       const little = kind === 'Hand' && k === 1 ? knuckle('Hand', 5) : null, to = little && along ? unit(across(sub(little.centre, here.centre), along)) : pad[kind];
-      put(part, here, ball, spec.meta.type === 'hinge' && along && to ? unit(cross(along, to)) : null);
+      const turns = spec.meta.type === 'hinge', axis = turns && along && to ? unit(cross(along, to)) : null, l = spec.meta.limits;
+      const bend = turns ? 0 : [1, 2].reduce((best, i) => (l.max[i] - l.min[i] > l.max[best] - l.min[best] ? i : best), 0);
+      const about = turns ? axis : [0, 1, 2].map(i => (i === bend ? 1 : 0));
+      put(part, (!spec.digit.saddle && about && round(get(ball), get(cup), about, [l.min[bend], l.max[bend]], here)) || here, ball, axis);
     }
     return out;
   }
@@ -296,6 +324,8 @@ const SkeletonFitBalls = (() => {
   }
   function forBone(body, name) {
     const found = /^(Hand|Foot)(ProxP|MidP|DistP)(\d)(_[LR])$/.exec(name), cup = found && body.meshes.find(mesh => mesh.name === name);
+    const part = found && Object.keys(PARTS).find(key => PARTS[key].digit && PARTS[key].digit.cup === found[1] + found[2] + found[3]), stock = part && body.stockBalls && body.stockBalls[part + found[4].slice(1)];
+    if (stock) return { point: stock.point.slice(), bone: stock.bone, radius: stock.radius };
     for (let k = cup ? DIGIT.indexOf(found[2]) - 1 : -1; k >= 0; k--) {
       const ball = body.meshes.find(mesh => mesh.name === `${found[1]}${DIGIT[k]}${found[3]}${found[4]}`);
       if (!ball) continue;
@@ -305,7 +335,7 @@ const SkeletonFitBalls = (() => {
     return null;
   }
 
-  return { MARGIN, sphereFit, finder, facing, sphere, centre, tip, wide, seam, knobs, standard, forBody, forBone };
+  return { MARGIN, sphereFit, finder, facing, sphere, centre, tip, round, wide, seam, knobs, standard, forBody, forBone };
 })();
 
 if (typeof module !== 'undefined') module.exports = SkeletonFitBalls;
