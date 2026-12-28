@@ -1,0 +1,32 @@
+{
+  "hand": {
+    "digits": [
+      { "name": "thumb", "bones": ["HandProxP1", "HandDistP1"], "joints": ["thumbMcp", "thumbIp"], "base": "HandMeta1", "hidden": 0 },
+      { "name": "index", "bones": ["HandProxP2", "HandMidP2", "HandDistP2"], "joints": ["indexMcp", "indexPip", "indexDip"], "base": "HandMeta2", "hidden": 0.5 },
+      { "name": "middle", "bones": ["HandProxP3", "HandMidP3", "HandDistP3"], "joints": ["middleMcp", "middlePip", "middleDip"], "base": "HandMeta3", "hidden": 0.5 },
+      { "name": "ring", "bones": ["HandProxP4", "HandMidP4", "HandDistP4"], "joints": ["ringMcp", "ringPip", "ringDip"], "base": "HandMeta4", "hidden": 0.5 },
+      { "name": "little", "bones": ["HandProxP5", "HandMidP5", "HandDistP5"], "joints": ["littleMcp", "littlePip", "littleDip"], "base": "HandMeta5", "hidden": 0.5 }
+    ],
+    "neighbours": [["index", "middle"], ["middle", "ring"], ["ring", "little"]],
+    "statue": true, "around": 8,
+    "tip": 3.5, "cover": 1, "top": 2.2, "under": 2, "beside": 1.2, "gap": 0.2,
+    "apart": 3, "front": 1.3, "rootLift": 0.8, "fold": 1.02, "share": 0.4, "webTop": 0.32,
+    "endRing": [0.14, 0.3, 0.42], "endEdge": 0.45, "endDrop": 0.42,
+    "section": { "topWide": 0.55, "topDown": 0.28, "underWide": 0.45, "underUp": 0.36, "sideUp": 0.5 }
+  },
+  "foot": {
+    "digits": [
+      { "name": "toe1", "bones": ["FootProxP1", "FootDistP1"], "joints": ["toe1Mtp", "toe1Ip"], "base": "FootMeta1", "hidden": 0.45, "pad": 7, "side": 5, "outer": 4.5 },
+      { "name": "toe2", "bones": ["FootProxP2", "FootMidP2", "FootDistP2"], "joints": ["toe2Mtp", "toe2Pip", "toe2Dip"], "base": "FootMeta2", "hidden": 0.5, "pad": 5.5, "side": 4.5, "outer": 3.5 },
+      { "name": "toe3", "bones": ["FootProxP3", "FootMidP3", "FootDistP3"], "joints": ["toe3Mtp", "toe3Pip", "toe3Dip"], "base": "FootMeta3", "hidden": 0.5, "pad": 5.5, "side": 4.5, "outer": 3.5 },
+      { "name": "toe4", "bones": ["FootProxP4", "FootMidP4", "FootDistP4"], "joints": ["toe4Mtp", "toe4Pip", "toe4Dip"], "base": "FootMeta4", "hidden": 0.5, "pad": 5.5, "side": 4.5, "outer": 3.5 },
+      { "name": "toe5", "bones": ["FootProxP5", "FootMidP5", "FootDistP5"], "joints": ["toe5Mtp", "toe5Pip", "toe5Dip"], "base": "FootMeta5", "hidden": 0.5, "pad": 5.5, "side": 4.5, "outer": 3.5 }
+    ],
+    "neighbours": [["toe1", "toe2"], ["toe2", "toe3"], ["toe3", "toe4"], ["toe4", "toe5"]],
+    "statue": false, "around": 6,
+    "tip": 3, "cover": 1, "top": 2.5, "under": 4.5, "beside": 1.2, "gap": 0.15,
+    "apart": 3, "front": 1.3, "rootLift": 0.8, "fold": 1.02, "share": 0.4, "webTop": 0.32,
+    "endRing": [0.16, 0.34, 0.46], "endEdge": 0.55, "endDrop": 0.52,
+    "section": { "topWide": 0.5, "topDown": 0.28, "underWide": 0.55, "underUp": 0.36, "sideUp": 0.42 }
+  }
+}

@@ -6,7 +6,7 @@ const mean = pts => [0, 1, 2].map(k => pts.reduce((s, q) => s + q.p[k], 0) / pts
 const key = (a, b) => Math.min(a, b) + ',' + Math.max(a, b);
 
 function whole(env, shapes, links) {
-  const name = p => p.bone.replace(/_R$/, ''), named = new Set([...(links.around || []), ...(links.between || [])].flat());
+  const name = p => p.bone.replace(/_R$/, ''), named = new Set([...(links.around || []), ...(links.between || []), ...(links.joined || [])].flat());
   const points = shapes.points.filter(p => named.has(name(p))), ids = new Set(points.map(p => p.id));
   const edges = shapes.edges.filter(([a, b]) => ids.has(a) && ids.has(b)).map(e => e.slice()), own = edges.length;
   const have = new Set(edges.map(([a, b]) => key(a, b))), has = (a, b) => have.has(key(a, b));
