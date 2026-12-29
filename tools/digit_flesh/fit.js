@@ -29,6 +29,12 @@ function excess(list, v, margin) {
   return out;
 }
 const inside = (list, v, slack) => list.every(f => dot(f.n, sub(v, f.o)) <= slack);
+function bulge(poly) {
+  for (let k = 0, n = poly.length; k < n; k++) {
+    const a = poly[(k + n - 1) % n], b = poly[k], c = poly[(k + 1) % n], d = [c[0] - a[0], c[1] - a[1]], l = Math.hypot(...d) || 1, out = ((b[1] - a[1]) * d[0] - (b[0] - a[0]) * d[1]) / l;
+    if (out < 0.3 * MM) { b[0] -= d[1] / l * (0.3 * MM - out); b[1] += d[0] / l * (0.3 * MM - out); }
+  }
+}
 function frames(env, c, j, angle) {
   const A = c.segments[j - 1], B = F.turn(env, c, j, angle), basis = [A.axis, A.side, A.back], cols = [B.axis, B.side, B.back];
   const M = basis.map(r => cols.map(col => dot(r, col))), t = F.coords(A, B.from), back = n => [0, 1, 2].map(i => M[0][i] * n[0] + M[1][i] * n[1] + M[2][i] * n[2]);
@@ -53,7 +59,8 @@ function fit(env, model, margin, report) {
   }
   const push = (refs, normal, value, T) => {
     for (const ref of refs) {
-      const n3 = ref.side === 'B' && T ? T.turnB(normal) : normal, d = value + 0.05 * MM, target = ref.ring.poly || ref.ring.pts;
+      if (ref.ring.fixed) continue;
+      const n0 = ref.side === 'B' && T ? T.turnB(normal) : normal, n3 = ref.ring.back ? ref.ring.back(n0) : n0, d = value + 0.05 * MM, target = ref.ring.poly || ref.ring.pts;
       let delta;
       if (ref.ring.poly) {
         const l2 = n3[1] * n3[1] + n3[2] * n3[2];
@@ -72,7 +79,7 @@ function fit(env, model, margin, report) {
     ahead.clear();
     left = stuck = 0;
     skins.forEach(s => s.pts.forEach((p, i) => {
-      if (s.used.has(i)) return;
+      if (s.used.has(i) || s.refs[i].ring.fixed) return;
       let best = null;
       for (const f of s.faces) { const x = dot(f.n, sub(p, f.o)); if (!best || x > best.x) best = { x, f }; }
       left++;
@@ -106,6 +113,7 @@ function fit(env, model, margin, report) {
       moved.set(target, sum);
       sum.set(k, (sum.get(k) || 0) + p.size);
     }
+    for (const joint of model.joints) if (joint) bulge(joint.A.poly);
   }
   const most = Math.max(0, ...[...moved.values()].flatMap(m => [...m.values()]));
   if (report) report(`  ${model.name}: ${[...moved.values()].reduce((s, m) => s + m.size, 0)} points in ${rounds} rounds, the furthest ${(most / MM).toFixed(1)} mm${left ? `; ${left} bone points still not covered (${stuck} without a face to move)` : ''}`);

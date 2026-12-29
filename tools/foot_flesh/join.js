@@ -80,13 +80,14 @@ function join(env, store, plan, trim) {
   };
   const centres = new Map();
   const centreOf = bone => { if (!centres.has(bone)) centres.set(bone, mean(pointsOf([bone]))); return centres.get(bone); };
-  const kept = {}, wraps = {};
+  const kept = {}, wraps = {}, tied = new Set();
+  for (const [a, b] of store.edges || []) if (at.get(a).bone !== at.get(b).bone) { tied.add(a); tied.add(b); }
   const pick = (rule, towards) => kept[rule.part].filter(q => (!rule.bones || rule.bones.includes(q.bone)) && (!towards || dot(sub(q.p, centreOf(q.bone)), sub(towards, centreOf(q.bone))) > 0));
   for (const part of plan.parts) {
-    const own = pointsOf(part.bones), held = (part.hold || []).flatMap(rule => pick(rule, mean(own))), fixed = new Set(held.map(q => q.id));
+    const own = pointsOf(part.bones), held = (part.hold || []).flatMap(rule => pick(rule, mean(own))), other = new Set(held.map(q => q.id)), fixed = new Set([...other, ...own.filter(q => tied.has(q.id)).map(q => q.id)]);
     const tight = thin([...own, ...held], fixed, corners(part.bones.flatMap(bone => env.bone(bone)))), skin = trim ? trim(part, tight) : tight;
     wrap(skin, add, has);
-    kept[part.name] = skin.filter(q => !fixed.has(q.id));
+    kept[part.name] = skin.filter(q => !other.has(q.id));
     wraps[part.name] = skin.map(q => q.id);
     if (part.tent) {
       const pts = [...kept[part.name], ...part.tent.flatMap(rule => pick(rule))], mine = new Set(kept[part.name].map(q => q.id));

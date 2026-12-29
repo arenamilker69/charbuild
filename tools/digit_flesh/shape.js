@@ -19,23 +19,27 @@ function polygon(count, form, s) {
   return [T(1), [s.right, mid(1)], U(1), U(-1), [-s.left, mid(-1)], T(-1)];
 }
 function lean(ring) {
-  const zs = ring.poly.map(p => p[1]), top = Math.max(...zs), under = -Math.min(...zs), j = ring.joint, c = Math.min(j.share * ring.length, under * j.fold);
-  if (j.lift !== undefined) return { top, under, xt: top * j.lift, xu: c };
-  const way = Math.atan2(j.front, top);
-  return ring.dir < 0 ? { top, under, xt: top * Math.tan(way - rad(j.stretch)), xu: -c } : { top, under, xt: top * Math.tan(way + rad(j.gap)), xu: c };
+  const zs = ring.poly.map(p => p[1]), top = Math.max(...zs), under = -Math.min(...zs), j = ring.joint, way = Math.atan2(j.front, top), A = ring.dir < 0;
+  if (j.root) {
+    const low = Math.atan2(j.front, under);
+    return A ? { top, under, xt: top * Math.tan(way - rad(Math.min(j.stretch, j.root.stretch))), xu: under * Math.tan(low - rad(Math.min(j.flex, j.root.flex))) } : { top, under, xt: top * Math.tan(way + rad(j.gap)), xu: Math.max(under * Math.tan(low + rad(j.gap)), j.web || 0) };
+  }
+  const c = Math.min(j.share * ring.length, under * j.fold);
+  return { top, under, xt: top * Math.tan(A ? way - rad(j.stretch) : way + rad(j.gap)), xu: A ? -c : c };
 }
 function points(ring) {
   if (ring.pts) return ring.pts;
-  const { top, under, xt, xu } = lean(ring);
-  return ring.poly.map(([y, z]) => [ring.x0 + xt + (xu - xt) * (top - z) / (top + under), y, z]);
+  const { top, under, xt, xu } = lean(ring), n = ring.poly.length;
+  if (ring.via) return ring.poly.map(([y, z], k) => ring.via([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y, z + (ring.lift[k] || 0)]));
+  return ring.poly.map(([y, z]) => [ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]);
 }
-function design(env, part, table, chains, c) {
+function design(env, part, table, chains, c, kept) {
   const d = c.digit, n = c.segments.length, form = part.section, stat = table && table.digits[d.name], cache = new Map();
   const others = part.neighbours.flatMap(([a, b]) => (a === c.name ? [b] : b === c.name ? [a] : [])).map(name => chains.find(x => x.name === name));
   const verts = (seg, bone) => { const key = seg.bone + ' ' + bone; if (!cache.has(key)) cache.set(key, env.bone(bone).map(v => F.coords(seg, v))); return cache.get(key); };
-  const size = (i, x, bones, dist, pad, knuckle, gap = part.gap) => {
+  const size = (i, x, bones, dist, pad, knuckle, gap = part.gap, reach = 0) => {
     const seg = c.segments[i], all = bones.flatMap(b => verts(seg, b));
-    let up = F.extent(all, x - (knuckle ? 3 : 2.5) * MM, x + (knuckle ? knuckle / MM + 3 : 2.5) * MM), wide = F.extent(all, x - 3 * MM, x + 3 * MM), down = F.extent(all, x - 4 * MM, x + 4 * MM);
+    let up = F.extent(all, x - (knuckle ? 3 : 2.5) * MM, x + (knuckle ? knuckle / MM + 3 : 2.5) * MM), wide = F.extent(all, x - 3 * MM, x + reach + 3 * MM), down = F.extent(all, x - 4 * MM, x + 4 * MM);
     if (!up.any) up = wide = down = F.extent(all, x - 8 * MM, x + 8 * MM);
     const s = { top: up.top + part.top * MM, under: down.under + (pad || part.under) * MM, right: wide.right, left: wide.left, corner: { tr: 0, tl: 0, ur: 0, ul: 0 } };
     for (const [vx, y, z] of all) {
@@ -50,44 +54,37 @@ function design(env, part, table, chains, c) {
       s.under = Math.max(s.under, at(stat.f, stat.depth, f) * MM - s.top);
     }
     for (const [key, sign] of [['right', 1], ['left', -1]]) {
-      const bone = s[key];
-      let nearest = Infinity;
-      for (const o of others) for (const b of o.digit.bones) for (const v of verts(seg, b)) if (Math.abs(v[0] - x) <= 3 * MM) nearest = Math.min(nearest, sign * v[1]);
-      const beside = nearest < Infinity && nearest > bone, free = half === null ? bone + (beside ? d.side : d.outer) * MM : Math.max(half, bone + part.beside * MM);
-      s[key] = beside ? Math.max(bone + part.cover * MM, Math.min(free, (bone + nearest) / 2 - gap * MM)) : free;
+      const bone = s[key], here = x0 => (reach ? Math.max(0, ...all.filter(v => Math.abs(v[0] - x0) <= 3 * MM).map(v => sign * v[1])) : bone);
+      let middle = Infinity;
+      for (const o of others) for (const b of o.digit.bones) for (const v of verts(seg, b)) {
+        if (v[0] < x - 3 * MM || v[0] > x + reach + 3 * MM) continue;
+        const own = here(v[0]);
+        if (sign * v[1] > own) middle = Math.min(middle, (own + sign * v[1]) / 2);
+      }
+      const beside = middle < Infinity, free = half === null ? bone + (beside ? d.side : d.outer) * MM : Math.max(half, bone + part.beside * MM);
+      s[key] = beside ? Math.max(bone + part.cover * MM, Math.min(free, middle - gap * MM)) : free;
     }
     return s;
   };
-  const bones = c.segments.map(seg => ({ name: seg.bone, seg, rings: [] })), joints = [];
+  const bones = c.segments.map(seg => ({ name: seg.bone, seg, rings: [] })), joints = [], first = c.segments[0];
   const hinge = j => ({ j, flex: c.turns[j].flex, stretch: c.turns[j].stretch, gap: part.apart, fold: part.fold * Math.tan(rad(c.turns[j].flex) / 2), share: part.share });
-  const first = c.segments[0], L = first.length, back = Math.min(...first.verts.map(v => v[0])), root = Object.assign(hinge(0), { lift: Math.max(0.1, part.rootLift * Math.tan(rad(c.turns[0].stretch) / 2)) });
-  if (d.hidden) {
-    const head = F.extent(verts(first, d.base), -3 * MM, 3 * MM), base = F.extent(first.verts, back, back + 0.3 * L), xw = d.hidden * L;
-    const sw = size(0, xw, [first.bone], c.free, 0, 0, part.rootGap), sb = size(0, back + 3 * MM, [first.bone], c.free, 0, 0, part.rootGap), Hw = sw.top + sw.under;
-    const top = Math.max(head.any ? head.top + 1 * MM : 0, base.top + part.rootTop * MM), a = top * root.lift, low = -(base.under + (part.cover + 0.5) * MM), xb = back - 1 * MM;
-    const edge = sign => Math.min(sign > 0 ? sb.right : sb.left, (sign > 0 ? base.right : base.left) + part.beside * MM);
-    const T = sign => [a, sign * (part.rootWide ? part.rootWide * (sign > 0 ? sb.right : sb.left) : edge(sign)), top];
-    let pts;
-    if (part.around === 8) {
-      const hi = sign => [part.webTop * L, sign * (sign > 0 ? sw.right : sw.left), sw.top - form.topDown * Hw];
-      const lo = sign => [xb, sign * edge(sign), low];
-      const U = sign => [xw, sign * form.underWide * (sign > 0 ? sw.right : sw.left), -sw.under];
-      pts = [T(1), hi(1), lo(1), U(1), U(-1), lo(-1), hi(-1), T(-1)];
-    } else {
-      const S = sign => [xw, sign * (sign > 0 ? sw.right : sw.left), -sw.under + form.sideUp * Hw];
-      const U = sign => [xb, sign * edge(sign), Math.min(low, -sw.under)];
-      pts = [T(1), S(1), U(1), U(-1), S(-1), T(-1)];
-    }
-    bones[0].rings.push({ pts, web: true });
+  if (d.ball) {
+    const back = Math.min(...first.verts.map(v => v[0])), s = size(0, back + 3 * MM, [first.bone], c.free);
+    for (const key of ['top', 'under', 'right', 'left']) s[key] += d.ball[key] * MM;
+    bones[0].rings.push({ pts: polygon(part.around, form, s).map(([y, z]) => [back - (part.cover + 0.5) * MM, y, z]) });
   } else {
-    const ring = { poly: polygon(part.around, form, size(0, 0, [d.base, first.bone], c.free)), joint: root, x0: 0, dir: 1, length: L }, l = lean(ring);
-    ring.x0 = Math.min(0, back - (part.cover + 0.5) * MM - Math.max(l.xt, l.xu));
-    bones[0].rings.push(ring);
+    bones[0].rings.push({ pts: kept(first).filter(q => q[0] < part.keep * first.length), fixed: true });
+    first.verts = first.verts.filter(v => v[0] > part.keep * first.length);
   }
   for (let j = 1; j < n; j++) {
-    const seg = c.segments[j], before = c.segments[j - 1], joint = Object.assign(hinge(j), { front: Math.max(0, ...before.verts.map(v => v[0] - before.length)) + part.front * MM }), poly = polygon(part.around, form, size(j, 0, [before.bone, seg.bone], seg.tip, 0, joint.front));
+    const seg = c.segments[j], before = c.segments[j - 1], root = j === 1, web = root && d.hidden > 0;
+    const joint = Object.assign(hinge(j), { front: Math.max(0, ...before.verts.map(v => v[0] - before.length)) + part.front * MM });
+    if (root) joint.root = part.root;
+    if (web) joint.web = d.hidden * seg.length;
+    const poly = polygon(part.around, web ? Object.assign({}, form, part.rootSection) : form, size(j, 0, [before.bone, seg.bone], seg.tip, 0, joint.front, web ? part.rootGap : part.gap, web ? joint.web : 0));
+    const turned = (from, to) => v => { const w = F.add(F.add(from.axis.map(x => x * v[0]), from.side, v[1]), from.back, v[2]); return [F.dot(w, to.axis), F.dot(w, to.side), F.dot(w, to.back)]; };
     joints[j] = joint;
-    joint.A = { poly, joint, x0: c.segments[j - 1].length, dir: -1, length: c.segments[j - 1].length, open: true };
+    joint.A = root ? { poly, joint, dir: -1, lift: [], via: q => F.coords(before, F.place(seg, q)), back: turned(before, seg) } : { poly, joint, x0: before.length, dir: -1, length: before.length, open: true };
     joint.B = { poly, joint, x0: 0, dir: 1, length: seg.length, open: true };
     bones[j - 1].rings.push(joint.A);
     bones[j].rings.push(joint.B);
@@ -108,14 +105,16 @@ function edges(bone) {
   const s = skin(bone), out = new Map(), add = (a, b) => out.set(Math.min(a, b) + ',' + Math.max(a, b), [Math.min(a, b), Math.max(a, b)]);
   const next = (a, b) => { const d = Math.abs(s.refs[a].k - s.refs[b].k); return d === 1 || d === s.refs[a].size - 1; };
   for (const f of s.faces) for (const [a, b] of [[f.t[0], f.t[1]], [f.t[1], f.t[2]], [f.t[2], f.t[0]]]) if (s.refs[a].ring !== s.refs[b].ring || !s.refs[a].ring.open || next(a, b)) add(a, b);
-  s.refs.forEach((r, i) => s.refs.forEach((q, j) => { if (i < j && r.ring === q.ring && next(i, j)) add(i, j); }));
+  s.refs.forEach((r, i) => s.refs.forEach((q, j) => { if (i < j && r.ring === q.ring && !r.ring.fixed && next(i, j)) add(i, j); }));
   return { pts: s.pts, edges: [...out.values()], loose: s.pts.length - s.used.size };
 }
 function strip(joint, A, B) {
   const P = points(joint.A).map(q => F.place(A, q)), Q = points(joint.B).map(q => F.place(B, q)), n = P.length, centre = F.mean([...P, ...Q]), out = [];
   for (let k = 0; k < n; k++) {
     const k1 = (k + 1) % n, normal = F.cross(F.sub(P[k1], P[k]), F.sub(Q[k], P[k])), way = F.dot(normal, F.sub(P[k], centre)) < 0 ? -1 : 1;
-    out.push([k, k], way * F.dot(normal, F.sub(Q[k1], P[k])) <= 0 ? [k1, k] : [k, k1]);
+    out.push([k, k]);
+    if (joint.root || way * F.dot(normal, F.sub(Q[k1], P[k])) <= 0) out.push([k1, k]);
+    if (joint.root || way * F.dot(normal, F.sub(Q[k1], P[k])) > 0) out.push([k, k1]);
   }
   return out;
 }
