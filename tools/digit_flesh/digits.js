@@ -18,7 +18,7 @@ function settle(models, rest, count) {
         const sign = k === 0 || k === count - 1 ? 1 : -1, way = m.bones[1].seg.back.map(x => x * sign);
         let reach = Infinity;
         for (const f of h.tris) { const along = F.dot(f.n, way); if (along > 1e-9) reach = Math.min(reach, (f.d - F.dot(f.n, P[k])) / along); }
-        if (reach > 0.02 * F.MM && reach < Infinity) { ring.lift[k] = (ring.lift[k] || 0) + sign * (reach + 0.05 * F.MM); moved++; }
+        if (reach > 0.02 * F.MM && reach < Infinity) { ring.lift[k] = (ring.lift[k] || 0) + sign * (reach + 0.5 * F.MM); moved++; }
       }
     });
     if (!moved) return;
@@ -59,17 +59,13 @@ function make(env, sex, report, shapes) {
       });
     }
     for (const pair of part.neighbours) {
-      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0, way = P.seg.side.map(x => (right ? x : -x));
+      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0;
       const facing = (r, plus) => { const k = i => (plus ? i : n - 1 - i); return [r.A + k(0), r.A + k(1), ...Array.from({ length: n / 2 - 1 }, (_, i) => r.B + k(i + 1)), r.A + k(n / 2 - 1)]; };
-      const L = facing(P, right), R = facing(Q, !right), at = i => env.rest(points[i]), far = (a, b) => Math.hypot(...F.sub(at(a), at(b))), link = (a, b) => edges.push([a + 1, b + 1]);
-      const apart = L.map((l, i) => F.dot(F.sub(at(R[i]), at(l)), way) > 0);
-      for (let i = 0; i < L.length; i++) {
-        if (apart[i]) link(L[i], R[i]);
-        if (i + 1 === L.length || (!apart[i] && !apart[i + 1])) continue;
-        const both = apart[i] !== apart[i + 1], first = far(L[i], R[i + 1]) <= far(L[i + 1], R[i]);
-        if (both || first) link(L[i], R[i + 1]);
-        if (both || !first) link(L[i + 1], R[i]);
-      }
+      const L = facing(P, right), R = facing(Q, !right), far = (a, b) => Math.hypot(...F.sub(env.rest(points[a]), env.rest(points[b])));
+      L.forEach((l, i) => {
+        edges.push([l + 1, R[i] + 1]);
+        if (i + 1 < L.length) edges.push(far(l, R[i + 1]) <= far(L[i + 1], R[i]) ? [l + 1, R[i + 1] + 1] : [L[i + 1] + 1, R[i] + 1]);
+      });
     }
     if (loose) throw new Error(`${sex} ${name}: ${loose} points are not on the outside of their shape.`);
     out[name] = { points, edges };

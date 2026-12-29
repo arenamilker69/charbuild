@@ -30,7 +30,7 @@ function lean(ring) {
 function points(ring) {
   if (ring.pts) return ring.pts;
   const { top, under, xt, xu } = lean(ring), n = ring.poly.length;
-  if (ring.via) return ring.poly.map(([y, z], k) => ring.via([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y, z + (ring.lift[k] || 0)]));
+  if (ring.via) return ring.poly.map(([y, z], k) => ring.via([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y * ring.joint.root.swell, z * ring.joint.root.swell + (ring.lift[k] || 0)]));
   return ring.poly.map(([y, z]) => [ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]);
 }
 function design(env, part, table, chains, c, kept) {
@@ -112,9 +112,10 @@ function strip(joint, A, B) {
   const P = points(joint.A).map(q => F.place(A, q)), Q = points(joint.B).map(q => F.place(B, q)), n = P.length, centre = F.mean([...P, ...Q]), out = [];
   for (let k = 0; k < n; k++) {
     const k1 = (k + 1) % n, normal = F.cross(F.sub(P[k1], P[k]), F.sub(Q[k], P[k])), way = F.dot(normal, F.sub(P[k], centre)) < 0 ? -1 : 1;
+    const bulge = way * F.dot(normal, F.sub(Q[k1], P[k])), both = joint.root && Math.abs(bulge) > 0.05 * MM * F.len(normal);
     out.push([k, k]);
-    if (joint.root || way * F.dot(normal, F.sub(Q[k1], P[k])) <= 0) out.push([k1, k]);
-    if (joint.root || way * F.dot(normal, F.sub(Q[k1], P[k])) > 0) out.push([k, k1]);
+    if (both || bulge <= 0) out.push([k1, k]);
+    if (both || bulge > 0) out.push([k, k1]);
   }
   return out;
 }
