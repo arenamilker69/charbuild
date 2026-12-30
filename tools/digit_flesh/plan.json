@@ -13,7 +13,7 @@
     "apart": 3, "front": 1.3, "rootGap": 0, "keep": 0.5, "fold": 1.02, "share": 0.4,
     "endRing": [0.14, 0.3, 0.42], "endEdge": 0.45, "endDrop": 0.42, "endWide": 0,
     "section": { "topWide": 0.55, "topDown": 0.28, "underWide": 0.45, "underUp": 0.36, "sideUp": 0.5 },
-    "rootSection": { "underWide": 0.62 }, "root": { "stretch": 30, "flex": 90, "bow": 2, "swell": 1.04 }
+    "rootSection": { "underWide": 0.62 }, "root": { "stretch": 30, "flex": 90, "bow": 2, "swell": 1.08, "spare": 0.6 }
   },
   "foot": {
     "digits": [
@@ -29,6 +29,6 @@
     "apart": 3, "front": 1.3, "rootGap": 0, "keep": 0.5, "fold": 1.02, "share": 0.4,
     "endRing": [0.16, 0.34, 0.46], "endEdge": 0.6, "endDrop": 0.52, "endWide": 0.95,
     "section": { "topWide": 0.5, "topDown": 0.28, "underWide": 0.55, "underUp": 0.36, "sideUp": 0.42 },
-    "rootSection": { "underWide": 0.62 }, "root": { "stretch": 30, "flex": 10, "bow": 2, "swell": 1.04 }
+    "rootSection": { "underWide": 0.62 }, "root": { "stretch": 30, "flex": 10, "bow": 2, "swell": 1.08, "spare": 0.6 }
   }
 }

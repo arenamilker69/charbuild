@@ -30,8 +30,9 @@ function lean(ring) {
 function points(ring) {
   if (ring.pts) return ring.pts;
   const { top, under, xt, xu } = lean(ring), n = ring.poly.length;
-  if (ring.via) return ring.poly.map(([y, z], k) => ring.via([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y * ring.joint.root.swell, z * ring.joint.root.swell + (ring.lift[k] || 0)]));
-  return ring.poly.map(([y, z]) => [ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]);
+  const more = ([x, y, z]) => { const k = 1 + (ring.spare || 0) / (Math.hypot(y, z) || 1); return [x, y * k, z * k]; };
+  if (ring.via) return ring.poly.map(([y, z], k) => ring.via(more([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y * ring.joint.root.swell, z * ring.joint.root.swell + (ring.lift[k] || 0)])));
+  return ring.poly.map(([y, z]) => more([ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]));
 }
 function design(env, part, table, chains, c, kept) {
   const d = c.digit, n = c.segments.length, form = part.section, stat = table && table.digits[d.name], cache = new Map();

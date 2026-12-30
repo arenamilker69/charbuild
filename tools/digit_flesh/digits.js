@@ -33,13 +33,16 @@ function make(env, sex, report, shapes) {
     for (const model of models) if (fit(env, model, part.cover * F.MM, report)) throw new Error(`${sex} ${name}: bone points of ${model.name} are not covered.`);
     const wrapped = models.filter(m => WRAPS[name].includes(m.bones[0].name)), chainBones = new Set(names(part));
     settle(wrapped, shapes[name].points.filter(p => WRAPS[name].includes(p.bone.replace(/_R$/, '')) && !chainBones.has(p.bone.replace(/_R$/, ''))).map(p => env.rest(p)), part.around);
+    if (report) report(`${sex} ${name}, again with the first rings on the wrap:`);
+    for (const model of models) if (fit(env, model, part.cover * F.MM, report)) throw new Error(`${sex} ${name}: bone points of ${model.name} are not covered.`);
     const points = [], edges = [], roots = new Map(), balls = models.flatMap(m => S.points(m.bones[0].rings[1]).map(q => F.place(m.bones[0].seg, q)[1]));
     const sole = name === 'foot' ? Math.min(...balls) : -Infinity;
+    for (const model of models) for (const ring of [model.joints[1].A, model.joints[1].B]) ring.spare = part.root.spare * F.MM;
     let loose = 0;
     for (const model of models) {
       const first = [];
       for (const bone of model.bones) {
-        const level = bone === model.bones[0] ? -Infinity : Math.min(sole, Math.min(...env.bone(bone.name).map(v => v[1])) - (part.cover + 0.3) * F.MM);
+        const level = bone === model.bones[0] ? sole : Math.min(sole, Math.min(...env.bone(bone.name).map(v => v[1])) - (part.cover + 0.3) * F.MM);
         if (bone.rings[0].fixed) { const used = S.skin(bone).used; bone.rings[0].pts = bone.rings[0].pts.filter((q, k) => used.has(k)); }
         const shape = S.edges(bone), base = points.length;
         first.push(base);
