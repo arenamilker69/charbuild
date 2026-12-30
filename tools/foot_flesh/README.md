@@ -25,12 +25,14 @@ ankle of its own, as the standard flesh was before it had shins.
    node tools/digit_flesh/digits.js
    ```
 
-   In `shapes.json` it replaces the shapes of the 14 toe bones, the
-   metatarsals not among them, by its own: rings of six points around the
-   toe at the joints and a tip, 12 points on a bone and 14 on an end bone,
-   and the links at the joints between the bones of a toe. That makes 300
-   points per sex. `tools/digit_flesh/README.md` tells how. The other bones
-   keep their Auto-shapes.
+   In `shapes.json` it replaces the shapes of the 14 toe bones by its own:
+   rings of six points around the toe at the joints and a tip, 12 points on
+   a bone and 14 on an end bone. Of each metatarsal it keeps the 4 points in
+   the half toward the heel and puts a ring of 6 around the root of the toe
+   in place of the others. It writes the links at the joints of each toe,
+   from the metatarsal on, and the webs between the roots of neighbouring
+   toes. That makes 310 points per sex. `tools/digit_flesh/README.md` tells
+   how. The other bones keep their Auto-shapes.
 3. **Links.** Run
 
    ```
@@ -41,26 +43,28 @@ ankle of its own, as the standard flesh was before it had shins.
 
    - `links`, the toes, made by `whole.js`. Each of the 14 toe bones and the
      5 metatarsals keeps its whole shape: all its points and all the links it
-     has in `shapes.json`. Links are only added, one band for every pair of
-     neighbouring bones under `between`: of each of the two shapes the
-     points on the side that faces the other shape are taken, and one tight
-     wrap of links goes around those points. The pairs are each toe's first
-     bone with its own metatarsal. The bones of each toe stand under
-     `joined`: their joints are linked in `shapes.json` already, by step 2,
-     and nothing is added there. No link joins two toes, and none runs past
-     a joint to the far end of a bone: when a toe bends, only the links
-     around its joint are stretched.
-     `tools/hand_flesh` makes the hands with the same script. There
-     `around` lists bones that do not move against each other; they get one
-     wrap around all their shapes.
+     has in `shapes.json`. The bones of each toe, from the metatarsal on,
+     stand under `joined`: their joints and the roots of neighbouring toes
+     are linked in `shapes.json` already, by step 2, and nothing is added.
+     When a toe bends, the links around its joint are stretched, at its root
+     also the web to the neighbours.
+     `whole.js` can add links as well. Under `between` stand pairs of
+     neighbouring bones: of each of the two shapes the points on the side
+     that faces the other shape are taken, and one tight wrap of links goes
+     around those points. Under `around` stand lists of bones that get one
+     wrap around all their shapes. The foot uses neither now;
+     `tools/hand_flesh` makes the hands with the same script and uses
+     `around`.
    - `parts`, in order, made by `join.js`. A part is one tight wrap of links
      around the points of its bones. Before the links are made the wrap is
      thinned: a point is taken out when the wrap without it still holds
      every bone of the part, the point whose loss shrinks the wrap most
      first, until none can go.
      - `front` is the midfoot, the metatarsals and the sesamoids. It closes
-       the foot behind the toes. The points of the metatarsals that the
-       thinning takes out of this wrap stay in the foot with their shapes.
+       the foot behind the toes. A point that has a link to another bone in
+       `shapes.json`, as the points around the roots of the toes have, is
+       never taken out. The points of the metatarsals that the thinning
+       does take out of this wrap stay in the foot with their shapes.
      - `heel` is the heel bone. `hold` makes its wrap reach the points of the
        front part on the listed bones, those on the side of their bone that
        faces the heel. They are never taken out. The fifth metatarsal is in
@@ -85,30 +89,30 @@ removing.
 
 | Per sex | Points | Links |
 |---|---|---|
-| Shapes, male | 300 | 786 |
-| Shapes, female | 300 | 787 |
-| Male foot alone after joining | 249 | 784 |
-| Female foot alone after joining | 252 | 798 |
+| Shapes, male | 310 | 923 |
+| Shapes, female | 310 | 925 |
+| Male foot alone after joining | 256 | 883 |
+| Female foot alone after joining | 258 | 898 |
 
-All 218 points on the toe bones and the metatarsals are in the foot. Of the
+All 228 points on the toe bones and the metatarsals are in the foot. Of the
 82 points on the heel bone, the ankle bone, the midfoot bones and the
-sesamoids, 31 stay on the male foot alone and 34 on the female one; the
+sesamoids, 28 stay on the male foot alone and 30 on the female one; the
 thinning takes the others out.
 
-In `standard_flesh.json` the toes and the metatarsals are the same 218
-points. Of the others, 3 are left on each foot, those of the `front` wrap
-ahead of the cut, 55 and 58 mm in front of the ankle: 2 (female 3) on the
-sesamoids and, on the male foot, one on a cuneiform. The heel, the ankle
-bone and the midfoot behind the cut carry the points of the ankle skin
-instead (see `tools/shin_flesh`).
+In `standard_flesh.json` the toes and the metatarsals are the same 228
+points. None of the others is left: the `front` wrap ahead of the cut, 52
+and 58 mm in front of the ankle, needs only points of the metatarsals, and
+the sesamoids lie inside the ball of the foot without points of their own.
+The heel, the ankle bone and the midfoot behind the cut carry the points of
+the ankle skin instead (see `tools/shin_flesh`).
 
 What is not good:
 
 - A toe is a tube with six flat sides, without nail or creases. No statue
   was measured for the toes: they are as thick as their bones and a few mm
   of flesh. `tools/digit_flesh/README.md` lists what else is not good.
-- The shapes of the metatarsals stand up to 5 mm out of the front of the
-  foot: narrow ridges on the instep.
+- Neighbouring toes run into each other at their roots by up to 4.9 mm on
+  the male foot and 6.6 mm on the female one.
 - The heel, the ankle and the midfoot are not Auto-shapes joined this way:
   they are the ankle skin of the shin tool.
 

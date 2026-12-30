@@ -10,7 +10,7 @@
     "neighbours": [["index", "middle"], ["middle", "ring"], ["ring", "little"]],
     "statue": true, "around": 8,
     "tip": 3.5, "cover": 1, "top": 2.2, "under": 2, "beside": 1.2, "gap": 0.2,
-    "apart": 3, "front": 1.3, "rootGap": 0, "keep": 0.5, "fold": 1.02, "share": 0.4,
+    "apart": 3, "front": 1.3, "rootGap": 0, "keep": 0.5, "webSides": true, "fold": 1.02, "share": 0.4,
     "endRing": [0.14, 0.3, 0.42], "endEdge": 0.45, "endDrop": 0.42, "endWide": 0,
     "section": { "topWide": 0.55, "topDown": 0.28, "underWide": 0.45, "underUp": 0.36, "sideUp": 0.5 },
     "rootSection": { "underWide": 0.62 }, "root": { "stretch": 30, "flex": 90, "bow": 2, "swell": 1.08, "spare": 1.5 }

@@ -61,9 +61,15 @@ function make(env, sex, report, shapes) {
         for (const [a, b] of S.strip(joint, model.bones[j - 1].seg, model.bones[j].seg)) edges.push([from + a + 1, first[j] + b + 1]);
       });
     }
+    const linked = new Set(edges.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+    const link = (a, b) => { const key = Math.min(a, b) + ',' + Math.max(a, b); if (!linked.has(key)) { linked.add(key); edges.push([a, b]); } };
     for (const pair of part.neighbours) {
-      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0;
-      const facing = (r, plus) => { const k = i => (plus ? i : n - 1 - i); return [r.A + k(0), r.A + k(1), ...Array.from({ length: n / 2 - 1 }, (_, i) => r.B + k(i + 1)), r.A + k(n / 2 - 1)]; };
+      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0, sides = n / 2 - 1 - (part.webSides ? 1 : 0);
+      const facing = (r, plus) => {
+        const k = i => (plus ? i : n - 1 - i);
+        if (part.webSides) link(r.A + k(n / 2 - 1) + 1, r.B + k(sides) + 1);
+        return [r.A + k(0), r.A + k(1), ...Array.from({ length: sides }, (_, i) => r.B + k(i + 1)), r.A + k(n / 2 - 1)];
+      };
       const L = facing(P, right), R = facing(Q, !right), far = (a, b) => Math.hypot(...F.sub(env.rest(points[a]), env.rest(points[b])));
       L.forEach((l, i) => {
         edges.push([l + 1, R[i] + 1]);
