@@ -52,9 +52,13 @@ ankle of its own, as the standard flesh was before it had shins.
      neighbouring bones: of each of the two shapes the points on the side
      that faces the other shape are taken, and one tight wrap of links goes
      around those points. Under `around` stand lists of bones that get one
-     wrap around all their shapes. The foot uses neither now;
-     `tools/hand_flesh` makes the hands with the same script and uses
-     `around`.
+     wrap around all their shapes. A list can also be written as `of`, the
+     bones, with a `joint`: then it is wrapped once for every way of setting
+     each of that joint's three turns to one end, to rest or to the other
+     end, and all the links are kept. Points that carry a `part` name
+     are listed by that name, not by their bone. The foot uses neither
+     `between` nor `around` now; `tools/hand_flesh` makes the hands with the
+     same script and uses `around`.
    - `parts`, in order, made by `join.js`. A part is one tight wrap of links
      around the points of its bones. Before the links are made the wrap is
      thinned: a point is taken out when the wrap without it still holds

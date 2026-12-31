@@ -184,7 +184,10 @@ the little finger tilted sideways and at the root of a toe bent far.
   thumb's base joint at the ends of its three turns; all joints at their ends
   together: 153 poses of the hand and 135 of the foot on each body. The same
   with body heights of 1.50 and 2.00 m (male) and 1.45 and 1.85 m (female),
-  in 24 and 26 poses.
+  in 24 and 26 poses. On the hand 63 poses more: a thumbs up, the thumb
+  spread, a fist, the thumb's base joint with each of its three turns at one
+  end, at rest or at the other end, with straight and with curled fingers,
+  and with all three turns halfway to an end.
 - The midfoot bones and the sesamoids, which carry few points or none: no
   point of them can be seen at rest, with all toe joints at their ends or
   with the big toe raised, lowered and tilted.
@@ -205,10 +208,11 @@ the little finger tilted sideways and at the root of a toe bent far.
   mm on the male hand and 6.5 mm on the female one, those of neighbouring
   toes by up to 4.9 and 6.6 mm; 2.3 to 2.8 mm before.
 - Where the rings, the webs and the wraps meet, many faces lie under the
-  skin, some nearly flat against it: on the male hand 455 of 963 faces
+  skin, some nearly flat against it: on the male hand 615 of 1138 faces
   cannot be seen from outside. On a software renderer they show as thin
   dotted lines along links at the roots.
-- In a fist the thumb's web is a hollow with flat faces.
+- The ball of the thumb is a flat plate, no thicker than the thumb, and
+  meets the palm in a corner; `tools/hand_flesh/README.md` tells more.
 - The root rings of a toe are made for a toe raised 30 degrees and lowered
   10. A toe goes further, the big toe up to 70 degrees: then the skin over
   its root folds over itself.

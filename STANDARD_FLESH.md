@@ -1,7 +1,7 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-720 points and 2380 links on the male body, 718 and 2382 on the female one,
+722 points and 2439 links on the male body, 720 and 2446 on the female one,
 from the feet to the waist and on the hands, each stored once and drawn on
 both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh`,
 `tools/hand_flesh` and `tools/digit_flesh` hold the recipes, the scripts and
@@ -114,13 +114,19 @@ has two rings of 8: one around the knuckle and one behind its wrist end,
 wider and deeper than the thumb, the ball of the thumb. The same statues
 give the width and the depth of the fingers. The wrist bones and metacarpals
 2 to 5 do not move against each other: one wrap of links around all their
-points closes the palm, and the knuckle rings lie on it. A second wrap,
-around the points of the thumb's metacarpal, the index finger's and the
-three wrist bones at the thumb's base, joins the ball of the thumb to the
-palm and is the web of the thumb.
+points closes the palm, and the knuckle rings lie on it. Two more points
+stand off the thumb side of the index finger's metacarpal, where the web of
+the thumb leaves the palm; they belong to the palm's wrap. A second wrap,
+around these two, the points of the thumb's metacarpal and the three wrist
+bones at the thumb's base, is the ball of the thumb and its web. It is laid
+27 times, with each of the three turns of the thumb's base joint at rest or
+at one of its ends, and the links of all of them stay: in each of these
+poses the skin there is closed, and with the thumb spread the web ends at
+the edge of the palm and not at the knuckle of the index finger.
 
 Fingers and toes are plain tubes, a finger with eight flat sides and a toe
 with six, without nails or creases, and the knuckle of a joint bent far is
 one sharp corner. A finger bent alone pulls the webs to its neighbours
 behind it as flat sheets. The palm has flat faces, without hollow, and the
-flesh ends flat and square at the wrist.
+flesh ends flat and square at the wrist. The ball of the thumb is a flat
+plate, not a mound, and meets the palm in a corner.

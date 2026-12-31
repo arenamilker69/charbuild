@@ -123,24 +123,47 @@ between neighbouring shapes. Statues tell how much flesh there is.
    - `joined`: the bones of each finger and of the thumb, from the
      metacarpal on. Their joints are linked in `shapes.json` already, by
      step 4; nothing is added there.
+   - `web`: two more points, which `hand.js` makes on each run and binds to
+     the index finger's metacarpal. They stand off its thumb side, where the
+     web of the thumb leaves the palm. Seen from that bone, the knuckle of
+     the thumb at rest lies beside it and toward the palm side; the two
+     points lie at `toward` (0.83) of that distance, at the same place
+     along the bone, `apart` (12) mm from each other, one nearer the palm
+     side and one nearer the back. That is 39 mm from the wrist end of the
+     bone and 20 mm beside its line on the male hand, 38 and 15 mm on the
+     female one. Under `around` they are named `web`.
    - `around`: lists of bones that get one tight wrap of links around all
      their points. A point inside the wrap gets no new link and keeps those
-     of its own shape. The first list is the eight wrist bones and
-     metacarpals 2 to 5. They do not move against each other; the wrap
-     closes the hollows between their shapes and is the palm and the back of
-     the hand, up to the knuckle rings, which lie on it. The second list is
-     the thumb's metacarpal, the index finger's, the scaphoid, the trapezium
-     and the trapezoid: that wrap joins the ball of the thumb to the palm
-     and is the web of the thumb.
+     of its own shape. The first list is the eight wrist bones, metacarpals
+     2 to 5 and the web points. They do not move against each other; the
+     wrap closes the hollows between their shapes and is the palm and the
+     back of the hand, up to the knuckle rings, which lie on it. The second
+     list is the thumb's metacarpal, the scaphoid, the trapezium, the
+     trapezoid and the web points, with the thumb's base joint as `joint`.
+     A list with a joint is wrapped once for every way of setting each of
+     the joint's three turns to one end, to rest or to the other end: 27
+     poses, the rest pose among them, and the links of all 27 wraps are
+     kept. So in each of these poses the ball of the thumb and its web are
+     closed skin, from the wrist to the knuckle of the thumb and to the web
+     points on the edge of the palm. In the poses between, the skin there
+     stays inside the tight wrap around these points.
+
+     Before, the second wrap was laid at rest only and went around the whole
+     shape of the index finger's metacarpal, its knuckle ring too. At rest
+     the thumb lies along the index finger. With the thumb spread, the links
+     from the thumb's knuckle to the index finger's knuckle held a flat
+     sheet of skin between the two, as far out as the knuckles: a thumbs up
+     looked like a mitten.
    - `between`: pairs of neighbouring bones that get a short band of links
      around the joint between them, one tight wrap around the points of the
      two shapes that face each other. The hand has none now: the rings at
      the knuckles took the place of the bands.
 
    Nothing is taken out: each hand has the points of its 27 shapes, 355 on
-   the male hand and 353 on the female one, and the links of `shapes.json`,
-   1073 and 1067, and 107 added links on the male hand, 112 on the female
-   one. The links in `shapes.json` join neighbouring fingers at their roots.
+   the male hand and 353 on the female one, the two web points, the links
+   of `shapes.json`, 1073 and 1067, and 166 added links on the male hand,
+   176 on the female one. The links in `shapes.json` join neighbouring
+   fingers at their roots.
    When a joint bends, the links around it are stretched, at a knuckle also
    the web to the neighbours.
 
@@ -151,17 +174,20 @@ Auto-shape points on the male hand and 70 on the female one, and a bent
 finger pulled a web of skin behind it. On the male hand their longest link
 between two bones that move against each other was 105 mm at rest and 115 mm
 in a pose. Now the longest are those of the thumb: from the wrist bones to
-the knuckle of the thumb, 73 mm at rest and 82 mm in a pose on the male
-hand, 78 and 86 mm on the female one, and in the thumb's web, up to 77 mm
-at rest and 89 mm with the thumb spread. Between two fingers the links of
+the knuckle of the thumb, 87 mm at rest and 91 mm in a pose on the male
+hand, 95 and 100 mm on the female one, and from the web points to the
+thumb's metacarpal, up to 51 mm at rest and 71 mm in a pose on the male
+hand, 48 and 66 mm on the female one. Between two fingers the links of
 the web are 6 to 18 mm long at rest and up to 41 mm with one of the two
 fingers bent 90 degrees at the knuckle.
 
 Looked at on the page, both bodies: the open hand from the palm, the back
-and the thumb's side, one finger bent alone, a pointing hand and a fist.
-Counted for 153 poses of each hand: no bone point can be seen from outside
-through the faces the page draws, and no link of a finger has fewer than two
-faces. `tools/digit_flesh/README.md` lists the poses.
+and the thumb's side, one finger bent alone, a pointing hand, a fist, the
+thumb spread, a thumbs up and the thumb turned to the ends of its base
+joint. Counted for 153 poses of each hand and 63 more of the thumb: no bone
+point can be seen from outside through the faces the page draws, and no link
+of a finger has fewer than two faces. `tools/digit_flesh/README.md` lists
+the poses.
 
 What is still wrong:
 
@@ -172,9 +198,12 @@ What is still wrong:
   sheets that reach a third of the way along its first bone.
 - At rest the roots of neighbouring fingers run into each other by up to 4.3
   mm on the male hand and 6.5 mm on the female one.
-- The thumb's web is flat skin between two metacarpals. It stretches when
-  the thumb spreads and folds into the hand when the thumb closes; in a fist
-  it is a hollow with flat faces.
+- The ball of the thumb and its web have flat faces. With the thumb spread
+  they meet the edge of the palm in a corner, where a real hand has a
+  hollow arc of skin, and the ball is a flat plate from the knuckle of the
+  thumb to the wrist, no thicker than the thumb, not a round mound. Between
+  the 27 poses of the wrap the skin there can fold inward. At rest and in a
+  fist a groove runs between the thumb and the palm as far as the wrist.
 - The palm has flat faces: no hollow, no folds. The flesh ends flat and
   square at the wrist; the forearm has none.
 - The palm meets the statue's thickness only roughly. On the male hand it
