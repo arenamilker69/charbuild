@@ -132,12 +132,14 @@ between neighbouring shapes. Statues tell how much flesh there is.
      the thumb's metacarpal, the index finger's, the scaphoid, the trapezium
      and the trapezoid: that wrap joins the ball of the thumb to the palm
      and is the web of the thumb.
-   - `between`, pairs of neighbouring bones with a short band of links
-     around the joint between them, is not used on the hand any more.
+   - `between`: pairs of neighbouring bones that get a short band of links
+     around the joint between them, one tight wrap around the points of the
+     two shapes that face each other. The hand has none now: the rings at
+     the knuckles took the place of the bands.
 
    Nothing is taken out: each hand has the points of its 27 shapes, 355 on
    the male hand and 353 on the female one, and the links of `shapes.json`,
-   1079 and 1073, and 107 added links on the male hand, 112 on the female
+   1073 and 1067, and 107 added links on the male hand, 112 on the female
    one. The links in `shapes.json` join neighbouring fingers at their roots.
    When a joint bends, the links around it are stretched, at a knuckle also
    the web to the neighbours.
@@ -152,7 +154,7 @@ in a pose. Now the longest are those of the thumb: from the wrist bones to
 the knuckle of the thumb, 73 mm at rest and 82 mm in a pose on the male
 hand, 78 and 86 mm on the female one, and in the thumb's web, up to 77 mm
 at rest and 89 mm with the thumb spread. Between two fingers the links of
-the web are 7 to 18 mm long at rest and up to 54 mm with one of the two
+the web are 6 to 18 mm long at rest and up to 41 mm with one of the two
 fingers bent 90 degrees at the knuckle.
 
 Looked at on the page, both bodies: the open hand from the palm, the back
@@ -167,7 +169,7 @@ What is still wrong:
   between the joints, and the knuckle of a joint bent far is one sharp
   corner.
 - A finger bent alone pulls the webs to its neighbours behind it, as flat
-  sheets that reach to the middle of its first bone.
+  sheets that reach a third of the way along its first bone.
 - At rest the roots of neighbouring fingers run into each other by up to 4.3
   mm on the male hand and 6.5 mm on the female one.
 - The thumb's web is flat skin between two metacarpals. It stretches when

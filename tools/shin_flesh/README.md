@@ -114,7 +114,7 @@ shin: 0 at the ankle and 1 at the top of the tibia.
    plane across the foot: the first one, `from` to `to` mm ahead of the
    ankle, that has no point of the wrap within `bare` mm in front of it and
    where the form stands out of the wrap by less than `flush` mm all round.
-   That is 55 mm ahead of the ankle on the male foot and 58 mm on the female
+   That is 52 mm ahead of the ankle on the male foot and 58 mm on the female
    one. The corners of the wrap's outline in that plane become new points,
    each on the nearest bone, all but those that leave the line between their
    neighbours by less than `flat` mm. Two corners less than `apart` mm from
@@ -124,13 +124,12 @@ shin: 0 at the ankle and 1 at the top of the tibia.
    from either of them, or when only four corners are left. That leaves 7
    corners on the male foot and 8 on the female one.
 
-   A mark with `rim` (step 6) lies on the rim too. That is the instep, 12 mm
+   A mark with `rim` (step 6) lies on the rim too. That is the instep, 5 mm
    behind the plane on the male foot and 6 mm on the female one. A tight
    wrap is laid around the points of the foot's wrap ahead of the plane, the
    corners and the instep, and a corner this wrap does not need is left out:
-   on both feet the one on the middle cuneiform, 15 and 9 mm from the
-   instep. So the rim has 7 points on the male foot and 8 on the female one,
-   the instep among them.
+   on the female foot the one on the middle cuneiform, 11 mm from the
+   instep. So the rim has 8 points on each foot, the instep among them.
 
    The foot's wrap loses its points behind the plane and is made again with
    the points of the rim. Of its links between two points of the rim only
@@ -205,31 +204,31 @@ shin: 0 at the ankle and 1 at the top of the tibia.
 
 9. **Toes.** `tools/foot_flesh/whole.js` adds the toes: the whole shapes
    of the toe bones and the metatarsals with the links they have in
-   `shapes.json`, and the bands between each toe and its metatarsal, as
-   `links` in the foot's plan says. Nothing is taken out. The run
-   stops if a bone then carries more than `most` points.
+   `shapes.json`, those at the joints of each toe and between the roots of
+   neighbouring toes, as `links` in the foot's plan says. Nothing is taken
+   out. The run stops if a bone then carries more than `most` points.
 
 | | Male | Female |
 |---|---|---|
-| Points of the toes and the front of the foot | 221 | 221 |
+| Points of the toes and the front of the foot | 228 | 228 |
 | Points of the five rings | 32 | 32 |
-| Points on the rim, the instep among them | 7 | 8 |
+| Points on the rim, the instep among them | 8 | 8 |
 | Marks between ring 0 and the rim | 19 | 19 |
-| Faces of the ankle skin | 51 | 52 |
-| Rounds of tuning, links turned | 16, 15 | 18, 14 |
-| Sharpest fold at rest, degrees | 46 | 49 |
-| Sharpest fold in a pose, degrees | 57 | 53 |
+| Faces of the ankle skin | 52 | 52 |
+| Rounds of tuning, links turned | 20, 14 | 15, 12 |
+| Sharpest fold at rest, degrees | 46 | 54 |
+| Sharpest fold in a pose, degrees | 56 | 58 |
 | Flat skin off the form, root mean square in mm | 4.4 | 2.8 |
-| Points moved outward, the furthest in mm | 11, 1.1 | 11, 1.2 |
-| All points and links | 279, 850 | 280, 849 |
+| Points moved outward, the furthest in mm | 9, 1.2 | 10, 1.2 |
+| All points and links | 287, 950 | 287, 954 |
 
 Points on each bone in the file:
 
 | Bones | Male | Female |
 |---|---|---|
 | Toe bones | 178 | 178 |
-| Metatarsals | 44 | 45 |
-| Sesamoids | 2 | 3 |
+| Metatarsals | 54 | 55 |
+| Sesamoids | 0 | 0 |
 | Cuneiforms | 4 | 3 |
 | Navicular | 2 | 2 |
 | Cuboid | 1 | 1 |
@@ -244,7 +243,7 @@ Width across and depth front to back in mm, the skin against the statues:
 
 | Height | Male skin | Male statues | Female skin | Female statues |
 |---|---|---|---|---|
-| 0.10 | 66 x 83 | 59 x 76 | 64 x 73 | 64 x 73 |
+| 0.10 | 66 x 82 | 59 x 76 | 65 x 73 | 64 x 73 |
 | 0.20 | 65 x 78 | 69 x 80 | 66 x 70 | 70 x 67 |
 | 0.30 | 79 x 82 | 81 x 87 | 73 x 75 | 76 x 70 |
 | 0.45 | 95 x 100 | 99 x 106 | 91 x 90 | 93 x 85 |

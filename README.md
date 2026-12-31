@@ -86,8 +86,8 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh from the feet to the waist and on the
-hands** of the male and of the female body: 720 points and 2386 links on the
-male body, 718 and 2388 on the female one, each stored once and drawn on both
+hands** of the male and of the female body: 720 points and 2380 links on the
+male body, 718 and 2382 on the female one, each stored once and drawn on both
 sides. `STANDARD_FLESH.md` tells how it is built.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It

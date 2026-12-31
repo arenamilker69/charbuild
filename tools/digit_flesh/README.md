@@ -123,6 +123,7 @@ Other names in `plan.json`:
 | `statue` | whether widths and depths come from the statue's hand |
 | `neighbours` | which fingers or toes lie side by side |
 | `root.spare` | mm by which both root rings are widened at the end, see below |
+| `webSides` | the web between two fingers ends at the side points of ring B, see The links |
 | `endWide` | the least width at the tip, as a share of the width at the last joint |
 
 ## Covered bones
@@ -160,10 +161,14 @@ the little finger tilted sideways and at the root of a toe bent far.
   thin wedge that stays closed whichever way the finger bends.
 - **Between neighbours**: the web. On the sides that face each other, the
   top point and the side point of ring A, the side points and the under
-  point of ring B and the under point of ring A of one finger are linked to
+  point of ring B and the under point of ring A of one toe are linked to
   the same points of the other, each also to the next one across, the
-  shorter way. That closes the gap between two knuckles on top, in front and
-  underneath.
+  shorter way. That closes the gap between two roots on top, in front and
+  underneath. On the hand (`webSides`) the under point of ring B is left
+  out: the web ends at the side points, a third of the way along the first
+  bone, and from there its under side runs straight back to the under
+  points of the rings A. On the palm side each finger so runs into the palm
+  by itself, with a groove between two fingers.
 - **To the hand and the foot**: in `plan.json` of `tools/hand_flesh` and
   `tools/foot_flesh` the bones of each finger stand under `links.joined`,
   from the metacarpal on: `whole.js` keeps their links and adds none
@@ -193,14 +198,14 @@ the little finger tilted sideways and at the root of a toe bent far.
   nails, no creases and no bulge between the joints.
 - The knuckle of a joint bent far is one sharp corner.
 - A finger bent alone pulls the webs to its neighbours behind it, as flat
-  sheets that reach to the middle of its first bone. The links between the
-  first bones of two fingers are 7 to 18 mm long at rest and up to 54 mm
-  with one of them bent 90 degrees.
+  sheets that reach a third of the way along its first bone. The links
+  between the first bones of two fingers are 6 to 18 mm long at rest and up
+  to 41 mm with one of them bent 90 degrees.
 - At rest the roots of neighbouring fingers run into each other by up to 4.3
   mm on the male hand and 6.5 mm on the female one, those of neighbouring
   toes by up to 4.9 and 6.6 mm; 2.3 to 2.8 mm before.
 - Where the rings, the webs and the wraps meet, many faces lie under the
-  skin, some nearly flat against it: on the male hand 469 of 972 faces
+  skin, some nearly flat against it: on the male hand 455 of 963 faces
   cannot be seen from outside. On a software renderer they show as thin
   dotted lines along links at the roots.
 - In a fist the thumb's web is a hollow with flat faces.
