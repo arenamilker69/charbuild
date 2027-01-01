@@ -7,18 +7,18 @@ const plan = read(path.join(__dirname, 'plan.json')), statues = read(path.join(_
 const FILES = { hand: path.join(__dirname, '..', 'hand_flesh', 'shapes.json'), foot: path.join(__dirname, '..', 'foot_flesh', 'shapes.json') };
 const WRAPS = { hand: read(path.join(__dirname, '..', 'hand_flesh', 'plan.json')).links.around[0], foot: read(path.join(__dirname, '..', 'foot_flesh', 'plan.json')).parts[0].bones };
 const names = part => part.digits.flatMap(d => d.bones);
-function settle(models, rest, count) {
-  const inside = models.map(m => m.bones[0]), place = (bone, ring) => S.points(ring).map(q => F.place(bone.seg, q));
+function settle(models, rest, count, proud) {
+  const inside = models.map(m => m.bones[0]), place = (bone, ring) => S.points(ring).map(q => F.place(bone.seg, q)), tops = [0, count - 1], unders = [count / 2 - 1, count / 2];
   for (let round = 0; round < 12; round++) {
-    const h = hull([...rest, ...inside.flatMap(bone => bone.rings.flatMap(ring => place(bone, ring)))].map(p => ({ p })));
+    const h = hull([...rest, ...inside.flatMap(bone => bone.rings.flatMap((ring, r) => place(bone, ring).filter((p, k) => !(proud && r === 1 && tops.includes(k)))))].map(p => ({ p })));
     let moved = 0;
     models.forEach((m, i) => {
       const ring = inside[i].rings[1], P = place(inside[i], ring);
-      for (const k of [0, count - 1, count / 2 - 1, count / 2]) {
-        const sign = k === 0 || k === count - 1 ? 1 : -1, way = m.bones[1].seg.back.map(x => x * sign);
+      for (const k of [...tops, ...unders]) {
+        const top = tops.includes(k), sign = top ? 1 : -1, way = m.bones[1].seg.back.map(x => x * sign), above = top && proud ? proud : 0.5 * F.MM;
         let reach = Infinity;
         for (const f of h.tris) { const along = F.dot(f.n, way); if (along > 1e-9) reach = Math.min(reach, (f.d - F.dot(f.n, P[k])) / along); }
-        if (reach > 0.02 * F.MM && reach < Infinity) { ring.lift[k] = (ring.lift[k] || 0) + sign * (reach + 0.5 * F.MM); moved++; }
+        if (reach > (top && proud ? 0.02 * F.MM - proud : 0.02 * F.MM) && reach < Infinity) { ring.lift[k] = (ring.lift[k] || 0) + sign * (reach + above); moved++; }
       }
     });
     if (!moved) return;
@@ -31,8 +31,9 @@ function make(env, sex, report, shapes) {
     const chains = part.digits.map(d => F.chain(env, d, part.tip * F.MM)), models = chains.map(c => S.design(env, part, part.statue ? statues[sex] : null, chains, c, kept));
     if (report) report(`${sex} ${name}, points moved outward until every bone is covered:`);
     for (const model of models) if (fit(env, model, part.cover * F.MM, report)) throw new Error(`${sex} ${name}: bone points of ${model.name} are not covered.`);
+    if (part.level) S.level(models, part);
     const wrapped = models.filter(m => WRAPS[name].includes(m.bones[0].name)), chainBones = new Set(names(part));
-    settle(wrapped, shapes[name].points.filter(p => WRAPS[name].includes(p.bone.replace(/_R$/, '')) && !chainBones.has(p.bone.replace(/_R$/, ''))).map(p => env.rest(p)), part.around);
+    settle(wrapped, shapes[name].points.filter(p => WRAPS[name].includes(p.bone.replace(/_R$/, '')) && !chainBones.has(p.bone.replace(/_R$/, ''))).map(p => env.rest(p)), part.around, (part.knuckle || 0) * F.MM);
     if (report) report(`${sex} ${name}, again with the first rings on the wrap:`);
     for (const model of models) if (fit(env, model, part.cover * F.MM, report)) throw new Error(`${sex} ${name}: bone points of ${model.name} are not covered.`);
     const points = [], edges = [], roots = new Map(), balls = models.flatMap(m => S.points(m.bones[0].rings[1]).map(q => F.place(m.bones[0].seg, q)[1]));
@@ -61,15 +62,10 @@ function make(env, sex, report, shapes) {
         for (const [a, b] of S.strip(joint, model.bones[j - 1].seg, model.bones[j].seg)) edges.push([from + a + 1, first[j] + b + 1]);
       });
     }
-    const linked = new Set(edges.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
-    const link = (a, b) => { const key = Math.min(a, b) + ',' + Math.max(a, b); if (!linked.has(key)) { linked.add(key); edges.push([a, b]); } };
+    if (part.knuckle) for (const model of wrapped) for (const k of [0, part.around - 1]) points[roots.get(model.name).A + k].part = 'knuckle';
     for (const pair of part.neighbours) {
-      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0, sides = n / 2 - 1 - (part.webSides ? 1 : 0);
-      const facing = (r, plus) => {
-        const k = i => (plus ? i : n - 1 - i);
-        if (part.webSides) link(r.A + k(n / 2 - 1) + 1, r.B + k(sides) + 1);
-        return [r.A + k(0), r.A + k(1), ...Array.from({ length: sides }, (_, i) => r.B + k(i + 1)), r.A + k(n / 2 - 1)];
-      };
+      const [P, Q] = pair.map(digit => roots.get(digit)), n = part.around, right = F.coords(P.seg, Q.seg.from)[1] > 0;
+      const facing = (r, plus) => { const k = i => (plus ? i : n - 1 - i); return [...(part.knuckle ? [] : [r.A + k(0)]), r.A + k(1), ...Array.from({ length: n / 2 - 1 }, (_, i) => r.B + k(i + 1)), r.A + k(n / 2 - 1)]; };
       const L = facing(P, right), R = facing(Q, !right), far = (a, b) => Math.hypot(...F.sub(env.rest(points[a]), env.rest(points[b])));
       L.forEach((l, i) => {
         edges.push([l + 1, R[i] + 1]);
@@ -88,7 +84,9 @@ if (require.main === module) {
     const made = make(makeEnv(sex), sex, console.log, { hand: files.hand[sex], foot: files.foot[sex] });
     for (const name of Object.keys(plan)) {
       const keep = others(files[name][sex], names(plan[name])), shift = Math.max(0, ...keep.points.map(p => p.id));
-      files[name][sex] = tidy({ points: [...keep.points, ...made[name].points.map(p => Object.assign({}, p, { id: p.id + shift }))], edges: [...keep.edges, ...made[name].edges.map(([a, b]) => [a + shift, b + shift])] });
+      const all = [...keep.points, ...made[name].points.map(p => Object.assign({}, p, { id: p.id + shift }))], neat = tidy({ points: all, edges: [...keep.edges, ...made[name].edges.map(([a, b]) => [a + shift, b + shift])] });
+      all.forEach((p, i) => { if (p.part) neat.points[i].part = p.part; });
+      files[name][sex] = neat;
     }
   }
   for (const name of Object.keys(plan)) { fs.writeFileSync(FILES[name], JSON.stringify(files[name])); console.log('wrote ' + FILES[name]); }

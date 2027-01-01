@@ -137,7 +137,8 @@ between neighbouring shapes. Statues tell how much flesh there is.
      of its own shape. The first list is the eight wrist bones, metacarpals
      2 to 5 and the web points. They do not move against each other; the
      wrap closes the hollows between their shapes and is the palm and the
-     back of the hand, up to the knuckle rings, which lie on it. The second
+     back of the hand, up to the knuckle rings. Their under points lie on
+     it; their top points are named under `free`, see below. The second
      list is the thumb's metacarpal, the scaphoid, the trapezium, the
      trapezoid and the web points, with the thumb's base joint as `joint`.
      A list with a joint is wrapped once for every way of setting each of
@@ -158,11 +159,18 @@ between neighbouring shapes. Statues tell how much flesh there is.
      around the joint between them, one tight wrap around the points of the
      two shapes that face each other. The hand has none now: the rings at
      the knuckles took the place of the bands.
+   - `free`: names of points that no wrap takes in. `digits.js` gives the
+     two top points of the knuckle ring of each of the four fingers the
+     name `knuckle` in `shapes.json`. They stand 3 to 6 mm above the wrap
+     and keep the links of their own finger only: on the back of the hand
+     each finger runs on as a ridge, with a hollow between two knuckles.
+     Inside the one wrap they lay on it, and the back of the hand was a
+     flat plate as far as the fingers.
 
    Nothing is taken out: each hand has the points of its 27 shapes, 355 on
    the male hand and 353 on the female one, the two web points, the links
-   of `shapes.json`, 1073 and 1067, and 166 added links on the male hand,
-   176 on the female one. The links in `shapes.json` join neighbouring
+   of `shapes.json`, 1074 and 1070, and 158 added links on the male hand,
+   168 on the female one. The links in `shapes.json` join neighbouring
    fingers at their roots.
    When a joint bends, the links around it are stretched, at a knuckle also
    the web to the neighbours.
@@ -178,7 +186,7 @@ the knuckle of the thumb, 87 mm at rest and 91 mm in a pose on the male
 hand, 95 and 100 mm on the female one, and from the web points to the
 thumb's metacarpal, up to 51 mm at rest and 71 mm in a pose on the male
 hand, 48 and 66 mm on the female one. Between two fingers the links of
-the web are 6 to 18 mm long at rest and up to 41 mm with one of the two
+the web are 6 to 18 mm long at rest and up to 49 mm with one of the two
 fingers bent 90 degrees at the knuckle.
 
 Looked at on the page, both bodies: the open hand from the palm, the back
@@ -195,9 +203,13 @@ What is still wrong:
   between the joints, and the knuckle of a joint bent far is one sharp
   corner.
 - A finger bent alone pulls the webs to its neighbours behind it, as flat
-  sheets that reach a third of the way along its first bone.
-- At rest the roots of neighbouring fingers run into each other by up to 4.3
-  mm on the male hand and 6.5 mm on the female one.
+  sheets that reach halfway along its first bone.
+- Under the finger roots the palm ends in flat panels, and the line where
+  the fingers leave it steps back from finger to finger. On the back the
+  fingers run on as flat wedges with sharp edges, nearly to the wrist; a
+  real hand has round knuckles and only faint lines behind them.
+- At rest the roots of neighbouring fingers run into each other by up to 3.0
+  mm on the male hand and 5.4 mm on the female one.
 - The ball of the thumb and its web have flat faces. With the thumb spread
   they meet the edge of the palm in a corner, where a real hand has a
   hollow arc of skin, and the ball is a flat plate from the knuckle of the

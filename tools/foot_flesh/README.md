@@ -56,9 +56,10 @@ ankle of its own, as the standard flesh was before it had shins.
      bones, with a `joint`: then it is wrapped once for every way of setting
      each of that joint's three turns to one end, to rest or to the other
      end, and all the links are kept. Points that carry a `part` name
-     are listed by that name, not by their bone. The foot uses neither
-     `between` nor `around` now; `tools/hand_flesh` makes the hands with the
-     same script and uses `around`.
+     are listed by that name, not by their bone. A name under `free` is in
+     no wrap: those points keep the links they have. The foot uses none of
+     `between`, `around` and `free` now; `tools/hand_flesh` makes the hands
+     with the same script and uses `around` and `free`.
    - `parts`, in order, made by `join.js`. A part is one tight wrap of links
      around the points of its bones. Before the links are made the wrap is
      thinned: a point is taken out when the wrap without it still holds

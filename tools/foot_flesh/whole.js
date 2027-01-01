@@ -12,7 +12,7 @@ function poses(env, joint) {
 }
 function whole(env, shapes, links) {
   const name = p => p.part || p.bone.replace(/_R$/, ''), around = (links.around || []).map(list => (Array.isArray(list) ? { of: list } : list));
-  const named = new Set([...around.map(list => list.of), ...(links.between || []), ...(links.joined || [])].flat());
+  const named = new Set([...around.map(list => list.of), ...(links.between || []), ...(links.joined || []), ...(links.free || [])].flat());
   const points = shapes.points.filter(p => named.has(name(p))), ids = new Set(points.map(p => p.id));
   const edges = shapes.edges.filter(([a, b]) => ids.has(a) && ids.has(b)).map(e => e.slice()), own = edges.length;
   const have = new Set(edges.map(([a, b]) => key(a, b))), has = (a, b) => have.has(key(a, b));

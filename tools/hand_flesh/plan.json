@@ -74,6 +74,7 @@
    ["HandScaphoid", "HandLuna", "HandTriquetrum", "HandPisiform", "HandTrapezium", "HandTrapezoideum", "HandCapitatum", "HandHamata", "HandMeta2", "HandMeta3", "HandMeta4", "HandMeta5", "web"],
    { "of": ["HandScaphoid", "HandTrapezium", "HandTrapezoideum", "HandMeta1", "web"], "joint": "thumbCmc" }
   ],
+  "free": ["knuckle"],
   "joined": [
    ["HandMeta1", "HandProxP1", "HandDistP1"],
    ["HandMeta2", "HandProxP2", "HandMidP2", "HandDistP2"],

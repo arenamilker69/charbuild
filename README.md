@@ -86,8 +86,8 @@ the flesh popup.
 Press `B` (or click **Flesh (B)** above the viewer) to open the flesh popup.
 
 The page starts with **standard flesh from the feet to the waist and on the
-hands** of the male and of the female body: 722 points and 2439 links on the
-male body, 720 and 2446 on the female one, each stored once and drawn on both
+hands** of the male and of the female body: 722 points and 2432 links on the
+male body, 720 and 2441 on the female one, each stored once and drawn on both
 sides. `STANDARD_FLESH.md` tells how it is built.
 
 It is ordinary flesh, so you can move, delete and extend it like your own. It
@@ -99,7 +99,8 @@ under that name. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh`,
 With **Stand on the floor** ticked a body stands on its flesh: the floor is under
 the lowest flesh point, or the lowest bone without flesh. While the Joints popup is open the
 skin is see-through, so bones and joint points stay visible. Skin is shaded smoothly; an edge where
-two faces meet at more than 60° stays sharp.
+two faces meet at more than 60° stays sharp. The light comes from the upper front and, mirrored, from
+the upper back: a body shows its relief from behind as from the front.
 
 A bone and its mirror are **one flesh bone**: the editor shows `Humerus`, never
 `Humerus_L` / `Humerus_R`, and placing a point on either side of the body puts it

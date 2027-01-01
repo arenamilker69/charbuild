@@ -99,7 +99,7 @@ const SkeletonFitGL = (() => {
         void main(){
           vec3 n=normalize(vNormal); if(!gl_FrontFacing)n=-n;
           vec3 light=normalize(vec3(-0.35,0.72,0.62));
-          float diffuse=max(dot(n,light),0.0);
+          float diffuse=max(max(dot(n,light),dot(n,light*vec3(1.0,1.0,-1.0))),0.0);
           float shade=uFlat>0.5?1.0:0.73+0.27*diffuse;
           if(uRoundPoints>0.5){ vec2 q=gl_PointCoord-vec2(0.5); if(dot(q,q)>0.25) discard; }
           gl_FragColor=vec4(vColor*shade,uAlpha);

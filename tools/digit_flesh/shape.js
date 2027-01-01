@@ -32,7 +32,7 @@ function points(ring) {
   const { top, under, xt, xu } = lean(ring), n = ring.poly.length;
   const more = ([x, y, z]) => { const k = 1 + (ring.spare || 0) / (Math.hypot(y, z) || 1); return [x, y * k, z * k]; };
   if (ring.via) return ring.poly.map(([y, z], k) => ring.via(more([k === 0 || k === n - 1 ? xt : k === n / 2 - 1 || k === n / 2 ? xu : ring.joint.front, y * ring.joint.root.swell, z * ring.joint.root.swell + (ring.lift[k] || 0)])));
-  return ring.poly.map(([y, z]) => more([ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]));
+  return ring.poly.map(([y, z], k) => { const q = more([ring.x0 + xt + (xu - xt) * ((top - z) / (top + under)) ** (ring.joint.root ? ring.joint.root.bow : 1), y, z]); if (ring.level && ring.level[k]) q[2] += ring.level[k]; return q; });
 }
 function design(env, part, table, chains, c, kept) {
   const d = c.digit, n = c.segments.length, form = part.section, stat = table && table.digits[d.name], cache = new Map();
@@ -86,7 +86,7 @@ function design(env, part, table, chains, c, kept) {
     const turned = (from, to) => v => { const w = F.add(F.add(from.axis.map(x => x * v[0]), from.side, v[1]), from.back, v[2]); return [F.dot(w, to.axis), F.dot(w, to.side), F.dot(w, to.back)]; };
     joints[j] = joint;
     joint.A = root ? { poly, joint, dir: -1, lift: [], via: q => F.coords(before, F.place(seg, q)), back: turned(before, seg) } : { poly, joint, x0: before.length, dir: -1, length: before.length, open: true };
-    joint.B = { poly, joint, x0: 0, dir: 1, length: seg.length, open: true };
+    joint.B = { poly: web && part.rootOwn ? poly.map(q => q.slice()) : poly, joint, x0: 0, dir: 1, length: seg.length, open: true };
     bones[j - 1].rings.push(joint.A);
     bones[j].rings.push(joint.B);
   }
@@ -96,6 +96,20 @@ function design(env, part, table, chains, c, kept) {
   bones[n - 1].rings.push({ pts: [[eT, form.topWide * wide.right, top], [eS, wide.right, mid], [eU, form.underWide * wide.right, -under], [eU, -form.underWide * wide.left, -under], [eS, -wide.left, mid], [eT, -form.topWide * wide.left, top]] });
   bones[n - 1].rings.push({ pts: [[E, part.endEdge * wide.right, z], [E, -part.endEdge * wide.left, z]] });
   return { name: c.name, chain: c, part, bones, joints };
+}
+function level(models, part) {
+  const n = part.around, under = [n / 2 - 1, n / 2], at = new Map(models.map(m => [m.name, points(m.joints[1].B).map(q => F.place(m.bones[1].seg, q))]));
+  for (const pair of part.neighbours) {
+    const [P, Q] = pair.map(name => models.find(m => m.name === name)), [p, q] = [P, Q].map(m => m.bones[1].seg);
+    const up = F.unit(F.add(p.back, q.back)), side = F.cross(F.unit(F.add(p.axis, q.axis)), up), middle = m => F.mean(under.map(k => at.get(m.name)[k]));
+    const facing = (m, other) => { const pts = at.get(m.name), to = middle(other), [a, b] = under; return F.len(F.sub(pts[a], to)) < F.len(F.sub(pts[b], to)) ? { m, k: a, inner: pts[a], outer: pts[b] } : { m, k: b, inner: pts[b], outer: pts[a] }; };
+    const [L, R] = [facing(P, Q), facing(Q, P)], [high, low] = F.dot(L.inner, up) > F.dot(R.inner, up) ? [L, R] : [R, L];
+    const d = F.sub(low.inner, high.outer), line = F.add(high.outer, d, F.dot(F.sub(high.inner, high.outer), side) / F.dot(d, side)), drop = F.dot(F.sub(high.inner, line), up);
+    if (drop <= 0) continue;
+    const ring = high.m.joints[1].B;
+    ring.level = ring.level || [];
+    ring.level[high.k] = (ring.level[high.k] || 0) - part.level * drop / F.dot(high.m.bones[1].seg.back, up);
+  }
 }
 function skin(bone) {
   const rings = bone.rings.map(points), pts = rings.flat(), refs = bone.rings.flatMap((ring, r) => rings[r].map((p, k) => ({ ring, k, size: rings[r].length })));
@@ -120,4 +134,4 @@ function strip(joint, A, B) {
   }
   return out;
 }
-module.exports = { design, skin, edges, strip, points, lean, polygon };
+module.exports = { design, level, skin, edges, strip, points, lean, polygon };

@@ -97,6 +97,16 @@ finger bends to.
     there and ends halfway to the neighbour's bones where they come nearest,
     less `rootGap` mm. `rootSection` replaces numbers of `section`: the
     roots are wider underneath.
+  - On the hand the two rings do not share one outline (`rootOwn`): where
+    the fit moves a point of ring A out over the head of the metacarpal,
+    ring B stays as it is. After the fit the under points of the rings B are
+    set level (`level`). Where the under points of two neighbours face each
+    other, the one nearer the back of the hand is lowered onto the straight
+    line from the other under point of its own finger to the neighbour's
+    point. The step between two facing points was 7.0, 1.5 and 7.4 mm on the
+    male hand and 5.4, 0.5 and 5.5 mm on the female one, from the index
+    finger to the little finger; it is 2.8, 0.8 and 1.1 mm and 1.0, 0.0 and
+    0.5 mm.
 - **The base**, the metacarpal or metatarsal itself. The thumb's has a ring
   behind its wrist end, sized as a ring of the thumb at its web and `ball`
   mm more on each side named: the ball of the thumb. The others keep the
@@ -106,8 +116,15 @@ finger bends to.
   `tools/foot_flesh` the front of the foot, with one tight wrap of links
   around the points of their bones, the metacarpals among them. A top or an
   under point of a ring A that would lie inside that wrap is moved up or
-  down until it is 0.5 mm outside: the back of the hand and the palm run
-  into the fingers without a step.
+  down until it is 0.5 mm outside: the palm and the top of the foot run
+  into the fingers and the toes without a step.
+- **The knuckles.** On the hand the two top points of a ring A are not part
+  of that wrap. They are set `knuckle` mm (3) above it and end, after the
+  root rings are widened, 3.1 to 5.6 mm above it. They are linked to their
+  own finger only. So on the back of the hand every finger runs on as a
+  ridge of its own, from the knuckle toward the wrist, with a hollow between
+  two knuckles. The palm side has no such division: a real hand shows the
+  fingers apart on its back and is one pad underneath.
 - **The tip.** The end bone has six points around the fingertip, two beside
   the nail close to the end, two at the widest place and two underneath on
   the pad, further back (`endRing`: how far each pair lies from the end, as a
@@ -123,7 +140,9 @@ Other names in `plan.json`:
 | `statue` | whether widths and depths come from the statue's hand |
 | `neighbours` | which fingers or toes lie side by side |
 | `root.spare` | mm by which both root rings are widened at the end, see below |
-| `webSides` | the web between two fingers ends at the side points of ring B, see The links |
+| `knuckle` | mm by which the top points of a ring A stand above the wrap; they are then left out of the wrap and of the web |
+| `level` | share of the step between the under points of two neighbouring rings B that is taken away, 1 for all of it |
+| `rootOwn` | ring B of a root has its own outline, not that of ring A |
 | `endWide` | the least width at the tip, as a share of the width at the last joint |
 
 ## Covered bones
@@ -137,12 +156,13 @@ between the two rings of the joint. If it does not, the points of the nearest
 face move outward, within their ring, or the top points of the joint move on
 along the finger. That is repeated until nothing is left. The kept points of
 a metacarpal do not move, and the outline of every ring is kept bulged
-outward at each corner. After the rings A are set on the wrap, the fit runs
-once more; it then moves 3 points of the middle finger by 0.1 mm.
+outward at each corner. After that the rings B of the hand are set level
+and the rings A are set on the wrap; then the fit runs once more and moves 3
+points of the middle finger by 0.1 mm.
 
 | Points moved, the furthest in mm | Male | Female |
 |---|---|---|
-| Thumb, index, middle, ring, little finger | 1.5, 2.7, 1.8, 1.3, 4.3 | 1.5, 2.8, 1.8, 2.5, 3.0 |
+| Thumb, index, middle, ring, little finger | 1.5, 2.7, 1.7, 1.2, 4.3 | 1.5, 2.8, 1.8, 2.5, 3.0 |
 | Toes 1 to 5 | 4.5, 3.4, 2.8, 3.8, 1.7 | 2.8, 0.6, 1.5, 1.5, 1.7 |
 
 The fit bends the joints but does not tilt a finger sideways. So at the end
@@ -164,11 +184,18 @@ the little finger tilted sideways and at the root of a toe bent far.
   point of ring B and the under point of ring A of one toe are linked to
   the same points of the other, each also to the next one across, the
   shorter way. That closes the gap between two roots on top, in front and
-  underneath. On the hand (`webSides`) the under point of ring B is left
-  out: the web ends at the side points, a third of the way along the first
-  bone, and from there its under side runs straight back to the under
-  points of the rings A. On the palm side each finger so runs into the palm
-  by itself, with a groove between two fingers.
+  underneath. On the hand (`knuckle`) the top point of ring A is left out:
+  the web begins at the side points, under the knuckles, and the hollow
+  between two knuckles is the wrap of the hand. Underneath the web goes on
+  to the under points of the rings B, halfway along the first bones: the
+  palm is closed between the fingers as far as the line where they leave
+  it.
+
+  Before, the hand had it the other way round. Underneath, the web ended at
+  the side points of ring B, so every finger ran into the palm by itself,
+  with a groove 5 to 9 mm deep and 35 mm long between two fingers. On the
+  back the top points of the rings A lay on the wrap, and the back of the
+  hand was one flat plate as far as the fingers.
 - **To the hand and the foot**: in `plan.json` of `tools/hand_flesh` and
   `tools/foot_flesh` the bones of each finger stand under `links.joined`,
   from the metacarpal on: `whole.js` keeps their links and adds none
@@ -201,14 +228,20 @@ the little finger tilted sideways and at the root of a toe bent far.
   nails, no creases and no bulge between the joints.
 - The knuckle of a joint bent far is one sharp corner.
 - A finger bent alone pulls the webs to its neighbours behind it, as flat
-  sheets that reach a third of the way along its first bone. The links
-  between the first bones of two fingers are 6 to 18 mm long at rest and up
-  to 41 mm with one of them bent 90 degrees.
-- At rest the roots of neighbouring fingers run into each other by up to 4.3
-  mm on the male hand and 6.5 mm on the female one, those of neighbouring
+  sheets that reach halfway along its first bone. The links between the
+  first bones of two fingers are 6 to 18 mm long at rest and up to 49 mm
+  with one of them bent 90 degrees.
+- Between the palm and the line where the fingers leave it, the pads under
+  the finger roots are flat panels, each a little differently tilted, and
+  that line is not straight: it steps back from finger to finger.
+- The ridges on the back of the hand are flat wedges with sharp edges that
+  run from the knuckle nearly to the wrist. A real hand has round knuckles
+  and only faint lines behind them.
+- At rest the roots of neighbouring fingers run into each other by up to 3.0
+  mm on the male hand and 5.4 mm on the female one, those of neighbouring
   toes by up to 4.9 and 6.6 mm; 2.3 to 2.8 mm before.
 - Where the rings, the webs and the wraps meet, many faces lie under the
-  skin, some nearly flat against it: on the male hand 615 of 1138 faces
+  skin, some nearly flat against it: on the male hand 600 of 1129 faces
   cannot be seen from outside. On a software renderer they show as thin
   dotted lines along links at the roots.
 - The ball of the thumb is a flat plate, no thicker than the thumb, and

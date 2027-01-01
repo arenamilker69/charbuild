@@ -1,7 +1,7 @@
 # Standard flesh
 
 How the flesh in `standard_flesh.json` is built, with which the page starts:
-722 points and 2439 links on the male body, 720 and 2446 on the female one,
+722 points and 2432 links on the male body, 720 and 2441 on the female one,
 from the feet to the waist and on the hands, each stored once and drawn on
 both sides. `tools/foot_flesh`, `tools/shin_flesh`, `tools/thigh_flesh`,
 `tools/hand_flesh` and `tools/digit_flesh` hold the recipes, the scripts and
@@ -25,10 +25,13 @@ when the joint bends, the skin opens on top and closes underneath. At the
 knuckle one ring lies around the head of the metacarpal and the other on the
 first finger bone, close over the joint on top and halfway along the bone
 underneath: the finger leaves the hand at the knuckle on the back and later
-on the palm side. Neighbouring roots meet halfway between their bones. The
-end bone has a tip with a pad. A finger ring has eight points and a toe ring
-six: 16 points on a finger bone, 12 on a toe bone, 14 on the end bone of a
-toe. At each joint a finger is as wide and as deep as the statue's finger
+on the palm side. On the back of the hand the knuckles stand 3 to 6 mm above
+the hand, each by itself, and every finger runs on behind its knuckle as a
+ridge; underneath the palm is closed between the fingers, as one pad, to the
+line where they leave it. Neighbouring roots meet halfway between their
+bones. The end bone has a tip with a pad. A finger ring has eight points and
+a toe ring six: 16 points on a finger bone, 12 on a toe bone, 14 on the end
+bone of a toe. At each joint a finger is as wide and as deep as the statue's finger
 there, the same statues as for the hand below. The toes have no statue: they
 are as thick as their bones and 2 to 7 mm of flesh, and their pads end at
 the height of the ball of the foot. Points are moved outward, by up to 4.5
@@ -114,9 +117,10 @@ has two rings of 8: one around the knuckle and one behind its wrist end,
 wider and deeper than the thumb, the ball of the thumb. The same statues
 give the width and the depth of the fingers. The wrist bones and metacarpals
 2 to 5 do not move against each other: one wrap of links around all their
-points closes the palm, and the knuckle rings lie on it. Two more points
-stand off the thumb side of the index finger's metacarpal, where the web of
-the thumb leaves the palm; they belong to the palm's wrap. A second wrap,
+points closes the palm, and the knuckle rings lie on it with their under
+points; their top points stand above it and are not part of it. Two more
+points stand off the thumb side of the index finger's metacarpal, where the
+web of the thumb leaves the palm; they belong to the palm's wrap. A second wrap,
 around these two, the points of the thumb's metacarpal and the three wrist
 bones at the thumb's base, is the ball of the thumb and its web. It is laid
 27 times, with each of the three turns of the thumb's base joint at rest or
@@ -127,6 +131,8 @@ the edge of the palm and not at the knuckle of the index finger.
 Fingers and toes are plain tubes, a finger with eight flat sides and a toe
 with six, without nails or creases, and the knuckle of a joint bent far is
 one sharp corner. A finger bent alone pulls the webs to its neighbours
-behind it as flat sheets. The palm has flat faces, without hollow, and the
-flesh ends flat and square at the wrist. The ball of the thumb is a flat
-plate, not a mound, and meets the palm in a corner.
+behind it as flat sheets. The ridges on the back of the hand are flat wedges
+with sharp edges, and under the finger roots the palm ends in flat panels.
+The palm has flat faces, without hollow, and the flesh ends flat and square
+at the wrist. The ball of the thumb is a flat plate, not a mound, and meets
+the palm in a corner.
