@@ -48,16 +48,6 @@ function seat(table, twist, need, plan) {
   }
   return best.c;
 }
-function border(tris) {
-  const count = new Map(), next = new Map();
-  for (const t of tris) for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) { const k = Math.min(t[i], t[j]) + ',' + Math.max(t[i], t[j]); count.set(k, (count.get(k) || 0) + 1); }
-  for (const [k, n] of count) if (n === 1) { const [a, b] = k.split(',').map(Number); next.set(a, [...(next.get(a) || []), b]); next.set(b, [...(next.get(b) || []), a]); }
-  if (!next.size || [...next.values()].some(list => list.length !== 2)) throw new Error('The end of the hand toward the wrist has no clean rim.');
-  const first = next.keys().next().value, loop = [first];
-  for (let before = -1, at = first; ;) { const to = next.get(at).find(i => i !== before); if (to === first) break; loop.push(to); before = at; at = to; if (loop.length > next.size) break; }
-  if (loop.length !== next.size) throw new Error('The rim of the hand toward the wrist is not one loop.');
-  return loop;
-}
 function frame(env, plan, palm, outline) {
   const S = env.joint('shoulderR'), E = env.joint('elbowR'), W = env.joint('wristR');
   const m = AXES.map(moved(env, { elbowR: [-90, 0, 0] }, 'Ulna_R').turn);
@@ -65,7 +55,7 @@ function frame(env, plan, palm, outline) {
   let hinge = unit([m[1][2] - m[2][1], m[2][0] - m[0][2], m[0][1] - m[1][0]]);
   if (dot(hinge, first.outer) < 0) hinge = mul(hinge, -1);
   const places = palm.map(q => q.p), wrap = hull(places.map(p => ({ p }))).tris;
-  const end = wrap.filter(f => -dot(f.n, first.along) > plan.wrist.facing), wall = [...new Set(end.flatMap(f => f.t))].map(i => palm[i]), rim = border(end.map(f => f.t)).map(i => palm[i]);
+  const wall = [...new Set(wrap.filter(f => -dot(f.n, first.along) > plan.wrist.facing).flatMap(f => f.t))].map(i => palm[i]);
   const across = cut(places, wrap, W, first.along).map(first.to), mid = k => (Math.min(...across.map(c => c[k])) + Math.max(...across.map(c => c[k]))) / 2;
   const Ec = add(E, mul(first.crook, plan.elbow.forward * MM)), humerus = env.bone('Humerus'), ulna = env.bone('Ulna'), radius = env.bone('Radius');
   const turns = plan.turn.hold.map(a => moved(env, { forearmR: [a, 0, 0] }, 'Radius_R')), carried = [...radius, ...ulna, ...turns.flatMap(T => ulna.map(T.back))];
@@ -82,7 +72,7 @@ function frame(env, plan, palm, outline) {
   const { fore, thumb } = line(rough.fore.from([shift[0], rough.fore.length, shift[1]])), upper = segment(S, Ec, first.crook);
   const solid = (seg, verts) => ({ length: seg.length, from: seg.from, bone: verts.map(seg.to), knee: [], lean: 0 });
   return {
-    S, E, W, Ec, hinge, upper, fore, thumb, shift, rim,
+    S, E, W, Ec, hinge, upper, fore, thumb, shift,
     on: {
       Humerus: solid(upper, humerus),
       Ulna: solid(fore, [...ulna, ...radius, ...turns.flatMap(T => radius.map(T.to))]),

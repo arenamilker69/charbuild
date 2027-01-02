@@ -22,14 +22,14 @@
   },
   "ulna": [
     {"name": "below the elbow", "at": 0.09, "points": 8, "hold": 12},
-    {"name": "forearm", "at": 0.42, "points": 8, "hold": 12}
+    {"name": "forearm", "at": 0.36, "points": 8, "hold": 12}
   ],
   "radius": [
-    {"name": "lower forearm", "at": 0.66, "points": 7, "hold": 12},
+    {"name": "lower forearm", "at": 0.7, "points": 7, "hold": 12},
     {"name": "wrist", "at": 0.94, "points": 7, "hold": 12}
   ],
-  "tip": {"name": "wrist end", "points": 6, "past": 1.5, "hold": 12},
-  "wrist": {"facing": 0.2, "ends": 20, "fill": 0.94, "shift": 24, "skin": true},
+  "tip": {"name": "wrist end", "points": 6, "past": 1.5, "hold": 12, "size": 0.82},
+  "wrist": {"facing": 0.2, "ends": 20, "fill": 0.94, "shift": 24},
   "turn": {"hold": [-80, -60, -40, -20, 20, 40, 60, 80]},
   "bones": ["Humerus", "Ulna", "Radius"]
 }

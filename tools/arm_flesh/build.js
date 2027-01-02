@@ -19,7 +19,7 @@ function links(model) {
 function build(env, plan, outline, sex, palm, report = () => {}) {
   const model = design(env, plan, outline, sex, palm);
   cover(env, model, plan, report);
-  model.id = new Map([...model.points.map((q, i) => [q, i + 1]), ...model.hand.map(q => [q, -q.hand])]);
+  model.id = new Map(model.points.map((q, i) => [q, i + 1]));
   const { edges, count } = links(model), moved = model.points.filter(q => q.moved > 1e-9).sort((a, b) => b.moved - a.moved);
   report(`  moved outward to cover the bones: ${moved.map(q => `${q.name} ${(q.moved / MM).toFixed(1)}`).join(', ') || 'none'}`);
   report(`  faces: ${Object.entries(count).map(([name, n]) => `${name} ${n}`).join(', ')}`);
