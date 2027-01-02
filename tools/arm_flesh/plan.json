@@ -10,14 +10,14 @@
   "upper": [
     {"name": "upper arm", "at": 0.2, "points": 8, "hold": 12}
   ],
-  "end": {"name": "end of the upper arm", "past": 3, "inside": 2},
+  "end": {"name": "end of the upper arm", "points": 8, "past": 2, "inside": 1.5, "behind": 15},
   "elbow": {
     "forward": 6, "skin": 3, "end": 30, "top": 40, "near": 5, "check": 7.5,
     "marks": [
-      {"name": "elbow point inner", "bone": "Ulna", "side": -1, "at": 215},
-      {"name": "elbow point outer", "bone": "Ulna", "side": 1, "at": 215},
-      {"name": "elbow top inner", "bone": "Ulna", "side": -1, "box": [-1, 0]},
-      {"name": "elbow top outer", "bone": "Ulna", "side": 1, "box": [-1, 0]}
+      {"name": "elbow point inner", "side": -1, "at": 215},
+      {"name": "elbow point outer", "side": 1, "at": 215},
+      {"name": "elbow top inner", "side": -1, "box": [-1, 0]},
+      {"name": "elbow top outer", "side": 1, "box": [-1, 0]}
     ]
   },
   "ulna": [

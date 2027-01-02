@@ -20,33 +20,42 @@ function ring(F, bone, seg, outline, table, spec, clear) {
   return made;
 }
 function marks(env, F, plan) {
-  const spec = plan.elbow, skin = spec.skin * MM, h = F.hinge, seg = { Humerus: F.upper, Ulna: F.fore };
-  const flat = (name, keep) => env.bone(name).map(v => { const q = sub(v, F.E); return [dot(q, h), dot(q, seg[name].along), dot(q, seg[name].crook)]; }).filter(keep);
-  const ends = { Humerus: flat('Humerus', p => p[1] > -spec.end * MM), Ulna: flat('Ulna', p => p[1] < spec.top * MM) };
+  const spec = plan.elbow, skin = spec.skin * MM, h = F.hinge, seg = F.fore;
+  const top = env.bone('Ulna').map(v => { const q = sub(v, F.E); return [dot(q, h), dot(q, seg.along), dot(q, seg.crook)]; }).filter(p => p[1] < spec.top * MM);
   const far = (list, k, sign) => sign * (Math.max(...list.map(p => sign * p[k])) + skin);
   return spec.marks.map(m => {
-    const list = ends[m.bone], put = c => ({ name: m.name, bone: m.bone, p: add(F.E, add(mul(h, c[0]), add(mul(seg[m.bone].along, c[1]), mul(seg[m.bone].crook, c[2])))), moved: 0 });
-    if (m.box) return put([far(list, 0, m.side), far(list, 1, m.box[0]), far(list, 2, m.box[1])]);
-    const way = [Math.sin(m.at * Math.PI / 180), Math.cos(m.at * Math.PI / 180)], reach = p => p[1] * way[0] + p[2] * way[1], most = Math.max(...list.map(reach));
-    return put([far(list.filter(p => reach(p) > most - spec.near * MM), 0, m.side), (most + skin) * way[0], (most + skin) * way[1]]);
+    const put = c => ({ name: m.name, bone: 'Ulna', p: add(F.E, add(mul(h, c[0]), add(mul(seg.along, c[1]), mul(seg.crook, c[2])))), moved: 0 });
+    if (m.box) return put([far(top, 0, m.side), far(top, 1, m.box[0]), far(top, 2, m.box[1])]);
+    const way = [Math.sin(m.at * Math.PI / 180), Math.cos(m.at * Math.PI / 180)], reach = p => p[1] * way[0] + p[2] * way[1], most = Math.max(...top.map(reach));
+    return put([far(top.filter(p => reach(p) > most - spec.near * MM), 0, m.side), (most + skin) * way[0], (most + skin) * way[1]]);
   });
 }
+const flat = (seg, made) => made.pts.map(q => { const c = seg.to(q.p); return [c[0], c[2]]; });
+const area = P => P.reduce((s, a, i) => s + a[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * a[1], 0) / 2;
 function plug(F, plan, top, humerus) {
-  const spec = plan.end, at = top.pts.map(q => F.fore.to(q.p)), mid = [0, 2].map(k => at.reduce((s, c) => s + c[k], 0) / at.length);
-  const back = Math.min(...humerus.map(F.fore.to).filter(c => c[1] > -plan.elbow.end * MM).map(c => c[2])) - plan.elbow.skin * MM;
-  const made = { name: spec.name, bone: 'Humerus', seg: F.fore, at: top.at + spec.past * MM, lid: true, fits: top };
-  made.pts = at.map((c, k) => {
-    const far = Math.hypot(c[0] - mid[0], c[2] - mid[1]), keep = 1 - spec.inside * MM / far, z = mid[1] + (c[2] - mid[1]) * keep;
-    return { bone: 'Humerus', p: F.fore.from([mid[0] + (c[0] - mid[0]) * keep, made.at, Math.max(z, back)]), ring: made, k, name: `${spec.name} ${k + 1}`, moved: 0, tight: z < back };
+  const spec = plan.end, ring = flat(F.fore, top), mid = [0, 1].map(k => ring.reduce((s, c) => s + c[k], 0) / ring.length);
+  const back = Math.min(...humerus.map(F.fore.to).filter(c => c[1] > -plan.elbow.end * MM).map(c => c[2])) - spec.behind * MM;
+  const small = ring.map(c => { const far = Math.hypot(c[0] - mid[0], c[1] - mid[1]), keep = 1 - spec.inside * MM / far; return [mid[0] + (c[0] - mid[0]) * keep, mid[1] + (c[1] - mid[1]) * keep]; });
+  let cut = [];
+  small.forEach((a, i) => {
+    const b = small[(i + 1) % small.length];
+    if (a[1] >= back) cut.push({ c: a, tight: false });
+    if ((a[1] >= back) !== (b[1] >= back)) cut.push({ c: [a[0] + (b[0] - a[0]) * (back - a[1]) / (b[1] - a[1]), back], tight: true });
   });
+  while (cut.length > spec.points) {
+    const loss = cut.map((v, i) => (v.tight ? Infinity : Math.abs(area([cut[(i + cut.length - 1) % cut.length].c, v.c, cut[(i + 1) % cut.length].c]))));
+    cut.splice(loss.indexOf(Math.min(...loss)), 1);
+  }
+  const made = { name: spec.name, bone: 'Humerus', seg: F.fore, at: top.at + spec.past * MM, lid: true, fits: top };
+  made.pts = cut.map((v, k) => ({ bone: 'Humerus', p: F.fore.from([v.c[0], made.at, v.c[1]]), ring: made, k, name: `${spec.name} ${k + 1}`, moved: 0, tight: v.tight }));
   return made;
 }
 function fit(made, inside) {
-  const seg = made.seg, top = made.fits, at = top.pts.map(q => seg.to(q.p)), mid = [0, 2].map(k => at.reduce((s, c) => s + c[k], 0) / at.length);
-  made.pts.forEach((q, k) => {
-    if (q.tight) return;
-    const c = seg.to(q.p), way = [c[0] - mid[0], c[2] - mid[1]], far = Math.hypot(...way), u = at[k], reach = ((u[0] - mid[0]) * way[0] + (u[2] - mid[1]) * way[1]) / far;
-    if (reach < far + inside) top.pts[k].p = seg.from([u[0] + way[0] / far * (far + inside - reach), u[1], u[2] + way[1] / far * (far + inside - reach)]);
+  const seg = made.seg, top = made.fits, ring = flat(seg, top), turn = Math.sign(area(ring)), own = flat(seg, made);
+  ring.forEach((a, i) => {
+    const j = (i + 1) % ring.length, b = ring[j], far = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / far * turn, (a[0] - b[0]) / far * turn];
+    const over = Math.max(0, ...own.filter((_, k) => !made.pts[k].tight).map(c => (c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] + inside));
+    if (over > 0) for (const k of [i, j]) { ring[k] = [ring[k][0] + n[0] * over, ring[k][1] + n[1] * over]; top.pts[k].p = seg.from([ring[k][0], top.at, ring[k][1]]); }
   });
 }
 function design(env, plan, outline, sex, palm) {
