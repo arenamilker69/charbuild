@@ -1,7 +1,7 @@
 'use strict';
 const R = require('../shin_flesh/rings');
 const { motion, MM } = require('./frame');
-const { solid, span } = require('./shape');
+const { faces, cells, fit, span } = require('./shape');
 const { sub, add, mul, dot, unit } = R;
 const AROUND = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y => [-1, 0, 1].map(z => [x, y, z]))).filter(u => u.some(Boolean)).map(unit);
 
@@ -31,12 +31,12 @@ function bulge(made, least) {
   made.pts.forEach((q, k) => { q.p = seg.from(P[k]); });
 }
 function stages(env, plan) {
-  const bends = span(0, -env.range('elbowR').min[0], plan.elbow.check), far = bends[bends.length - 1];
-  const list = [...bends.map(a => [a, 0]), ...plan.turn.hold.map(t => [0, t]), ...plan.turn.hold.filter(t => Math.abs(t) === Math.max(...plan.turn.hold)).flatMap(t => [[far / 2, t], [far, t]])];
+  const bends = span(0, -env.range('elbowR').min[0], plan.elbow.check), far = bends[bends.length - 1], most = Math.max(...plan.turn.hold);
+  const list = [...bends.map(a => [a, 0]), ...plan.turn.hold.map(t => [0, t]), ...plan.turn.hold.filter(t => Math.abs(t) === most).flatMap(t => [[far / 2, t], [far, t]])];
   const rest = plan.bones.map(name => env.bone(name));
   const out = list.map(([bend, turn]) => {
     const at = env.pose({ elbowR: [-bend, 0, 0], forearmR: [turn, 0, 0] }), T = Object.fromEntries(plan.bones.map(name => [name, motion(at, name + '_R')]));
-    return { T, bones: plan.bones.map((name, i) => rest[i].map(T[name].to)), seen: plan.bones.map((_, i) => new Int8Array(rest[i].length)) };
+    return { T, bones: plan.bones.map((name, i) => rest[i].map(T[name].to)), seen: plan.bones.map((_, i) => new Int32Array(rest[i].length)) };
   });
   env.pose(null);
   return out;
@@ -64,12 +64,13 @@ function bare(solids, v, gap) {
   return worst;
 }
 function cover(env, model, plan, report) {
-  const gap = plan.clear * MM, own = model.pieces.filter(piece => piece.own), scenes = stages(env, plan), step = plan.step * MM;
+  const gap = plan.clear * MM, scenes = stages(env, plan), step = plan.step * MM;
   for (let round = 0; ; round++) {
     const want = new Map();
     let count = 0, worst = 0;
+    for (const piece of model.pieces) if (piece.kind === 'turn') piece.tris = faces(piece);
     for (const { T, bones, seen } of scenes) {
-      const solids = own.map(piece => solid(piece, q => T[q.bone].to(q.p)));
+      const solids = model.pieces.flatMap(piece => cells(piece, q => T[q.bone].to(q.p)));
       bones.forEach((verts, b) => verts.forEach((v, i) => {
         const home = inside(solids, v, gap, seen[b][i]);
         if (home >= 0) { seen[b][i] = home; return; }
@@ -79,7 +80,7 @@ function cover(env, model, plan, report) {
         worst = Math.max(worst, hole.most);
         const t = hole.face.t, w = weights(hole.p, hole.s.P[t[0]], hole.s.P[t[1]], hole.s.P[t[2]]);
         const ways = t.map((j, k) => {
-          const q = hole.s.piece.pts[j], n = T[q.bone].unturn(hole.face.n);
+          const q = hole.s.pts[j], n = T[q.bone].unturn(hole.face.n);
           if (!q.ring || q.ring.lid) return { q, way: n, pull: w[k] };
           const a = q.ring.seg.along, flat = sub(n, mul(a, dot(n, a))), size = Math.hypot(...flat);
           return { q, way: mul(flat, 1 / (size || 1)), pull: w[k] * size };
@@ -91,7 +92,7 @@ function cover(env, model, plan, report) {
         }
       }));
     }
-    if (!count) { report(`  every bone point has ${plan.clear} mm of flesh over it in ${scenes.length} poses, after ${round} rounds`); return; }
+    if (!count) { fit(model.stub, plan.end.inside * MM); report(`  every bone point has ${plan.clear} mm of flesh over it in ${scenes.length} poses, after ${round} rounds`); return; }
     if (round === plan.rounds || !want.size) throw new Error(`The arm does not cover its bones: ${count} bone points are bare, the worst by ${(worst / MM).toFixed(1)} mm.`);
     for (const [q, push] of want) {
       q.p = add(q.p, mul(push.way, push.size));

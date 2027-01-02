@@ -16,8 +16,9 @@ function make(env, store, sex, report) {
   const heavy = [...load].filter(([, n]) => n > plan.most).map(([bone, n]) => `${bone} ${n}`);
   if (heavy.length) throw new Error(`More than ${plan.most} points on ${heavy.join(', ')}.`);
   const place = id => (id < 0 ? -id : id + shift), have = new Set(rest.edges.map(([a, b]) => key(a, b)));
-  const edges = made.edges.map(([a, b]) => [place(a), place(b)]).filter(([a, b]) => !have.has(key(a, b)));
-  report(`  ${made.points.length} points (${[...load].map(([bone, n]) => `${bone.replace(/_R$/, '')} ${n}`).join(', ')}), ${edges.length} links, ${edges.filter(([a, b]) => a <= shift && b <= shift).length} of them between two points of the hand`);
+  const edges = made.edges.map(([a, b]) => [place(a), place(b)]).filter(([a, b]) => !have.has(key(a, b))), stray = edges.filter(([a, b]) => a <= shift && b <= shift);
+  if (stray.length) throw new Error(`The wrist skin needs ${stray.length} links between two points of the hand that the hand does not have.`);
+  report(`  ${made.points.length} points (${[...load].map(([bone, n]) => `${bone.replace(/_R$/, '')} ${n}`).join(', ')}), ${edges.length} links, ${edges.filter(([a, b]) => a <= shift || b <= shift).length} of them to points of the hand`);
   return tidy({ points: [...rest.points, ...made.points.map(p => Object.assign({}, p, { id: p.id + shift }))], edges: [...rest.edges, ...edges] });
 }
 if (require.main === module) {

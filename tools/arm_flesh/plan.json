@@ -8,20 +8,28 @@
   "bulge": 0.3,
   "cap": {"name": "shoulder end", "at": -0.09, "like": 0.14, "size": 0.62, "points": 4, "hold": 25},
   "upper": [
-    {"name": "shoulder", "at": 0.14, "points": 6, "hold": 12},
-    {"name": "upper arm", "at": 0.5, "points": 6, "hold": 12}
+    {"name": "upper arm", "at": 0.2, "points": 8, "hold": 12}
   ],
-  "elbow": {"forward": 6, "skin": 3, "end": 20, "top": 30, "step": 2.5, "check": 15},
+  "end": {"name": "end of the upper arm", "past": 3, "inside": 2},
+  "elbow": {
+    "forward": 6, "skin": 3, "end": 30, "top": 40, "near": 5, "check": 7.5,
+    "marks": [
+      {"name": "elbow point inner", "bone": "Ulna", "side": -1, "at": 215},
+      {"name": "elbow point outer", "bone": "Ulna", "side": 1, "at": 215},
+      {"name": "elbow top inner", "bone": "Ulna", "side": -1, "box": [-1, 0]},
+      {"name": "elbow top outer", "bone": "Ulna", "side": 1, "box": [-1, 0]}
+    ]
+  },
   "ulna": [
-    {"name": "below the elbow", "at": 0.16, "points": 8, "hold": 12},
+    {"name": "below the elbow", "at": 0.09, "points": 8, "hold": 12},
     {"name": "forearm", "at": 0.42, "points": 8, "hold": 12}
   ],
   "radius": [
     {"name": "lower forearm", "at": 0.66, "points": 7, "hold": 12},
     {"name": "wrist", "at": 0.94, "points": 7, "hold": 12}
   ],
-  "end": {"name": "wrist end", "points": 6, "past": 1.5, "hold": 12},
-  "wrist": {"facing": 0.2, "ends": 20, "fill": 0.94, "shift": 24, "step": 5},
-  "turn": {"step": 2.5, "hold": [-80, -60, -40, -20, 20, 40, 60, 80]},
+  "tip": {"name": "wrist end", "points": 6, "past": 1.5, "hold": 12},
+  "wrist": {"facing": 0.2, "ends": 20, "fill": 0.94, "shift": 24, "skin": true},
+  "turn": {"hold": [-80, -60, -40, -20, 20, 40, 60, 80]},
   "bones": ["Humerus", "Ulna", "Radius"]
 }
